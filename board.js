@@ -470,7 +470,7 @@ function createCardHTML(p, cardIdx=0){
     const rows=subs.map(s=>{
       const sIsCurrent = isCurrent(s.id);
       const playIcon = s.done ? '' : `<i class="bi ${s.current?'bi-play-circle-fill':'bi-play-circle'}" style="cursor:pointer;color:${s.current?'var(--accent)':'var(--text3)'};font-size:13px;margin-right:2px" onclick="toggleSubActive(${p.id},${s.id});event.stopPropagation()" title="Definir foco atual"></i>`;
-      return `<div class="sub-row ${sIsCurrent?'sub-in-progress':''}">${playIcon}<input type="checkbox" ${s.done?'checked':''} onclick="toggleSub(${p.id},${s.id});event.stopPropagation()"><span class="${s.done?'sub-done':''}">${s.text}</span></div>`;
+      return `<div class="sub-row ${sIsCurrent?'sub-in-progress':''}">${playIcon}<input type="checkbox" ${s.done?'checked':''} onclick="toggleSub(${p.id},${s.id});event.stopPropagation()"><span class="${s.done?'sub-done':''}">${escapeHtml(s.text)}</span></div>`;
     }).join('');
     checkHtml=`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:7px"><div style="padding:5px 8px;display:flex;justify-content:space-between;font-size:12px;font-weight:600"><span><i class="bi bi-ui-checks"></i> Andamento</span><span style="font-family:'Outfit',sans-serif;font-weight:700">${subDone}/${subs.length}</span></div><div class="prog" style="margin:0 8px 6px"><div class="prog-fill ${subPct===100?'done':''}" style="width:${subPct}%"></div></div><div style="max-height:185px;overflow-y:auto">${rows}</div></div>`;
   }
@@ -1847,7 +1847,7 @@ function renderRevisionLogsList(p) {
     let pinsVisualHtml = '';
     if (Array.isArray(lg.pins) && lg.pins.length > 0) {
       const pinsByImg = {};
-      lg.pins.forEach(pin => {
+      lg.pins.map(sanitizeRevisionPin).filter(Boolean).forEach(pin => {
         const key = pin.fileUrl || pin.fileName || 'render';
         if (!pinsByImg[key]) pinsByImg[key] = { url: pin.fileUrl, name: pin.fileName || 'Render', pins: [] };
         pinsByImg[key].pins.push(pin);
@@ -1874,7 +1874,7 @@ function renderRevisionLogsList(p) {
             </div>
             ${group.url ? `
               <div style="position:relative;width:100%;max-height:180px;background:#111;border-radius:6px;overflow:hidden;border:1px solid var(--border);display:flex;align-items:center;justify-content:center">
-                <img src="${group.url}" style="width:100%;max-height:180px;object-fit:contain;display:block" alt="">
+                <img src="${escapeHtml(group.url)}" style="width:100%;max-height:180px;object-fit:contain;display:block" alt="">
                 <div style="position:absolute;inset:0">${pinMarkers}</div>
               </div>
             ` : ''}
@@ -1938,6 +1938,30 @@ function deleteRevisionLogEntry(projId, logId) {
   showToast('Registro de alteração removido', 'info');
 }
 
+// Os pins chegam do Portal do Cliente sem validação no servidor: normaliza cada campo
+// antes de montar HTML (números viram números, ids só com caracteres seguros, URL só http/https).
+function safeHttpUrl(u) {
+  if (typeof u !== 'string' || !u) return '';
+  try {
+    const url = new URL(u, location.href);
+    return (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : '';
+  } catch (e) { return ''; }
+}
+function sanitizeRevisionPin(pin) {
+  if (!pin || typeof pin !== 'object') return null;
+  const pct = v => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 50; };
+  const num = Number.parseInt(pin.number, 10);
+  return {
+    id: String(pin.id ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'p',
+    xPct: pct(pin.xPct),
+    yPct: pct(pin.yPct),
+    number: Number.isFinite(num) ? num : '',
+    comment: typeof pin.comment === 'string' ? pin.comment : '',
+    fileName: typeof pin.fileName === 'string' ? pin.fileName : '',
+    fileUrl: safeHttpUrl(pin.fileUrl),
+  };
+}
+
 function highlightAdminPin(pinId) {
   const el = document.getElementById(`adminPin_${pinId}`);
   if (el) el.classList.add('pin-highlighted');
@@ -1992,7 +2016,7 @@ function renderSubsList(){
   const isCurrent = (sId) => currSubs.some(cs => cs.id === sId);
   c.innerHTML=tempSubs.map(s=>`<div class="sub-item ${s.done?'done':''} ${isCurrent(s.id)?'curr':''}">
     <input type="checkbox" ${s.done?'checked':''} onclick="toggleSubtask(${s.id})">
-    <span class="sub-text">${s.text}</span>
+    <span class="sub-text">${escapeHtml(s.text)}</span>
     <div style="display:flex;gap:4px">
       <button class="cbtn" style="color:${s.current?'var(--yellow)':'var(--text3)'}" onclick="setSubtaskCurrent(${s.id})" title="Foco Principal"><i class="bi bi-lightning-charge"></i></button>
       <button class="cbtn del" onclick="deleteSubtask(${s.id})"><i class="bi bi-trash3"></i></button>

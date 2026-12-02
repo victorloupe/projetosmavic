@@ -4,6 +4,8 @@ const STATIC = [
   './',
   './login.html',
   './login.js',
+  './login-motion.css',
+  './login-motion.js',
   './index.html',
   './index.css',
   './motion.css',

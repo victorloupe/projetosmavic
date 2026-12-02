@@ -659,13 +659,30 @@ function createCardHTML(p, cardIdx=0){
     </div>
   `;
 
-  return `<div class="kcard ${dlClass} ${pinnedCards.has(p.id)?'pinned':''}" data-id="${p.id}" draggable="true" onclick="togglePin(event,${p.id})" style="--type-color:${typeColor(p.type)}">
-    ${subs.length?`<div class="kcard-prog-bar"><div class="kcard-prog-fill" style="width:${subPct}%;background:${progColor}"></div></div>`:''}
+  // ── Face do card no estilo do Portal do Cliente ──
+  const isFinalCol = isFinalColumn(p.column);
+  let dueChip = '';
+  if (dl) {
+    const dStr = dl.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}).replace('.','');
+    if (isFinalCol) dueChip = `<span class="kc-due ok" title="Prazo: ${dl.toLocaleDateString('pt-BR')}"><i class="bi bi-check2"></i> Entregue</span>`;
+    else if (diff < 0) dueChip = `<span class="kc-due late" title="Prazo vencido há ${Math.abs(diff)} dia${Math.abs(diff)>1?'s':''}"><i class="bi bi-calendar-x"></i> ${dStr} · ${Math.abs(diff)}d atraso</span>`;
+    else if (diff === 0) dueChip = `<span class="kc-due soon"><i class="bi bi-alarm"></i> Hoje</span>`;
+    else if (diff <= 7) dueChip = `<span class="kc-due soon" title="Faltam ${diff} dia${diff>1?'s':''}"><i class="bi bi-calendar-event"></i> ${dStr} · ${diff}d</span>`;
+    else dueChip = `<span class="kc-due"><i class="bi bi-calendar3"></i> ${dStr}</span>`;
+  }
+  const stageSegs = allVisCols.map((c, idx) => `<span class="kc-seg ${idx < curColIdx ? 'done' : idx === curColIdx ? 'now' : ''}" title="${escapeHtml(c.id)}"></span>`).join('');
+  const paidPctCard = total > 0 ? Math.min(100, Math.round(paid / total * 100)) : 0;
+
+  return `<div class="kcard kc-sheet ${dlClass} ${isFinalCol?'is-final':''} ${pinnedCards.has(p.id)?'pinned':''}" data-id="${p.id}" draggable="true" onclick="togglePin(event,${p.id})" style="--type-color:${typeColor(p.type)}">
     ${p.image?`<img src="${p.image}" class="kcard-cover" onerror="this.style.display='none'">`:''}
     <div class="kcard-body">
+      <div class="kc-meta">
+        <span class="kc-type"><span class="kc-type-dot"></span><span class="kc-type-txt">${escapeHtml(p.type||'Projeto')}</span></span>
+        ${dueChip}
+      </div>
       <div class="kcard-top-row">
         <div class="kcard-name">${escapeHtml(p.name)}</div>
-        <div style="display:flex;align-items:center;gap:4px">
+        <div class="kc-actions">
           <button type="button" class="kcard-bell-btn ${bellClass}" onclick="${bellOnClick}" title="${bellTitle}">
             <i class="bi ${bellIcon}"></i>
           </button>
@@ -678,19 +695,28 @@ function createCardHTML(p, cardIdx=0){
         <div class="kcard-client">
           <span class="kcard-avatar" style="background:${avatarColor}">${initials}</span>
           <span class="kcard-client-name" title="${escapeHtml(p.client)}">${escapeHtml(p.client)}</span>
-          ${total>0?`<span class="badge ${sClass} kcard-fin-badge">${sLabel}</span>`:''}
         </div>
       `:''}
-      ${currSubs.length?`<div class="kcard-current-task" title="Foco atual"><i class="bi bi-lightning-charge-fill" style="color:var(--yellow)"></i> <span>${currSubs.map(cs => cs.text).join(', ')}</span></div>`:''}
+      ${allVisCols.length > 1 ? `<div class="kc-stage" title="Etapa ${curColIdx+1} de ${allVisCols.length}">
+        <div class="kc-segs">${stageSegs}</div>
+        <span class="kc-stage-lbl">${curColIdx+1}/${allVisCols.length}</span>
+      </div>` : ''}
+      ${currSubs.length && !isFinalCol ? `<div class="kcard-current-task kc-now" title="Foco atual"><span class="kc-now-dot"></span><span>${currSubs.map(cs => escapeHtml(cs.text)).join(', ')}</span></div>` : ''}
+      ${total > 0 ? `<div class="kc-fin" title="${escapeHtml(sLabel)}">
+        <div class="kc-fin-row">
+          <span class="kc-fin-val"><strong>${fmt(paid)}</strong> de ${fmt(total)}</span>
+          <span class="kc-chip ${rest<=0?'ok':paid>0?'warn':'due'}">${rest<=0?'Quitado':paid>0?paidPctCard+'%':'Pendente'}</span>
+        </div>
+        <div class="kc-bar"><span style="width:${paidPctCard}%"></span></div>
+      </div>` : ''}
       <div class="kcard-tags kcard-foot">
         <div class="kcard-foot-tags">
-          <span class="badge" style="background:${typeBg(p.type)};color:${typeColor(p.type)}">${p.type}</span>
           ${p.originBudgetNumber?`<a href="orcamento.html" class="proj-origin-badge" title="Orçamento de Origem #${p.originBudgetNumber}" onclick="event.stopPropagation()"><i class="bi bi-file-earmark-spreadsheet"></i> #${p.originBudgetNumber}</a>`:''}
           ${tagsHtml}
+          ${!isFinalCol?`<span class="badge kcard-prio ${pMap[p.priority]||'b-baixa'}" title="Prioridade ${escapeHtml(p.priority||'Baixa')}"><span class="prio-dot"></span>${p.priority||'Baixa'}</span>`:''}
         </div>
         <div class="kcard-foot-meta">
           ${revCount > 0 ? `<span class="badge b-rev" title="Rodada de alteração ${revCount}">Rev ${revCount}</span>` : ''}
-          ${!isFinalColumn(p.column)?`<span class="badge kcard-prio ${pMap[p.priority]||'b-baixa'}" title="Prioridade ${escapeHtml(p.priority||'Baixa')}"><span class="prio-dot"></span>${p.priority||'Baixa'}</span>`:''}
           <span class="kcard-timer ${isRunningOnThis ? 'running' : ''}">
             ${(pTotalMins > 0 || isRunningOnThis) ? `<span class="card-time-badge ${isRunningOnThis ? 'running' : ''}" onclick="openTimeTracker('${p.id}');event.stopPropagation()" title="${isRunningOnThis ? 'Cronômetro ativo — clique para ver detalhes' : 'Total trabalhado: clique para apontar horas'}"><i class="bi ${isRunningOnThis ? 'bi-stopwatch-fill' : 'bi-stopwatch'}"></i> ${pTimeStr}</span>` : ''}
             <button type="button" class="btn-card-timer ${isRunningOnThis ? 'active' : ''}" onclick="toggleGlobalTimer('${p.id}');event.stopPropagation()" title="${isRunningOnThis ? 'Pausar/Ver cronômetro' : 'Iniciar cronômetro nesta etapa'}" aria-label="${isRunningOnThis ? 'Pausar cronômetro' : 'Iniciar cronômetro'}">
@@ -702,7 +728,7 @@ function createCardHTML(p, cardIdx=0){
       ${mobileStageBarHtml}
     </div>
     <div class="kcard-exp">
-      ${dl?`<div style="font-size:12px;margin-bottom:6px;display:flex;align-items:center;gap:6px" class="${dateCls}"><i class="bi bi-calendar3"></i>${dl.toLocaleDateString('pt-BR')} ${dateBadge}</div>`:''}
+      ${dl?`<div style="font-size:12px;margin-bottom:6px;display:flex;align-items:center;gap:6px" class="kc-exp-date ${dateCls}"><i class="bi bi-calendar3"></i>${dl.toLocaleDateString('pt-BR')} ${dateBadge}</div>`:''}
       ${instBadge}
       ${finHtml}${checkHtml}${noteHtml}${revHtml}${latestClientRevNoteHtml}
       <div class="cact">

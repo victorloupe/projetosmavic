@@ -209,7 +209,7 @@ html, body { background: var(--bg); }
   .cw-eyebrow::before { width: 16px; }
   .client-welcome-title { font-size: 28px; }
   .client-welcome-desc { display: none; }
-  .client-global-progress { padding: 10px 12px; border-radius: 14px; }
+  .client-global-progress { padding: 10px 12px; border-radius: 14px; gap: 6px; }
   .client-progress-label { font-size: 11px; }
 
   .client-type-filter { height: 36px; }
@@ -453,6 +453,21 @@ html, body { background: var(--bg); }
 @media (min-width: 769px) {
   .cw-fin .fin-val { font-size: 22px; }
   .client-welcome-left { align-self: end; }
+}
+/* Desktop: Pagos, A pagar e progresso numa linha só, cabeçalho mais baixo */
+@media (min-width: 901px) {
+  .client-welcome-card {
+    grid-template-columns: minmax(0, 1fr) auto minmax(240px, 300px);
+    grid-template-areas: "top top top" "left fin prog" "left tools tools";
+    column-gap: 10px;
+    row-gap: 12px;
+    min-height: 0;
+    padding-bottom: 24px;
+  }
+  .client-welcome-left { margin-right: 30px; grid-row: 2 / span 2; }
+  .cw-fin { align-self: stretch; }
+  .cw-fin .fin-item { min-width: 168px; justify-content: center; }
+  .client-global-progress { align-self: stretch; justify-content: center; padding: 10px 14px; }
 }
 
 @media (max-width: 768px) {

@@ -679,7 +679,7 @@ function renderBoard(){
       });
 
       const globalPct = Math.min(100, Math.round((totalCompleted / totalPossible) * 100));
-      progWrap.style.display = 'block';
+      progWrap.style.display = 'flex';
       progBar.style.width = `${globalPct}%`;
       progLbl.textContent = `${globalPct}% concluído`;
     } else {

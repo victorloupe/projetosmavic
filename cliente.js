@@ -464,8 +464,8 @@ function applyTheme(t){
   appTheme=t;
   try{localStorage.setItem('mavic_theme',t);}catch(e){}
   const btn=document.getElementById('themeBtn'),logo=document.getElementById('navLogo');
-  if(t==='dark'){btn.innerHTML='<i class="bi bi-sun" style="color:#fbbf24"></i>';if(logo)logo.src='https://i.postimg.cc/vZmmNLjj/LOGO-NOVA-black.png';}
-  else{btn.innerHTML='<i class="bi bi-moon-stars"></i>';if(logo)logo.src='LOGO NOVA.png';}
+  if(t==='dark'){btn.innerHTML='<i class="bi bi-sun" style="color:#fbbf24"></i>';if(logo)logo.src='brand/logo-horizontal-light.png';}
+  else{btn.innerHTML='<i class="bi bi-moon-stars"></i>';if(logo)logo.src='brand/logo-horizontal.png';}
 }
 
 // ══════════════════════════════════════════

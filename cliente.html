@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cliente.css?v=148">
-<link rel="stylesheet" href="portal-motion.css?v=1">
+<link rel="stylesheet" href="portal-motion.css?v=2">
 <style>
 .pdf-page-wrapper {
   flex-shrink: 0 !important;
@@ -89,18 +89,9 @@
 </nav>
 
 <!-- FIN BAR MOBILE -->
-<div class="fin-bar-mobile">
-  <div class="fin-item" id="finItemPagoM" onclick="showFinModal('pago')">
-    <div class="fin-lbl"><i class="bi bi-cash-stack"></i> Pagos</div>
-    <div class="fin-val pago" id="totalPagoM">R$ 0,00</div>
-  </div>
-  <div class="fin-sep"></div>
-  <div class="fin-item" id="finItemRestM" onclick="showFinModal('rest')">
-    <div class="fin-lbl"><i class="bi bi-exclamation-circle"></i> A Pagar</div>
-    <div class="fin-val rest" id="totalRestM">R$ 0,00</div>
-  </div>
-</div>
-
+<!-- BOARD VIEW -->
+<div class="board-view" id="boardView">
+  <div class="board-outer">
 <!-- WELCOME BANNER & FILTERS (BALANCED) -->
 <div class="client-welcome-wrap" id="clientWelcomeWrap">
   <div class="client-welcome-card">
@@ -112,7 +103,7 @@
     <div class="client-welcome-left">
       <div class="client-welcome-avatar" id="welcomeAvatar">?</div>
       <div class="client-welcome-info">
-        <div class="cw-eyebrow">Portal do Cliente · MAVIC Estúdio 3D</div>
+        <div class="cw-eyebrow">Portal do Cliente<span class="cw-eyebrow-brand"> · MAVIC Estúdio 3D</span></div>
         <div class="client-welcome-title">Olá, <span id="welcomeClientName">Cliente</span>.</div>
         <div class="client-welcome-desc">Acompanhe cada etapa dos seus projetos, aprove entregas e veja seus pagamentos.</div>
       </div>
@@ -125,6 +116,18 @@
       </div>
       <div class="client-progress-track">
         <div id="clientGlobalProgressBar" class="client-progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="fin-bar-mobile cw-fin">
+      <div class="fin-item" id="finItemPagoM" onclick="showFinModal('pago')">
+        <div class="fin-lbl"><i class="bi bi-cash-stack"></i> Pagos</div>
+        <div class="fin-val pago" id="totalPagoM">R$ 0,00</div>
+      </div>
+      <div class="fin-sep"></div>
+      <div class="fin-item" id="finItemRestM" onclick="showFinModal('rest')">
+        <div class="fin-lbl"><i class="bi bi-exclamation-circle"></i> A Pagar</div>
+        <div class="fin-val rest" id="totalRestM">R$ 0,00</div>
       </div>
     </div>
 
@@ -142,9 +145,8 @@
   <div class="notif-banner" id="notifBanner"></div>
 </div>
 
-<!-- BOARD VIEW -->
-<div class="board-view" id="boardView">
-  <div class="board-outer"><div class="board" id="board"></div></div>
+<div class="board" id="board"></div>
+</div>
 </div>
 <div class="toast-wrap" id="toastWrap"></div>
 
@@ -378,7 +380,7 @@
   </div>
 </div>
 
-<script src="cliente.js?v=152"></script>
+<script src="cliente.js?v=153"></script>
 <script src="media-motion.js?v=1"></script>
 </body>
 </html>

@@ -453,6 +453,8 @@ function calcFinance(){
   document.getElementById('totalRest').textContent=rF;
   document.getElementById('totalPagoM').textContent=pF;
   document.getElementById('totalRestM').textContent=rF;
+  const fm=document.querySelector('.cw-fin');
+  if(fm) fm.classList.toggle('is-quitado', rest<=0.001);
 }
 
 function toggleTheme(){appTheme=appTheme==='light'?'dark':'light';applyTheme(appTheme);try{localStorage.setItem('mavic_theme',appTheme);}catch(e){}}
@@ -700,130 +702,86 @@ function createCardHTML(p, cardIdx=0){
   const pays=p.payments||[];
   const total=parseFloat(p.value||0);
   const paid=pays.reduce((s,x)=>s+parseFloat(x.amount||0),0);
-  const rest=total-paid;
+  const rest=Math.max(0,total-paid);
+  const paidPct=total>0?Math.min(100,Math.round(paid/total*100)):0;
+  const isFinal=isFinalColumn(p.column);
   const dl=p.date?new Date(p.date+'T12:00:00'):null;
   const diff=dl?Math.ceil((dl-new Date().setHours(0,0,0,0))/86400000):null;
-  let dateCls='',dateBadge='';
-  if(dl){if(diff<0){dateCls='b-venc';dateBadge='<span class="badge b-venc">Atrasado</span>';}else if(diff<=7){dateCls='b-urg';dateBadge=`<span class="badge b-urg">${diff}d</span>`;}}
-  const dlClass=diff===null?'':(diff<0?'dl-overdue':diff<=7?'dl-urgent':'');
-  const pMap={Alta:'b-alta',Média:'b-media',Baixa:'b-baixa'};
-  const pIcon={Alta:'🔴',Média:'🟡',Baixa:'🟢'};
-  let sClass='',sLabel='';
-  if(total>0){if(rest<=0){sClass='b-pago';sLabel='✓ Pago';}else if(paid>0){sClass='b-parcial';sLabel='Parcial';}else{sClass='b-pendente';sLabel='Pendente';}}
+
+  // Prazo: projeto concluído nunca aparece como "Atrasado"
+  let dueHtml='';
+  if(dl){
+    const dStr=dl.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}).replace('.','');
+    if(isFinal) dueHtml=`<span class="pc-due ok"><i class="bi bi-check2"></i> Entregue</span>`;
+    else if(diff<0) dueHtml=`<span class="pc-due late"><i class="bi bi-calendar-x"></i> ${dStr} · atrasado</span>`;
+    else if(diff===0) dueHtml=`<span class="pc-due soon"><i class="bi bi-calendar-event"></i> Entrega hoje</span>`;
+    else if(diff<=7) dueHtml=`<span class="pc-due soon"><i class="bi bi-calendar-event"></i> ${dStr} · em ${diff} dia${diff>1?'s':''}</span>`;
+    else dueHtml=`<span class="pc-due"><i class="bi bi-calendar3"></i> ${dStr}</span>`;
+  }
+
   const subs=p.subtasks||[];
   const subDone=subs.filter(s=>s.done).length;
   const subPct=subs.length?Math.round((subDone/subs.length)*100):0;
-  const progColor=subPct===100?'var(--green)':subPct>0?'var(--accent)':'transparent';
   const activeSubs = subs.filter(s => s.current && !s.done);
   const currSubs = activeSubs.length ? activeSubs : (subs.find(s => !s.done) ? [subs.find(s => !s.done)] : []);
   const isCurrent = (sId) => currSubs.some(cs => cs.id === sId);
 
-  // Timeline
+  // Etapas: barra segmentada + etapa atual e próxima por extenso
   const visibleCols = appColumns.filter(c => !isHiddenColumn(c.id));
-  const currentIdx = visibleCols.findIndex(c => c.id === p.column);
-  const stepsHtml = visibleCols.map((col, idx) => {
-    let stepCls = 'step-pending';
-    let stepIcon = `<span class="step-num">${idx + 1}</span>`;
-    if (idx < currentIdx) {
-      stepCls = 'step-completed';
-      stepIcon = '<i class="bi bi-check-lg"></i>';
-    } else if (idx === currentIdx) {
-      stepCls = 'step-active';
-      stepIcon = `<i class="bi ${col.icon || DEFAULT_COL_ICON}"></i>`;
-    }
-    const lineHtml = idx < visibleCols.length - 1 ? `<div class="timeline-line ${idx < currentIdx ? 'line-completed' : ''}"></div>` : '';
-    return `<div class="timeline-step ${stepCls}" title="${col.id}">
-      <div class="step-icon-wrap" style="${idx === currentIdx ? `background:${col.color||DEFAULT_COL_COLOR};color:#fff;border-color:${col.color||DEFAULT_COL_COLOR}` : ''}">${stepIcon}</div>
-    </div>${lineHtml}`;
-  }).join('');
-
-  const timelineHtml = `<div class="project-timeline">
-    <div class="timeline-title"><i class="bi bi-compass" style="color:var(--accent)"></i> Etapa do Projeto: <strong>${p.column}</strong></div>
-    <div class="timeline-stepper">${stepsHtml}</div>
+  const currentIdx = Math.max(0, visibleCols.findIndex(c => c.id === p.column));
+  const curCol = visibleCols[currentIdx] || {id:p.column};
+  const nextCol = visibleCols[currentIdx+1];
+  const segs = visibleCols.map((col, idx) =>
+    `<span class="pc-seg ${idx<currentIdx?'done':idx===currentIdx?'now':''}" title="${escapeHtml(col.id)}"></span>`).join('');
+  const stageHtml = `<div class="pc-stage">
+    <div class="pc-stage-top">
+      <span class="pc-label">Etapa ${currentIdx+1} de ${visibleCols.length||1}</span>
+      ${nextCol && !isFinal ? `<span class="pc-next">Próxima: ${escapeHtml(nextCol.id)}</span>` : ''}
+    </div>
+    <div class="pc-stage-name"><i class="bi ${isFinal?'bi-check-circle-fill':(curCol.icon||DEFAULT_COL_ICON)}"></i> ${escapeHtml(p.column||'')}</div>
+    <div class="pc-segs" role="img" aria-label="Etapa ${currentIdx+1} de ${visibleCols.length}">${segs}</div>
+    ${currSubs.length && !isFinal ? `<div class="pc-now"><span class="pc-now-dot"></span><span><strong>Trabalhando em:</strong> ${currSubs.map(cs=>escapeHtml(cs.text)).join(', ')}</span></div>` : ''}
   </div>`;
 
-  // Subtask Text HTML
-  let subtaskTextHtml = '';
-  if (currSubs.length === 1) {
-    subtaskTextHtml = `<div class="client-current-task" style="margin-top:10px;font-size:12px;background:var(--yellow-bg);padding:7px 11px;border-radius:10px;border:1px solid rgba(217,119,6,.15);display:flex;align-items:center;gap:7px;font-weight:500"><i class="bi bi-lightning-charge-fill" style="color:var(--yellow);font-size:13px"></i> <span><strong>Trabalhando em:</strong> ${currSubs[0].text}</span></div>`;
-  } else if (currSubs.length > 1) {
-    subtaskTextHtml = `<div class="client-current-task" style="margin-top:10px;font-size:12px;background:var(--yellow-bg);padding:7px 11px;border-radius:10px;border:1px solid rgba(217,119,6,.15);display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-weight:500">
-      <div style="display:flex;align-items:center;gap:6px"><i class="bi bi-lightning-charge-fill" style="color:var(--yellow);font-size:13px"></i> <span><strong>Trabalhando em:</strong></span></div>
-      <ul style="margin:4px 0 0 18px;list-style-type:disc;line-height:1.4">
-        ${currSubs.map(cs => `<li>${cs.text}</li>`).join('')}
-      </ul>
-    </div>`;
-  }
-
-  // Finance block
+  // Financeiro: três números + barra de quitação
   const isExp=expandedFin.has(p.id);
   let finHtml='';
   if(total>0){
-    const hRows=pays.length?pays.map(pg=>`<div class="fin-hist-item"><span style="color:var(--text3);font-size:11px"><i class="bi bi-calendar3"></i> ${pg.date?new Date(pg.date+'T12:00:00').toLocaleDateString('pt-BR'):'—'} · ${pg.method||'Pix'}</span><span class="fv" style="font-family:'Outfit',sans-serif;font-weight:700">+${fmt(pg.amount)}</span></div>`).join(''):'<div class="fin-hist-item" style="color:var(--text3);justify-content:center;font-size:12px">Sem pagamentos</div>';
-    
-    const pixActionBtn = rest > 0 ? `
-      <button class="btn btn-primary btn-sm" onclick="openPixModal('${(p.name||'').replace(/'/g, "\\'")}', ${rest});event.stopPropagation()" style="width:100%;margin-top:8px;padding:8px;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px">
-        <i class="bi bi-qr-code"></i> Pagar Saldo via Pix (${fmt(rest)})
-      </button>
-    ` : '';
-
-    finHtml=`<div class="fin-blk">
-      <div class="fin-sum">
-        <div class="fin-row"><span class="lbl">Total do contrato</span><span class="val" style="font-family:'Outfit',sans-serif;font-weight:700">${fmt(total)}</span></div>
-        <div class="fin-row"><span class="lbl">Valor pago</span><span class="val" style="color:var(--green);font-family:'Outfit',sans-serif;font-weight:700">${fmt(paid)}</span></div>
-        <div class="fin-row" style="border-top:1px solid var(--border);padding-top:3px;margin-top:2px">
-          <span class="lbl">Saldo restante</span>
-          <span class="val" style="color:${rest>0?'var(--red)':'var(--text3)'};font-family:'Outfit',sans-serif;font-weight:700">
-            ${fmt(rest)} <span class="badge ${sClass}" style="font-size:10px">${sLabel}</span>
-          </span>
-        </div>
+    const hRows=pays.length?pays.map(pg=>`<div class="pc-pay"><span><i class="bi bi-calendar3"></i> ${pg.date?new Date(pg.date+'T12:00:00').toLocaleDateString('pt-BR'):'—'} · ${escapeHtml(pg.method||'Pix')}</span><strong>+${fmt(pg.amount)}</strong></div>`).join(''):'<div class="pc-pay empty">Nenhum pagamento registrado</div>';
+    finHtml=`<section class="pc-sec pc-fin">
+      <div class="pc-sec-hdr"><span class="pc-label">Financeiro</span>${rest<=0?'<span class="pc-chip ok"><i class="bi bi-check2"></i> Quitado</span>':paid>0?'<span class="pc-chip warn">Parcial</span>':'<span class="pc-chip due">Pendente</span>'}</div>
+      <div class="pc-stats">
+        <div><span>Contrato</span><strong>${fmt(total)}</strong></div>
+        <div><span>Pago</span><strong class="g">${fmt(paid)}</strong></div>
+        <div><span>Saldo</span><strong class="${rest>0?'r':'m'}">${fmt(rest)}</strong></div>
       </div>
-      ${pixActionBtn}
-      <button class="fin-hist-btn" onclick="toggleFin(${p.id});event.stopPropagation()">
-        <i class="bi bi-clock-history"></i> ${pays.length} pagamento${pays.length!==1?'s':''}
-        <i class="bi bi-chevron-${isExp?'up':'down'}" style="float:right;margin-top:1px;font-size:10px"></i>
+      <div class="pc-bar"><span style="width:${paidPct}%"></span></div>
+      ${rest>0?`<button class="pc-btn primary" onclick="openPixModal('${(p.name||'').replace(/\\/g,'\\\\').replace(/'/g, "\\'")}', ${rest});event.stopPropagation()"><i class="bi bi-qr-code"></i> Pagar ${fmt(rest)} via Pix</button>`:''}
+      <button class="pc-link" onclick="toggleFin(${p.id});event.stopPropagation()" aria-expanded="${isExp}">
+        <i class="bi bi-clock-history"></i> ${pays.length} pagamento${pays.length!==1?'s':''} <i class="bi bi-chevron-${isExp?'up':'down'}"></i>
       </button>
-      <div class="fin-hist-rows ${isExp?'':'d-none'}">${hRows}</div>
-    </div>`;
+      <div class="pc-pays ${isExp?'':'d-none'}">${hRows}</div>
+    </section>`;
   }
 
-  // Products block
+  // Serviços contratados
   const prods=p.products||[];
-  let prodsHtml='';
-  if(prods.length){
-    prodsHtml=`<div style="margin-top:8px">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text3);margin-bottom:4px"><i class="bi bi-tags"></i> Serviços Contratados</div>
-      <table class="prod-table"><thead><tr><th>Serviço</th><th style="text-align:right">Valor</th></tr></thead><tbody>
-        ${prods.map(pd=>`<tr><td style="font-weight:500">${pd.name}</td><td style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--green);text-align:right">${fmt(pd.price)}</td></tr>`).join('')}
-      </tbody></table></div>`;
-  }
+  const prodsHtml=prods.length?`<section class="pc-sec">
+    <div class="pc-sec-hdr"><span class="pc-label">Serviços contratados</span></div>
+    ${prods.map(pd=>`<div class="pc-row"><span>${escapeHtml(pd.name)}</span><strong>${fmt(pd.price)}</strong></div>`).join('')}
+  </section>`:'';
 
-  // Checklist
-  let checkHtml='';
-  if(subs.length){
-    checkHtml=`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:7px">
-      <div style="padding:5px 8px;display:flex;justify-content:space-between;font-size:12px;font-weight:600">
-        <span><i class="bi bi-ui-checks"></i> Andamento</span>
-        <span style="font-family:'Outfit',sans-serif;font-weight:700">${subDone}/${subs.length}</span>
-      </div>
-      <div class="prog" style="margin:0 8px 6px"><div class="prog-fill ${subPct===100?'done':''}" style="width:${subPct}%"></div></div>
-      <div style="max-height:185px;overflow-y:auto">
-        ${subs.map(s=>{
-          const sIsCurrent = isCurrent(s.id);
-          return `<div class="sub-row ${sIsCurrent?'sub-in-progress':''}"><input type="checkbox" disabled ${s.done?'checked':''}><span class="${s.done?'sub-done':''}">${sIsCurrent?'<i class="bi bi-play-fill" style="color:var(--accent);font-size:10px;margin-right:2px"></i>':''}${s.text}</span></div>`;
-        }).join('')}
-      </div>
-    </div>`;
-  }
+  // Checklist de andamento
+  const checkHtml=subs.length?`<section class="pc-sec">
+    <div class="pc-sec-hdr"><span class="pc-label">Andamento</span><span class="pc-count">${subDone}/${subs.length}</span></div>
+    <div class="pc-bar thin"><span style="width:${subPct}%"></span></div>
+    <ul class="pc-checks">
+      ${subs.map(s=>`<li class="${s.done?'done':''} ${isCurrent(s.id)&&!s.done?'now':''}"><i class="bi ${s.done?'bi-check-circle-fill':isCurrent(s.id)?'bi-play-circle-fill':'bi-circle'}"></i><span>${escapeHtml(s.text)}</span></li>`).join('')}
+    </ul>
+  </section>`:'';
 
-  const noteHtml=p.note?`<p style="font-size:12px;color:var(--text2);margin-top:7px;line-height:1.5;background:var(--surface2);padding:6px 8px;border-radius:6px">${p.note}</p>`:'';
-  const driveHtml = p.driveLink ? `
-    <div style="margin-top:8px">
-      <a href="${p.driveLink}" target="_blank" class="drive-btn" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);text-decoration:none;font-size:12.5px;font-weight:600;transition:all .2s" onmouseover="this.style.background='var(--border)'" onmouseout="this.style.background='var(--surface2)'">
-        <i class="bi bi-folder2-open" style="color:var(--accent)"></i> Pasta de Arquivos
-      </a>
-    </div>
-  ` : '';
+  const noteHtml=p.note?`<section class="pc-sec"><div class="pc-sec-hdr"><span class="pc-label">Observações</span></div><p class="pc-note">${escapeHtml(p.note)}</p></section>`:'';
+  const driveHtml=p.driveLink?`<a href="${escapeHtml(p.driveLink)}" target="_blank" rel="noopener" class="pc-btn ghost"><i class="bi bi-folder2-open"></i> Abrir pasta de arquivos</a>`:'';
 
   // Notificações não lidas para este projeto
   const dismissed=getNotifDismissed();
@@ -916,62 +874,45 @@ function createCardHTML(p, cardIdx=0){
     `;
   }
 
-  // Bloco de Aprovação / Revisão pelo Cliente
+  // Aprovação pelo cliente (etapa Revisão)
   const isInReview = (p.column === 'Revisão');
-  let approvalBannerHtml = '';
-  if (isInReview) {
-    approvalBannerHtml = `
-      <div class="client-approval-banner" style="background:linear-gradient(135deg, rgba(37,99,235,0.08), rgba(124,58,237,0.08));border:1.5px solid rgba(37,99,235,0.35);border-radius:12px;padding:12px;margin:8px 0;display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;align-items:center;gap:8px">
-          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;font-size:13px;flex-shrink:0"><i class="bi bi-bell-fill"></i></span>
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--text);font-family:'Outfit',sans-serif">Aguardando sua Aprovação</div>
-            <div style="font-size:11.5px;color:var(--text2)">Avalie as imagens/arquivos deste projeto e confirme abaixo:</div>
-          </div>
-        </div>
-        ${reviewGalleryHtml}
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">
-          <button type="button" class="btn btn-sm" style="flex:1;min-width:120px;background:var(--green);color:#fff;border:none;font-weight:700;padding:8px 10px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer" onclick="clientApproveProject(${p.id})">
-            <i class="bi bi-check-circle-fill"></i> Aprovar Projeto
-          </button>
-          <button type="button" class="btn btn-sm" style="flex:1;min-width:120px;background:rgba(234,88,12,0.12);color:#ea580c;border:1px solid rgba(234,88,12,0.4);font-weight:700;padding:8px 10px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer" onclick="clientRequestRevision(${p.id})">
-            <i class="bi bi-arrow-counterclockwise"></i> Solicitar Ajustes
-          </button>
+  const approvalBannerHtml = isInReview ? `<section class="pc-approve">
+      <div class="pc-approve-hdr">
+        <span class="pc-approve-ic"><i class="bi bi-bell-fill"></i></span>
+        <div>
+          <div class="pc-approve-title">Aguardando sua aprovação</div>
+          <div class="pc-approve-sub">Veja as imagens e arquivos abaixo e confirme se está tudo certo.</div>
         </div>
       </div>
-    `;
-  }
+      ${reviewGalleryHtml}
+      <div class="pc-approve-actions">
+        <button type="button" class="pc-btn approve" onclick="clientApproveProject(${p.id})"><i class="bi bi-check-circle-fill"></i> Aprovar projeto</button>
+        <button type="button" class="pc-btn ghost" onclick="clientRequestRevision(${p.id})"><i class="bi bi-arrow-counterclockwise"></i> Pedir ajustes</button>
+      </div>
+    </section>` : '';
 
-  return `<div class="kcard ${dlClass}" data-id="${p.id}" style="animation-delay:${cardIdx*0.04}s;--type-color:${typeColor(p.type)}">
-    ${subs.length?`<div class="kcard-prog-bar"><div class="kcard-prog-fill" style="width:${subPct}%;background:${progColor}"></div></div>`:''}
-    ${p.image?`<img src="${p.image}" class="kcard-cover" onerror="this.style.display='none'">`:''}
-    <div class="kcard-body">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px">
-        <div class="kcard-name" style="flex:1">${p.name}</div>
-        ${hasBell?`<button onclick="scrollToNotif(event,'${p.name}')" title="${unreadNotifs.length} aviso${unreadNotifs.length>1?'s':''} não lido${unreadNotifs.length>1?'s':''}" style="flex-shrink:0;position:relative;background:none;border:none;cursor:pointer;padding:2px 4px;color:var(--yellow)">
-          <i class="bi bi-bell" style="font-size:16px"></i>
-          <span style="position:absolute;top:-2px;right:-2px;background:var(--red);color:#fff;font-size:9px;font-weight:700;border-radius:50%;width:14px;height:14px;display:flex;align-items:center;justify-content:center;line-height:1">${unreadNotifs.length}</span>
-        </button>`:''}
+  const typeCol=typeColor(p.type);
+  return `<article class="pcard ${isFinal?'is-final':''} ${isInReview?'is-review':''}" data-id="${p.id}" style="--i:${Math.min(cardIdx,8)};--type-color:${typeCol}">
+    ${p.image?`<div class="pc-cover"><img src="${escapeHtml(p.image)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>`:''}
+    <header class="pc-head">
+      <div class="pc-meta">
+        <span class="pc-type"><span class="pc-type-dot"></span>${escapeHtml(p.type||'Projeto')}</span>
+        ${dueHtml}
       </div>
-      <div class="kcard-tags">
-        ${!isFinalColumn(p.column)?`<span class="badge ${pMap[p.priority]||'b-baixa'}">${pIcon[p.priority]||'🟢'} ${p.priority}</span>`:''}
-        <span class="badge" style="background:${typeBg(p.type)};color:${typeColor(p.type)}">${p.type}</span>
-        ${dl
-          ?`<span class="badge ${dateCls||''}" style="margin-left:auto">${dl.toLocaleDateString('pt-BR')} ${dateBadge}</span>`
-          :(total>0?`<span class="badge ${sClass}" style="margin-left:auto">${sLabel}</span>`:'')}
+      <div class="pc-title-row">
+        <h2 class="pc-name">${escapeHtml(p.name||'')}</h2>
+        ${hasBell?`<button class="pc-bell" onclick="scrollToNotif(event,'${(p.name||'').replace(/\\/g,'\\\\').replace(/'/g, "\\'")}')" title="${unreadNotifs.length} aviso${unreadNotifs.length>1?'s':''} não lido${unreadNotifs.length>1?'s':''}" aria-label="Ver avisos"><i class="bi bi-bell-fill"></i><span>${unreadNotifs.length}</span></button>`:''}
       </div>
-    </div>
-    <div class="kcard-exp">
-      ${driveHtml}
-      ${isInReview ? approvalBannerHtml : reviewGalleryHtml}
-      ${timelineHtml}
-      ${finHtml}
-      ${subtaskTextHtml}
-      ${prodsHtml}
-      ${checkHtml}
-      ${noteHtml}
-    </div>
-  </div>`;
+    </header>
+    ${stageHtml}
+    ${approvalBannerHtml}
+    ${!isInReview && reviewGalleryHtml ? `<section class="pc-sec">${reviewGalleryHtml}</section>` : ''}
+    ${finHtml}
+    ${checkHtml}
+    ${prodsHtml}
+    ${noteHtml}
+    ${driveHtml?`<footer class="pc-foot">${driveHtml}</footer>`:''}
+  </article>`;
 }
 
 function clientApproveProject(projId) {

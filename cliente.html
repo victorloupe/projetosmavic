@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cliente.css?v=148">
-<link rel="stylesheet" href="portal-motion.css?v=3">
+<link rel="stylesheet" href="portal-motion.css?v=4">
 <style>
 .pdf-page-wrapper {
   flex-shrink: 0 !important;
@@ -59,33 +59,7 @@
   <p id="errMsg" style="font-size:13px;max-width:360px"></p>
 </div>
 
-<nav class="nav">
-  <div class="nav-brand brand-lockup">
-    <img id="navLogo" src="brand/logo-horizontal.png" alt="MAVIC Estúdio 3D" class="nav-logo" width="396" height="120" onerror="this.onerror=null;this.src='LOGO NOVA.png'">
-    <span class="brand-divider" aria-hidden="true"></span>
-    <span class="brand-portal">Portal do<br>Cliente</span>
-    <strong id="clientLabel" class="visually-hidden">—</strong>
-  </div>
-  <div class="nav-sep"></div>
-  <div class="fin-bar">
-    <div class="fin-item" id="finItemPago" onclick="showFinModal('pago')">
-      <div class="fin-lbl"><i class="bi bi-cash-stack"></i> Pagos</div>
-      <div class="fin-val pago" id="totalPago">R$ 0,00</div>
-    </div>
-    <div class="fin-sep"></div>
-    <div class="fin-item" id="finItemRest" onclick="showFinModal('rest')">
-      <div class="fin-lbl"><i class="bi bi-exclamation-circle"></i> A Pagar</div>
-      <div class="fin-val rest" id="totalRest">R$ 0,00</div>
-    </div>
-  </div>
-  <div class="nav-spacer"></div>
-  <div class="nav-search"><i class="bi bi-search"></i><input id="srch" placeholder="Buscar projeto…" oninput="renderBoard()"></div>
-  <div class="nav-sep"></div>
-  <div class="nav-actions">
-    <button class="btn-icon" onclick="loadData()" title="Atualizar"><i class="bi bi-arrow-clockwise" id="refreshIcon"></i></button>
-    <button class="btn-icon" id="themeBtn" onclick="toggleTheme()" title="Tema"><i class="bi bi-moon-stars"></i></button>
-  </div>
-</nav>
+<!-- Cabeçalho do portal: fica dentro do banner de boas-vindas (.client-welcome-card) -->
 
 <!-- FIN BAR MOBILE -->
 <!-- BOARD VIEW -->
@@ -99,10 +73,38 @@
         data-src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6b0bd33e-2a03-471d-b61d-3d49f25ca16f.mp4"></video>
       <div class="cw-shade"></div>
     </div>
+    <div class="cw-top">
+      <div class="cw-brand">
+        <img id="navLogo" src="brand/logo-horizontal-light.png" alt="MAVIC Estúdio 3D" class="cw-logo" width="396" height="120" onerror="this.onerror=null;this.src='LOGO NOVA.png'">
+        <span class="cw-brand-div" aria-hidden="true"></span>
+        <span class="cw-brand-portal">Portal do<br>Cliente</span>
+        <strong id="clientLabel" class="visually-hidden">—</strong>
+      </div>
+      <div class="cw-top-right">
+        <div class="nav-search"><i class="bi bi-search"></i><input id="srch" placeholder="Buscar projeto…" oninput="renderBoard()"></div>
+        <div class="nav-actions">
+        <button class="btn-icon" onclick="loadData()" title="Atualizar"><i class="bi bi-arrow-clockwise" id="refreshIcon"></i></button>
+        <button class="btn-icon" id="themeBtn" onclick="toggleTheme()" title="Tema"><i class="bi bi-moon-stars"></i></button>
+      </div>
+      </div>
+      <div class="cw-hidden-fin" hidden>
+        <div class="fin-bar">
+        <div class="fin-item" id="finItemPago" onclick="showFinModal('pago')">
+          <div class="fin-lbl"><i class="bi bi-cash-stack"></i> Pagos</div>
+          <div class="fin-val pago" id="totalPago">R$ 0,00</div>
+        </div>
+        <div class="fin-sep"></div>
+        <div class="fin-item" id="finItemRest" onclick="showFinModal('rest')">
+          <div class="fin-lbl"><i class="bi bi-exclamation-circle"></i> A Pagar</div>
+          <div class="fin-val rest" id="totalRest">R$ 0,00</div>
+        </div>
+      </div>
+      </div>
+    </div>
     <div class="client-welcome-left">
       <div class="client-welcome-avatar" id="welcomeAvatar">?</div>
       <div class="client-welcome-info">
-        <div class="cw-eyebrow">Bem-vindo(a) ao seu portal</div>
+        <div class="cw-eyebrow">Bem-vindo(a) de volta</div>
         <div class="client-welcome-title">Olá, <span id="welcomeClientName">Cliente</span>.</div>
         <div class="client-welcome-desc">Acompanhe cada etapa dos seus projetos, aprove entregas e veja seus pagamentos.</div>
       </div>
@@ -379,7 +381,7 @@
   </div>
 </div>
 
-<script src="cliente.js?v=154"></script>
+<script src="cliente.js?v=155"></script>
 <script src="media-motion.js?v=1"></script>
 </body>
 </html>

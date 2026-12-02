@@ -11,8 +11,6 @@ html, body { background: var(--bg); }
   padding: 0;
 }
 .board { align-items: start; }
-/* Resumo financeiro dentro do banner: só no celular (no desktop já está na barra do topo) */
-.cw-fin { display: none !important; }
 
 .client-welcome-card {
   position: relative;
@@ -20,7 +18,7 @@ html, body { background: var(--bg); }
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
-  grid-template-areas: "left prog" "left tools";
+  grid-template-areas: "top top" "left fin" "left prog" "left tools";
   align-items: end;
   column-gap: 40px;
   row-gap: 14px;
@@ -36,6 +34,32 @@ html, body { background: var(--bg); }
   animation: cwIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes cwIn { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
+
+/* Resumo financeiro (Pagos / A pagar) dentro do cabeçalho */
+.cw-fin {
+  grid-area: fin;
+  display: flex !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  gap: 8px !important;
+}
+.cw-fin .fin-sep { display: none; }
+.cw-fin .fin-item {
+  flex: 1;
+  align-items: flex-start !important;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(247, 241, 232, 0.08);
+  border: 1px solid rgba(247, 241, 232, 0.14);
+  cursor: pointer;
+}
+.cw-fin .fin-lbl { color: rgba(247, 241, 232, 0.6) !important; font-size: 10px; }
+.cw-fin .fin-val { font-family: 'Outfit', sans-serif; font-size: 18px; letter-spacing: -0.02em; }
+.cw-fin .fin-val.pago { color: #6FD39A !important; }
+.cw-fin .fin-val.rest { color: #F2A48C !important; }
+.cw-fin.is-quitado .fin-val.rest { color: rgba(247, 241, 232, 0.6) !important; }
 
 /* Camada de mídia */
 .cw-media { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
@@ -158,7 +182,7 @@ html, body { background: var(--bg); }
   .client-welcome-wrap, .board-outer > .notif-wrap { margin-bottom: 14px; }
   .client-welcome-card {
     grid-template-columns: 1fr;
-    grid-template-areas: "left" "prog" "tools";
+    grid-template-areas: "top" "left" "fin" "prog" "tools";
     padding: 22px 18px 18px;
     border-radius: 20px;
     min-height: 0;
@@ -177,7 +201,7 @@ html, body { background: var(--bg); }
 
 /* ── Banner compacto no celular: avatar ao lado do título, finanças dentro ── */
 @media (max-width: 768px) {
-  .client-welcome-card { padding: 20px 18px 16px; row-gap: 14px; grid-template-areas: "left" "fin" "prog" "tools"; }
+  .client-welcome-card { padding: 20px 18px 16px; row-gap: 14px; grid-template-areas: "top" "left" "fin" "prog" "tools"; }
   .client-welcome-left { flex-direction: row; align-items: center; gap: 12px; }
   .client-welcome-avatar { width: 40px; height: 40px; border-radius: 12px; font-size: 14px; align-self: flex-start; margin-top: 2px; }
   .cw-eyebrow { font-size: 10px; letter-spacing: 0.16em; }
@@ -188,31 +212,6 @@ html, body { background: var(--bg); }
   .client-global-progress { padding: 10px 12px; border-radius: 14px; }
   .client-progress-label { font-size: 11px; }
 
-  .fin-bar-mobile { display: none !important; }
-  .cw-fin {
-    grid-area: fin;
-    display: flex !important;
-    padding: 0 !important;
-    border: 0 !important;
-    background: transparent !important;
-    gap: 8px !important;
-  }
-  .cw-fin .fin-sep { display: none; }
-  .cw-fin .fin-item {
-    flex: 1;
-    align-items: flex-start !important;
-    gap: 2px;
-    padding: 10px 12px;
-    border-radius: 14px;
-    background: rgba(247, 241, 232, 0.08);
-    border: 1px solid rgba(247, 241, 232, 0.14);
-    cursor: pointer;
-  }
-  .cw-fin .fin-lbl { color: rgba(247, 241, 232, 0.6) !important; font-size: 10px; }
-  .cw-fin .fin-val { font-family: 'Outfit', sans-serif; font-size: 18px; letter-spacing: -0.02em; }
-  .cw-fin .fin-val.pago { color: #6FD39A !important; }
-  .cw-fin .fin-val.rest { color: #F2A48C !important; }
-  .cw-fin.is-quitado .fin-val.rest { color: rgba(247, 241, 232, 0.6) !important; }
   .client-type-filter { height: 36px; }
   .client-proj-count-badge { height: 36px; }
 }
@@ -387,35 +386,93 @@ html, body { background: var(--bg); }
 }
 
 /* ══════════════════════════════════════════
-   Cabeçalho do portal: logo horizontal MAVIC em destaque
+   Cabeçalho do portal = banner "Olá": logo, busca e ações dentro dele
    ══════════════════════════════════════════ */
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-.nav { height: 72px; min-height: 72px; padding: 0 24px; background: var(--surface); }
-.nav-brand.brand-lockup { gap: 14px; flex-direction: row; align-items: center; }
-.nav-brand.brand-lockup .nav-logo {
-  height: 46px; max-height: none; width: auto; max-width: none;
-  animation: brandIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+.cw-hidden-fin { display: none !important; }
+.board-view .board-outer { padding-top: 16px; }
+.client-welcome-card { min-height: 260px; padding-top: 22px; }
+
+.cw-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(247, 241, 232, 0.12);
+  animation: cwRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
 }
-.brand-divider { width: 1px; height: 30px; background: var(--border2); }
-.brand-portal {
+.cw-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.cw-logo { display: block; height: 44px; width: auto; flex: none; }
+.cw-brand-div { width: 1px; height: 28px; background: rgba(247, 241, 232, 0.22); flex: none; }
+.cw-brand-portal {
   font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
-  line-height: 1.35; color: var(--text3);
+  line-height: 1.35; color: rgba(247, 241, 232, 0.6); white-space: nowrap;
 }
-@keyframes brandIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.cw-top-right { display: flex; align-items: center; gap: 10px; }
+.cw-top .nav-actions { display: flex; align-items: center; gap: 6px; }
+
+.cw-top .nav-search i { color: rgba(247, 241, 232, 0.55); }
+.cw-top .nav-search input {
+  height: 38px;
+  width: 230px;
+  border-radius: 12px;
+  color: #F7F1E8;
+  background: rgba(247, 241, 232, 0.08);
+  border: 1px solid rgba(247, 241, 232, 0.16);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.cw-top .nav-search input::placeholder { color: rgba(247, 241, 232, 0.5); }
+.cw-top .nav-search input:focus {
+  width: 270px;
+  background: rgba(247, 241, 232, 0.14);
+  border-color: rgba(226, 184, 136, 0.7);
+  box-shadow: 0 0 0 3px rgba(226, 184, 136, 0.18);
+}
+.cw-top .btn-icon {
+  width: 38px; height: 38px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 12px;
+  color: #F7F1E8;
+  background: rgba(247, 241, 232, 0.08);
+  border: 1px solid rgba(247, 241, 232, 0.16);
+  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.cw-top .btn-icon i { font-size: 15px; color: inherit; }
+.cw-top .btn-icon:hover { background: rgba(247, 241, 232, 0.16); border-color: rgba(247, 241, 232, 0.3); }
+.cw-top .btn-icon:hover i { color: #E2B888 !important; }
+.cw-top .btn-icon:focus-visible, .cw-top .nav-search input:focus-visible { outline: 2px solid #E2B888; outline-offset: 2px; }
+
+/* Desktop: Pagos / A pagar em pílulas de vidro à direita */
+@media (min-width: 769px) {
+  .cw-fin .fin-val { font-size: 22px; }
+  .client-welcome-left { align-self: end; }
+}
 
 @media (max-width: 768px) {
-  .nav { height: 64px !important; min-height: 64px; padding: 0 14px !important; }
-  .nav-brand.brand-lockup { gap: 10px !important; }
-  .nav-brand.brand-lockup .nav-logo { height: 38px !important; max-width: none !important; }
-  .brand-divider { height: 24px; }
-  .brand-portal { font-size: 9px; letter-spacing: 0.14em; }
+  .board-view .board-outer { padding-top: 10px; }
+  .client-welcome-card { min-height: 0; padding-top: 16px; }
+  .cw-top { padding-bottom: 14px; margin-bottom: 2px; gap: 10px; }
+  .cw-logo { height: 34px; }
+  .cw-brand { gap: 10px; }
+  .cw-brand-div { height: 22px; }
+  .cw-brand-portal { font-size: 9px; letter-spacing: 0.14em; }
+  .cw-top .nav-search { display: none; }
+  .cw-top .btn-icon { width: 36px; height: 36px; border-radius: 11px; }
 }
 @media (max-width: 360px) {
-  .brand-divider, .brand-portal { display: none; }
+  .cw-brand-div, .cw-brand-portal { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-brand.brand-lockup .nav-logo { animation: none; }
+  .cw-top { animation: none !important; }
+}
+/* Tema escuro: contorno quente para o cabeçalho não sumir no fundo */
+[data-theme="dark"] .client-welcome-card {
+  box-shadow: inset 0 0 0 1px rgba(226, 184, 136, 0.14), 0 18px 40px rgba(0, 0, 0, 0.35);
 }

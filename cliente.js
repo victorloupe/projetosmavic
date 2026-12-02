@@ -464,8 +464,8 @@ function applyTheme(t){
   appTheme=t;
   try{localStorage.setItem('mavic_theme',t);}catch(e){}
   const btn=document.getElementById('themeBtn'),logo=document.getElementById('navLogo');
-  if(t==='dark'){btn.innerHTML='<i class="bi bi-sun" style="color:#fbbf24"></i>';if(logo)logo.src='https://i.postimg.cc/vZmmNLjj/LOGO-NOVA-black.png';}
-  else{btn.innerHTML='<i class="bi bi-moon-stars"></i>';if(logo)logo.src='LOGO NOVA.png';}
+  if(t==='dark'){btn.innerHTML='<i class="bi bi-sun" style="color:#fbbf24"></i>';}
+  else{btn.innerHTML='<i class="bi bi-moon-stars"></i>';}
 }
 
 // ══════════════════════════════════════════
@@ -679,7 +679,7 @@ function renderBoard(){
       });
 
       const globalPct = Math.min(100, Math.round((totalCompleted / totalPossible) * 100));
-      progWrap.style.display = 'block';
+      progWrap.style.display = 'flex';
       progBar.style.width = `${globalPct}%`;
       progLbl.textContent = `${globalPct}% concluído`;
     } else {

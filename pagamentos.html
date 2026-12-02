@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="index.css?v=131">
+<link rel="stylesheet" href="motion.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 </head>
@@ -40,7 +41,7 @@
 <!-- PAGAMENTOS VIEW -->
 <div class="dash-view on" id="pagamentosView">
   <div class="dash-header-wrap" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px">
-    <h4 style="font-weight:700;color:var(--accent);margin:0">Pagamentos & Recebimentos</h4>
+    <h4 class="page-title">Pagamentos & Recebimentos</h4>
     <div style="display:flex;align-items:center;gap:8px">
       <button class="btn btn-excel btn-sm" onclick="exportFullFinancialExcel()" title="Exportar Excel" aria-label="Exportar Excel"><i class="bi bi-file-earmark-excel"></i> <span class="d-none-mobile">Exportar Excel</span></button>
       <button class="btn btn-primary btn-sm" onclick="openAddPaymentDirectModal()" style="white-space:nowrap" title="Novo Pagamento" aria-label="Novo Pagamento"><i class="bi bi-plus-lg"></i> <span class="d-none-mobile">Novo Pagamento</span></button>
@@ -405,6 +406,7 @@
 </div>
 </div>
 
+<script src="motion.js?v=1"></script>
 <script src="common.js?v=170"></script>
 <script src="sync.js?v=1"></script>
 <script src="pagamentos.js?v=116"></script>

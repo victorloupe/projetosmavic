@@ -3382,7 +3382,7 @@ function initNavTabIndicator() {
       indicator.style.width = `${targetWidth}px`;
       indicator.classList.add('ready');
     } else {
-      indicator.style.transition = 'transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15), width 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s ease';
+      indicator.style.transition = 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
       indicator.style.transform = `translateX(${targetLeft}px)`;
       indicator.style.width = `${targetWidth}px`;
       indicator.classList.add('ready');
@@ -3398,7 +3398,7 @@ function initNavTabIndicator() {
   } else {
     moveIndicatorTo(activeTab, false);
     setTimeout(() => {
-      indicator.style.transition = 'transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15), width 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s ease';
+      indicator.style.transition = 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
     }, 50);
   }
 
@@ -3422,6 +3422,16 @@ function initNavTabIndicator() {
       moveIndicatorTo(tab, true);
     });
   });
+
+  // As webfonts (Outfit / Jakarta) mudam a largura das abas ao carregar:
+  // re-mede o indicador quando as fontes ficam prontas para ele não ficar desalinhado.
+  if (document.fonts && document.fonts.ready && !window._navFontsBound) {
+    window._navFontsBound = true;
+    document.fonts.ready.then(() => {
+      const curr = navTabs.querySelector('.nav-tab.on');
+      if (curr) moveIndicatorTo(curr, !!hadPrev);
+    });
+  }
 
   if (!window._navResizeBound) {
     window._navResizeBound = true;

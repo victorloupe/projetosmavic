@@ -1,0 +1,91 @@
+/* ══════════════════════════════════════════
+   MAVIC — Camada de Design & Movimento
+   Inspirada no fluxo MotionSites: hierarquia tipográfica forte,
+   entrada coreografada e números que "contam". Sem saltos (DESIGN.md §6).
+   Carregada depois de index.css em todas as telas administrativas.
+   ══════════════════════════════════════════ */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+::selection { background: var(--accent); color: #fff; }
+
+/* ── Títulos de página: display Outfit, cor de texto, ponto ocre como assinatura ── */
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(19px, 1.2vw + 9px, 26px) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--text) !important;
+}
+/* Vence as regras mobile antigas de index.css (que usam !important) */
+.board-header h4.page-title,
+.dash-header-wrap h4.page-title {
+  font-size: clamp(19px, 1.2vw + 9px, 26px) !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+}
+.page-title::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-bg);
+}
+
+@media (max-width: 560px) {
+  .board-header h4.page-title,
+  .dash-header-wrap h4.page-title { font-size: 18px !important; gap: 8px; }
+  .page-title::before { width: 6px; height: 6px; box-shadow: 0 0 0 3px var(--accent-bg); }
+}
+
+/* ── Navegação: easing sem overshoot e foco visível ── */
+.nav-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Dashboard: KPIs com números maiores e tabular ── */
+.dash-card .dc-val {
+  font-family: 'Outfit', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+.dash-card { will-change: auto; }
+.dash-card:hover { transform: translateY(-2px); box-shadow: var(--sh2); }
+
+/* Tabela de saldo pendente tem 7 colunas: mais espaço para ela no desktop */
+@media (min-width: 1200px) {
+  .dash-sections-grid { grid-template-columns: 5fr 7fr; }
+}
+.dash-section-box td:first-child { min-width: 150px; }
+.dash-section-box td:nth-child(2) { white-space: nowrap; }
+.dash-section-box td { font-variant-numeric: tabular-nums; }
+
+/* ── Cards e linhas: hover suave e consistente ── */
+.kcard { transition: transform 0.22s var(--ease-std), box-shadow 0.22s var(--ease-std), border-color 0.22s var(--ease-std); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+
+/* ── Entrada coreografada (aplicada só na primeira pintura por motion.js) ── */
+@keyframes mvRise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+.mv-rise {
+  animation: mvRise 0.7s var(--ease-out) both;
+  animation-delay: calc(var(--mv-i, 0) * 55ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-rise { animation: none !important; }
+  .dash-card:hover, .kcard:hover { transform: none !important; }
+}

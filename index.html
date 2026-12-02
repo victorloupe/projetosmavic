@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="index.css?v=161">
+<link rel="stylesheet" href="motion.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 </head>
@@ -43,7 +44,7 @@
 <!-- BOARD VIEW -->
 <div class="board-view" id="boardView">
   <div class="board-header">
-    <h4 style="font-weight:700;color:var(--accent);margin:0">Quadro de Projetos</h4>
+    <h4 class="page-title">Quadro de Projetos</h4>
     <div style="display:flex;align-items:center;gap:8px">
       <button class="btn btn-ghost btn-sm" id="btnToggleWeekSummary" onclick="toggleWeekSummary()" style="white-space:nowrap;display:flex;align-items:center;gap:6px" title="Ver entregas desta semana" aria-label="Ver entregas desta semana">
         <i class="bi bi-calendar-week"></i> <span class="d-none-mobile">Esta Semana</span>
@@ -771,6 +772,7 @@
 </div>
 </div>
 
+<script src="motion.js?v=1"></script>
 <script src="common.js?v=170"></script>
 <script src="sync.js?v=1"></script>
 <script src="board.js?v=162"></script>

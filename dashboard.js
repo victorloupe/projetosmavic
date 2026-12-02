@@ -85,10 +85,17 @@ function renderDashboard(){
     const totalHoursWorked = (totalMinutesWorked / 60).toFixed(1);
 
     dashCards.innerHTML = `
-      <div class="dash-card dc-accent">
+      <div class="dash-card dc-accent dc-hero">
         <div class="dc-top"><div class="dc-lbl">Faturamento Total</div><div class="dc-icon" style="background:var(--accent-bg);color:var(--accent)"><i class="bi bi-cash-stack"></i></div></div>
         <div class="dc-val">${fmt(totalVal)}</div>
         <div class="dc-sub">${active.length} projetos ${periodSub}</div>
+        <div class="dc-hero-bar" role="img" aria-label="${Math.round(totalVal ? totalPaid / totalVal * 100 : 0)}% recebido do total contratado">
+          <span class="dc-hero-fill" style="width:${Math.min(100, totalVal ? totalPaid / totalVal * 100 : 0).toFixed(1)}%"></span>
+        </div>
+        <div class="dc-hero-legend">
+          <span><i class="dc-dot" style="background:var(--green)"></i>Recebido ${Math.round(totalVal ? totalPaid / totalVal * 100 : 0)}%</span>
+          <span><i class="dc-dot" style="background:var(--border2)"></i>A receber ${Math.max(0, 100 - Math.round(totalVal ? totalPaid / totalVal * 100 : 0))}%</span>
+        </div>
       </div>
       <div class="dash-card dc-green">
         <div class="dc-top"><div class="dc-lbl">Total Recebido</div><div class="dc-icon" style="background:var(--green-bg);color:var(--green)"><i class="bi bi-check-circle"></i></div></div>

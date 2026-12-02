@@ -682,20 +682,22 @@ function createCardHTML(p, cardIdx=0){
         </div>
       `:''}
       ${currSubs.length?`<div class="kcard-current-task" title="Foco atual"><i class="bi bi-lightning-charge-fill" style="color:var(--yellow)"></i> <span>${currSubs.map(cs => cs.text).join(', ')}</span></div>`:''}
-      <div class="kcard-tags">
-        <div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap">
+      <div class="kcard-tags kcard-foot">
+        <div class="kcard-foot-tags">
           <span class="badge" style="background:${typeBg(p.type)};color:${typeColor(p.type)}">${p.type}</span>
           ${p.originBudgetNumber?`<a href="orcamento.html" class="proj-origin-badge" title="Orçamento de Origem #${p.originBudgetNumber}" onclick="event.stopPropagation()"><i class="bi bi-file-earmark-spreadsheet"></i> #${p.originBudgetNumber}</a>`:''}
           ${tagsHtml}
-          <span class="card-time-badge ${isRunningOnThis ? 'running' : ''}" onclick="openTimeTracker('${p.id}');event.stopPropagation()" title="${isRunningOnThis ? 'Cronômetro ativo — clique para ver detalhes' : 'Total trabalhado: clique para apontar horas'}">
-            <i class="bi ${isRunningOnThis ? 'bi-stopwatch-fill' : 'bi-stopwatch'}"></i> ${pTimeStr}
-          </span>
-          <button type="button" class="btn-card-timer ${isRunningOnThis ? 'active' : ''}" onclick="toggleGlobalTimer('${p.id}');event.stopPropagation()" title="${isRunningOnThis ? 'Pausar/Ver cronômetro' : 'Iniciar cronômetro nesta etapa'}">
-            <i class="bi ${isRunningOnThis ? 'bi-pause-fill' : 'bi-play-fill'}"></i>
-          </button>
         </div>
-        ${revCount > 0 ? `<span class="badge b-rev" style="margin:0 auto" title="Rodada de alteração ${revCount}">Rev ${revCount}</span>` : ''}
-        ${!isFinalColumn(p.column)?`<span class="badge ${pMap[p.priority]||'b-baixa'}" style="margin-left:auto">${pIcon[p.priority]||'🟢'} ${p.priority}</span>`:''}
+        <div class="kcard-foot-meta">
+          ${revCount > 0 ? `<span class="badge b-rev" title="Rodada de alteração ${revCount}">Rev ${revCount}</span>` : ''}
+          ${!isFinalColumn(p.column)?`<span class="badge kcard-prio ${pMap[p.priority]||'b-baixa'}" title="Prioridade ${escapeHtml(p.priority||'Baixa')}"><span class="prio-dot"></span>${p.priority||'Baixa'}</span>`:''}
+          <span class="kcard-timer ${isRunningOnThis ? 'running' : ''}">
+            ${(pTotalMins > 0 || isRunningOnThis) ? `<span class="card-time-badge ${isRunningOnThis ? 'running' : ''}" onclick="openTimeTracker('${p.id}');event.stopPropagation()" title="${isRunningOnThis ? 'Cronômetro ativo — clique para ver detalhes' : 'Total trabalhado: clique para apontar horas'}"><i class="bi ${isRunningOnThis ? 'bi-stopwatch-fill' : 'bi-stopwatch'}"></i> ${pTimeStr}</span>` : ''}
+            <button type="button" class="btn-card-timer ${isRunningOnThis ? 'active' : ''}" onclick="toggleGlobalTimer('${p.id}');event.stopPropagation()" title="${isRunningOnThis ? 'Pausar/Ver cronômetro' : 'Iniciar cronômetro nesta etapa'}" aria-label="${isRunningOnThis ? 'Pausar cronômetro' : 'Iniciar cronômetro'}">
+              <i class="bi ${isRunningOnThis ? 'bi-pause-fill' : 'bi-play-fill'}"></i>
+            </button>
+          </span>
+        </div>
       </div>
       ${mobileStageBarHtml}
     </div>

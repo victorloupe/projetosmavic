@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cliente.css?v=148">
+<link rel="stylesheet" href="portal-motion.css?v=1">
 <style>
 .pdf-page-wrapper {
   flex-shrink: 0 !important;
@@ -103,11 +104,17 @@
 <!-- WELCOME BANNER & FILTERS (BALANCED) -->
 <div class="client-welcome-wrap" id="clientWelcomeWrap">
   <div class="client-welcome-card">
+    <div class="cw-media" aria-hidden="true">
+      <video class="cw-video" muted loop playsinline preload="metadata"
+        data-src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6b0bd33e-2a03-471d-b61d-3d49f25ca16f.mp4"></video>
+      <div class="cw-shade"></div>
+    </div>
     <div class="client-welcome-left">
       <div class="client-welcome-avatar" id="welcomeAvatar">?</div>
       <div class="client-welcome-info">
-        <div class="client-welcome-title">Olá, <span id="welcomeClientName">Cliente</span>! 👋</div>
-        <div class="client-welcome-desc">Acompanhe seus projetos em tempo real</div>
+        <div class="cw-eyebrow">Portal do Cliente · MAVIC Estúdio 3D</div>
+        <div class="client-welcome-title">Olá, <span id="welcomeClientName">Cliente</span>.</div>
+        <div class="client-welcome-desc">Acompanhe cada etapa dos seus projetos, aprove entregas e veja seus pagamentos.</div>
       </div>
     </div>
     
@@ -372,5 +379,6 @@
 </div>
 
 <script src="cliente.js?v=152"></script>
+<script src="media-motion.js?v=1"></script>
 </body>
 </html>

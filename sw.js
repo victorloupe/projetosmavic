@@ -1,11 +1,16 @@
-const CACHE = 'mavic-v133';
+const CACHE = 'mavic-v134';
 
 const STATIC = [
   './',
   './login.html',
   './login.js',
+  './login-motion.css',
+  './media-motion.js',
+  './portal-motion.css',
   './index.html',
   './index.css',
+  './motion.css',
+  './motion.js',
   './common.js',
   './sync.js',
   './board.js',

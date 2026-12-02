@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="index.css?v=131">
+<link rel="stylesheet" href="motion.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 </head>
@@ -40,7 +41,7 @@
 <!-- DASHBOARD VIEW -->
 <div class="dash-view on" id="dashboardView">
   <div class="dash-header-wrap" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px">
-    <h4 style="font-weight:700;color:var(--accent);margin:0">Faturamento & Dashboard</h4>
+    <h4 class="page-title">Faturamento & Dashboard</h4>
     <div style="display:flex;align-items:center;gap:8px">
       <select class="inp inp-sm" id="dashPeriodSelect" onchange="renderDashboard()" style="width:auto;max-width:140px;font-weight:600">
         <option value="all" selected>Todo o Período</option>
@@ -74,6 +75,7 @@
 
 <div class="toast-wrap" id="toastWrap"></div>
 
+<script src="motion.js?v=1"></script>
 <script src="common.js?v=170"></script>
 <script src="sync.js?v=1"></script>
 <script src="dashboard.js?v=160"></script>

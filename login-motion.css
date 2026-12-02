@@ -1,0 +1,178 @@
+/* ══════════════════════════════════════════
+   MAVIC — Login cinematográfico (split: mídia + formulário)
+   Mídia: vídeo "Golden Stairwell" (motionsites.ai/backgrounds) com fallback em traço.
+   ══════════════════════════════════════════ */
+html, body { background: var(--bg); }
+
+.login-split {
+  flex-direction: row !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  gap: 0;
+  padding: 16px !important;
+  background-image: none !important;
+}
+.login-split .login-glow { display: none; }
+
+/* ── Painel de mídia ── */
+.login-media {
+  flex: 1.25 1 0;
+  min-width: 0;
+  display: flex;
+}
+.login-media-frame {
+  position: relative;
+  flex: 1;
+  border-radius: 28px;
+  overflow: hidden;
+  isolation: isolate;
+  color: rgba(233, 196, 150, 0.55);
+  background:
+    radial-gradient(120% 90% at 78% 18%, #6b4426 0%, transparent 60%),
+    linear-gradient(160deg, #2a1d13 0%, #17110c 55%, #0e0b08 100%);
+}
+.login-media-sketch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+.lg-draw {
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  animation: lgDraw 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards;
+}
+.lg-draw-2 { animation-delay: 0.9s; }
+@keyframes lgDraw { to { stroke-dashoffset: 0; } }
+
+.login-media-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  opacity: 0;
+  transform: scale(1.06);
+}
+.login-media-video.is-ready {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.9s ease, transform 2.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.login-media-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(14, 11, 8, 0.05) 30%, rgba(14, 11, 8, 0.72) 100%),
+    linear-gradient(90deg, rgba(14, 11, 8, 0.35) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.login-media-copy {
+  position: absolute;
+  left: clamp(24px, 4vw, 56px);
+  right: clamp(24px, 4vw, 56px);
+  bottom: clamp(24px, 4vw, 52px);
+  z-index: 3;
+  color: #F7F1E8;
+}
+.login-media-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(247, 241, 232, 0.72);
+}
+.login-media-eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+}
+.login-media-title {
+  margin: 14px 0 12px;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 500;
+  font-size: clamp(34px, 3.6vw, 60px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.login-media-title em {
+  font-style: normal;
+  color: #E2B888;
+}
+.login-media-sub {
+  margin: 0;
+  max-width: 30rem;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: rgba(247, 241, 232, 0.68);
+}
+
+/* ── Coluna do formulário ── */
+.login-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px clamp(20px, 4vw, 64px);
+  position: relative;
+}
+.login-split .login-card {
+  max-width: 400px;
+  background: transparent;
+  border: 0;
+  box-shadow: none !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+}
+.login-split .login-brand { text-align: left; }
+.login-split .login-logo { width: 116px; margin: 0 0 22px; }
+.login-split .login-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.login-split .login-subtitle { text-align: left; margin: 6px 0 0; padding: 0; max-width: none; }
+.login-split .login-footer { position: absolute; bottom: 20px; margin: 0; }
+.login-split .login-top-bar { top: 32px; right: 32px; }
+
+/* ── Entrada coreografada ── */
+@keyframes lgRise {
+  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.login-media-copy > * { animation: lgRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.login-media-eyebrow { animation-delay: 0.35s !important; }
+.login-media-title { animation-delay: 0.5s !important; }
+.login-media-sub { animation-delay: 0.65s !important; }
+.login-media-frame { animation: lgFrame 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes lgFrame { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+
+/* ── Tablet e celular: mídia vira faixa no topo ── */
+@media (max-width: 900px) {
+  .login-split { flex-direction: column !important; padding: 12px !important; }
+  .login-media { flex: none; height: 34vh; min-height: 220px; max-height: 320px; }
+  .login-media-frame { border-radius: 22px; }
+  .login-media-title { font-size: clamp(26px, 7vw, 36px); margin: 10px 0 0; }
+  .login-media-sub { display: none; }
+  .login-pane { padding: 28px 8px 64px; justify-content: flex-start; }
+  .login-split .login-logo { display: none; }
+  .login-split .login-top-bar { top: 26px; right: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-draw { animation: none; stroke-dashoffset: 0; }
+  .login-media-copy > *, .login-media-frame { animation: none !important; }
+  .login-media-video, .login-media-video.is-ready { transform: none; transition: opacity 0.3s; }
+}

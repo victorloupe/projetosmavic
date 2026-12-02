@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="index.css?v=128">
+<link rel="stylesheet" href="login-motion.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <style>
@@ -376,8 +377,36 @@
 </head>
 <body>
 
-<div class="login-wrapper">
+<div class="login-wrapper login-split">
   <div class="login-glow"></div>
+
+  <!-- Painel de mídia: vídeo arquitetônico com fallback em traço (logo MAVIC) -->
+  <section class="login-media" aria-hidden="true">
+    <div class="login-media-frame">
+      <svg class="login-media-sketch" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <pattern id="lgGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M24 0H0V24" fill="none" stroke="currentColor" stroke-width="0.4" opacity="0.35"/>
+          </pattern>
+        </defs>
+        <rect width="400" height="300" fill="url(#lgGrid)"/>
+        <g transform="translate(60 -8) scale(0.7)">
+        <path class="lg-draw" d="M150 210 V125 L200 80 L250 125 V210 Z M172 210 V150 H228 V210 M222 102 V72 H236 V114" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path class="lg-draw lg-draw-2" d="M90 210 H310" fill="none" stroke="currentColor" stroke-width="1"/>
+        </g>
+      </svg>
+      <video class="login-media-video" muted loop playsinline preload="metadata"
+        data-src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6b0bd33e-2a03-471d-b61d-3d49f25ca16f.mp4"></video>
+      <div class="login-media-shade"></div>
+      <div class="login-media-copy">
+        <span class="login-media-eyebrow">MAVIC Estúdio 3D</span>
+        <p class="login-media-title">Cada projeto,<br><em>do traço à entrega.</em></p>
+        <p class="login-media-sub">Briefing, modelagem, revisões e recebimentos do escritório num só lugar.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="login-pane">
 
   <div class="login-top-bar">
     <button class="btn-icon" id="themeBtn" onclick="toggleLoginTheme()" title="Alternar tema">
@@ -394,7 +423,7 @@
     </div>
 
     <!-- Alert Box -->
-    <div class="login-alert error" id="loginAlert">
+    <div class="login-alert" id="loginAlert" role="alert">
       <i class="bi bi-exclamation-circle-fill" style="font-size:16px;flex-shrink:0"></i>
       <span id="loginAlertMsg">E-mail ou senha incorretos.</span>
     </div>
@@ -458,6 +487,7 @@
   <div class="login-footer">
     <strong>MAVIC Estúdio 3D</strong> &copy; 2026 • Painel de Gestão
   </div>
+  </div>
 </div>
 
 <!-- Modal Esqueceu a Senha -->
@@ -486,5 +516,6 @@
 </div>
 
 <script src="login.js?v=102"></script>
+<script src="media-motion.js?v=1"></script>
 </body>
 </html>

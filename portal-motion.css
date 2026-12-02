@@ -1,0 +1,168 @@
+/* ══════════════════════════════════════════
+   MAVIC — Portal do Cliente: banner de boas-vindas cinematográfico
+   Mesmo vídeo/gradiente quente do login, saudação grande, progresso em vidro.
+   ══════════════════════════════════════════ */
+html, body { background: var(--bg); }
+
+.client-welcome-wrap { padding: 16px 20px 4px; }
+
+.client-welcome-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+  grid-template-areas: "left prog" "left tools";
+  align-items: end;
+  column-gap: 40px;
+  row-gap: 14px;
+  min-height: 200px;
+  padding: 30px 34px;
+  border: 0;
+  border-radius: 24px;
+  color: #F7F1E8;
+  background:
+    radial-gradient(110% 120% at 85% 0%, #6b4426 0%, transparent 60%),
+    linear-gradient(160deg, #2a1d13 0%, #17110c 60%, #0e0b08 100%);
+  box-shadow: 0 18px 40px rgba(28, 20, 12, 0.18);
+  animation: cwIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes cwIn { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
+
+/* Camada de mídia */
+.cw-media { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.cw-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  opacity: 0;
+  transform: scale(1.06);
+}
+.cw-video.is-ready {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.9s ease, transform 2.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cw-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(14, 11, 8, 0.78) 0%, rgba(14, 11, 8, 0.35) 55%, rgba(14, 11, 8, 0.55) 100%),
+    linear-gradient(180deg, transparent 40%, rgba(14, 11, 8, 0.45) 100%);
+}
+
+/* Saudação */
+.client-welcome-left { grid-area: left; align-items: flex-end; gap: 18px; flex-shrink: 1; min-width: 0; }
+.client-welcome-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  font-size: 19px;
+  background: rgba(247, 241, 232, 0.12) !important;
+  color: #F7F1E8 !important;
+  border: 1px solid rgba(247, 241, 232, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: none;
+}
+.client-welcome-info { gap: 6px; min-width: 0; }
+.cw-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(247, 241, 232, 0.66);
+}
+.cw-eyebrow::before { content: ''; width: 24px; height: 1px; background: currentColor; }
+.client-welcome-title {
+  font-size: clamp(28px, 2.4vw + 8px, 44px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  color: #F7F1E8;
+  white-space: normal;
+}
+#welcomeClientName { color: #E2B888; }
+.client-welcome-desc {
+  font-size: 14px;
+  color: rgba(247, 241, 232, 0.7);
+  white-space: normal;
+  max-width: 34rem;
+}
+
+/* Progresso em vidro */
+.client-global-progress {
+  grid-area: prog;
+  max-width: none;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(247, 241, 232, 0.08);
+  border: 1px solid rgba(247, 241, 232, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  gap: 10px;
+}
+.client-progress-label, .client-progress-label i { color: rgba(247, 241, 232, 0.78); }
+.client-progress-pct { color: #E2B888; font-size: 13px; }
+.client-progress-track {
+  height: 6px;
+  background: rgba(247, 241, 232, 0.14);
+  border: 0;
+}
+.client-progress-fill { background: linear-gradient(90deg, #C5935F 0%, #2BBD6E 100%); }
+
+/* Filtro e contador */
+.client-welcome-tools { grid-area: tools; justify-content: flex-end; }
+.client-type-filter {
+  background-color: rgba(247, 241, 232, 0.1) !important;
+  border-color: rgba(247, 241, 232, 0.2) !important;
+  color: #F7F1E8 !important;
+  border-radius: 999px;
+  padding-left: 14px;
+}
+.client-type-filter option { color: #1C1B19; }
+.client-proj-count-badge {
+  background: rgba(226, 184, 136, 0.16);
+  color: #E2B888;
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+/* Entrada da saudação */
+.client-welcome-info > *, .client-global-progress, .client-welcome-tools {
+  animation: cwRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cw-eyebrow { animation-delay: 0.15s !important; }
+.client-welcome-title { animation-delay: 0.25s !important; }
+.client-welcome-desc { animation-delay: 0.35s !important; }
+.client-global-progress { animation-delay: 0.45s; }
+.client-welcome-tools { animation-delay: 0.55s; }
+@keyframes cwRise { from { opacity: 0; transform: translateY(14px); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+
+@media (max-width: 900px) {
+  .client-welcome-wrap { padding: 10px 10px 2px; }
+  .client-welcome-card {
+    grid-template-columns: 1fr;
+    grid-template-areas: "left" "prog" "tools";
+    padding: 22px 18px 18px;
+    border-radius: 20px;
+    min-height: 0;
+    row-gap: 16px;
+  }
+  .client-welcome-left { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .client-welcome-avatar { width: 46px; height: 46px; border-radius: 14px; font-size: 16px; }
+  .client-welcome-desc { font-size: 13px; }
+  .client-welcome-tools { border-top: 0 !important; padding-top: 0 !important; justify-content: space-between; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-welcome-card, .client-welcome-info > *, .client-global-progress, .client-welcome-tools { animation: none !important; }
+  .cw-video, .cw-video.is-ready { transform: none; transition: opacity 0.3s; }
+}

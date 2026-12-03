@@ -5,6 +5,26 @@ let chartMonthly = null;
 let chartStatus = null;
 let chartTypes = null;
 
+// Atualiza o gráfico existente em vez de destruir e recriar. Recriar fazia a
+// animação de entrada rodar de novo a cada re-render (ex.: quando os dados da
+// nuvem chegam logo depois do cache), e os gráficos "piscavam" duas vezes.
+// Atualizando no lugar, o Chart.js só anima o que de fato mudou.
+function upsertChart(chart, ctx, cfg) {
+  if (chart && chart.canvas === ctx.canvas && chart.config.type === cfg.type) {
+    chart.data.labels = cfg.data.labels;
+    cfg.data.datasets.forEach((d, i) => {
+      if (chart.data.datasets[i]) Object.assign(chart.data.datasets[i], d);
+      else chart.data.datasets[i] = d;
+    });
+    chart.data.datasets.length = cfg.data.datasets.length;
+    chart.options = cfg.options;
+    chart.update();
+    return chart;
+  }
+  if (chart) chart.destroy();
+  return new Chart(ctx, cfg);
+}
+
 function initPage() {
   updateClientFilter();
   updateStageFilter();
@@ -180,9 +200,6 @@ function initMonthlyRevenueChart(clientFilter, yearFilter, typeFilter, stageFilt
   const canvas = document.getElementById('chartMonthlyRevenue');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  if (chartMonthly) {
-    chartMonthly.destroy();
-  }
   
   const monthsExt = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   const now = new Date();
@@ -218,7 +235,7 @@ function initMonthlyRevenueChart(clientFilter, yearFilter, typeFilter, stageFilt
   const textColor = isDark ? '#e5e7eb' : '#374151';
   const gridColor = isDark ? 'rgba(75, 85, 99, 0.2)' : 'rgba(229, 231, 235, 0.6)';
   
-  chartMonthly = new Chart(ctx, {
+  chartMonthly = upsertChart(chartMonthly, ctx, {
     type: 'bar',
     data: {
       labels: labels,
@@ -261,9 +278,6 @@ function initProjectStatusChart(clientFilter, yearFilter, typeFilter, stageFilte
   const canvas = document.getElementById('chartProjectStatus');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  if (chartStatus) {
-    chartStatus.destroy();
-  }
   
   // Colunas "encerradas" (ex: Finalizado) ficam de fora — como não têm mais
   // ação pendente, só cresceriam pra sempre e dominariam o gráfico, escondendo
@@ -291,7 +305,7 @@ function initProjectStatusChart(clientFilter, yearFilter, typeFilter, stageFilte
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const textColor = isDark ? '#e5e7eb' : '#374151';
   
-  chartStatus = new Chart(ctx, {
+  chartStatus = upsertChart(chartStatus, ctx, {
     type: 'doughnut',
     data: {
       labels: labels,
@@ -332,9 +346,6 @@ function initProjectTypesChart(clientFilter, yearFilter, typeFilter, stageFilter
   const canvas = document.getElementById('chartProjectTypes');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  if (chartTypes) {
-    chartTypes.destroy();
-  }
   
   let active = projects.filter(p => !p.archived);
   if (clientFilter) {
@@ -359,7 +370,7 @@ function initProjectTypesChart(clientFilter, yearFilter, typeFilter, stageFilter
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const textColor = isDark ? '#e5e7eb' : '#374151';
   
-  chartTypes = new Chart(ctx, {
+  chartTypes = upsertChart(chartTypes, ctx, {
     type: 'doughnut',
     data: {
       labels: labels,

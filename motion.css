@@ -92,8 +92,10 @@
   border-radius: inherit;
   background: var(--green);
   transform-origin: left center;
-  animation: mvGrow 1.1s var(--ease-out) 0.25s both;
 }
+/* Só cresce na entrada da página (motion.js põe a classe uma vez);
+   re-renderizações depois disso mostram a barra direto, sem repetir. */
+.dc-hero-fill.mv-grow { animation: mvGrow 1.1s var(--ease-out) both; }
 @keyframes mvGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .dc-hero-legend {
   display: flex;

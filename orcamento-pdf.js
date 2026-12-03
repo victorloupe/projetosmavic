@@ -304,8 +304,36 @@ async function buildOrcamentoPdfBlob(b) {
       { text: role, color: C.mute, fontSize: 8, margin: [0, 2, 0, 0] }
     ]
   });
-  const showAccept = b.showAccept === true && !isPedido;  // opcional, escolhido no orçamento
-  content.push({
+  // Aceite feito pelo Portal do Cliente (só vale se o orçamento não mudou depois)
+  const portalAcc = typeof getValidAcceptance === 'function' ? getValidAcceptance(b) : null;
+  if (portalAcc) {
+    const when = new Date(portalAcc.at);
+    const whenTxt = `${when.toLocaleDateString('pt-BR')} às ${when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    content.push({
+      unbreakable: true,
+      margin: [0, 18, 0, 0],
+      stack: [
+        orcPdfLabel('Aceite do cliente', { margin: [0, 0, 0, 6] }),
+        {
+          table: {
+            widths: ['*'],
+            body: [[{
+              stack: [
+                { text: [{ text: 'Aceito eletronicamente por ' }, { text: portalAcc.name, font: 'JakartaSemi' }, { text: ` em ${whenTxt}, pelo Portal do Cliente.` }], fontSize: 9.5 },
+                { text: `O cliente declarou ter lido e concordado com os serviços, valores (${fmt(portalAcc.total || total)}) e condições desta proposta.`, color: C.mute, fontSize: 8, margin: [0, 3, 0, 0] }
+              ],
+              margin: [12, 10, 12, 10]
+            }]]
+          },
+          layout: { fillColor: () => '#EEF6F0', hLineWidth: () => 0, vLineWidth: (i) => (i === 0 ? 2.5 : 0), vLineColor: () => '#3D8B5A', paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 }
+        },
+        { columns: [{ width: '*', text: '' }, sig(providerName, 'Responsável técnico')], columnGap: 50 }
+      ]
+    });
+  }
+
+  const showAccept = b.showAccept === true && !isPedido && !portalAcc;  // opcional, escolhido no orçamento
+  if (!portalAcc) content.push({
     unbreakable: true,
     margin: [0, 18, 0, 0],
     stack: [

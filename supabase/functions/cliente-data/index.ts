@@ -24,12 +24,12 @@ type Store = Record<string, unknown>
 // store.projects = [...], store.clients = [...], ..., store.config = {...}
 // deno-lint-ignore no-explicit-any
 async function loadStore(supabase: any): Promise<Store | null> {
-  const store: Store = { clients: [], projects: [], notifications: [], global_notices: [] }
+  const store: Store = { clients: [], projects: [], notifications: [], global_notices: [], budgets: [] }
   const PAGE = 1000
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase.from('mavic_records')
       .select('collection,data')
-      .in('collection', ['clients', 'projects', 'notifications', 'global_notices'])
+      .in('collection', ['clients', 'projects', 'notifications', 'global_notices', 'budgets'])
       .order('collection').order('id')
       .range(from, from + PAGE - 1)
     if (error) return null
@@ -40,6 +40,42 @@ async function loadStore(supabase: any): Promise<Store | null> {
   if (cfgErr) return null
   store['config'] = cfgRow?.data ?? {}
   return store
+}
+
+// ── Orçamentos no portal ────────────────────────────────────────────────
+// Conteúdo que o cliente aceita. A mesma função existe no orcamento.js
+// (budgetAcceptanceSnapshot): se o escritório mudar algo depois do aceite, o
+// painel percebe que o texto mudou e pede um novo aceite.
+function budgetAcceptanceSnapshot(b: Rec): string {
+  const items = Array.isArray(b.items) ? b.items as Rec[] : []
+  return JSON.stringify({
+    t: String(b.title || ''),
+    i: items.map(x => [String(x.desc || ''), String(x.note || ''), Number(x.price || 0), parseInt(String(x.qty || 1)) || 1]),
+    d: Number(b.discount || 0),
+    dl: String(b.deadline || ''),
+    pt: String(b.paymentTerms || ''),
+    si: String(b.scopeIn || ''),
+    so: String(b.scopeOut || ''),
+    n: String(b.notes || ''),
+  })
+}
+
+function budgetNetTotal(b: Rec): number {
+  const items = Array.isArray(b.items) ? b.items as Rec[] : []
+  const sub = items.reduce((s, x) => s + Number(x.price || 0) * (parseInt(String(x.qty || 1)) || 1), 0)
+  return Math.max(0, sub - Number(b.discount || 0))
+}
+
+function budgetExpired(b: Rec): boolean {
+  if (!b.validUntil) return false
+  return new Date(String(b.validUntil) + 'T23:59:59-03:00').getTime() < Date.now()
+}
+
+// Orçamento que o cliente pode ver: dele, marcado para o portal, não recusado nem faturado
+function budgetVisibleTo(b: Rec, nome: string): boolean {
+  return (String(b.client || '')).toLowerCase().trim() === nome &&
+    b.showInPortal === true &&
+    b.status !== 'Recusado' && b.status !== 'Convertido'
 }
 
 // Grava UM registro (não reescreve a coleção inteira)
@@ -128,8 +164,38 @@ Deno.serve(async (req) => {
 
     const cfg = (store['config'] ?? {}) as unknown as Record<string, unknown>
 
+    // Orçamentos que o escritório liberou no portal para este cliente
+    const allBudgets = (store['budgets'] ?? []) as Rec[]
+    // Vencido sem aceite não aparece para o cliente; aceito continua visível como comprovante
+    const hasValidAcceptance = (b: Rec) => !!b.clientAcceptance && (b.clientAcceptance as Rec).snapshot === budgetAcceptanceSnapshot(b)
+    const myBudgets = allBudgets
+      .filter(b => budgetVisibleTo(b, nome) && (!budgetExpired(b) || hasValidAcceptance(b)))
+      .map(b => ({
+        id:            b.id,
+        number:        b.number,
+        title:         b.title,
+        date:          b.date,
+        validUntil:    b.validUntil,
+        projectType:   b.projectType,
+        items:         (Array.isArray(b.items) ? b.items as Rec[] : []).map(x => ({ desc: x.desc, note: x.note, price: x.price, qty: x.qty })),
+        discount:      b.discount,
+        total:         budgetNetTotal(b),
+        deadline:      b.deadline,
+        paymentTerms:  b.paymentTerms,
+        scopeIn:       b.scopeIn,
+        scopeOut:      b.scopeOut,
+        notes:         b.notes,
+        showPix:       b.showPix !== false,
+        expired:       budgetExpired(b),
+        // Só vale se o conteúdo não mudou depois do aceite
+        acceptance:    (b.clientAcceptance && (b.clientAcceptance as Rec).snapshot === budgetAcceptanceSnapshot(b))
+          ? { name: (b.clientAcceptance as Rec).name, at: (b.clientAcceptance as Rec).at } : null,
+        changeRequest: b.clientChangeRequest ? { message: (b.clientChangeRequest as Rec).message, at: (b.clientChangeRequest as Rec).at } : null,
+      }))
+
     return json({
       projects:      myProjects,
+      budgets:       myBudgets,
       notifications: myNotifications,
       globalNotices: myGlobalNotices,
       // companyName/companyDoc são dados públicos do emissor (usados no recibo em PDF do cliente).
@@ -145,13 +211,17 @@ Deno.serve(async (req) => {
   // ── POST: ações do cliente ─────────────────────────────────────────
   if (req.method === 'POST') {
     const body = await req.json() as {
-      action: 'mark_read' | 'mark_global_read' | 'approve_project' | 'request_revision'
+      action: 'mark_read' | 'mark_global_read' | 'approve_project' | 'request_revision' | 'accept_budget' | 'request_budget_change'
       nome: string
       token?: string
       notifId?: number
       noticeId?: number
       projectId?: number
       notes?: string
+      budgetId?: number
+      signerName?: string
+      agreed?: boolean
+      message?: string
       pins?: Array<{ id: string | number; fileId?: string; fileName?: string; fileUrl?: string; xPct: number; yPct: number; comment: string; number: number }>
     }
 
@@ -237,6 +307,74 @@ Deno.serve(async (req) => {
 
       const { error: upErr } = await saveRecords(supabase, [
         { collection: 'projects', rec: updatedProj },
+        { collection: 'notifications', rec: adminNotif },
+      ])
+      if (upErr) return json({ error: 'db_error' }, 500)
+      return json({ ok: true })
+    }
+
+    // 2b. Aceite de orçamento pelo portal (nome digitado + "li e concordo")
+    if (body.action === 'accept_budget' && body.budgetId !== undefined) {
+      const allBudgets = (store['budgets'] ?? []) as Rec[]
+      const b = allBudgets.find(x => x.id === body.budgetId)
+      if (!b || !budgetVisibleTo(b, nome)) return json({ error: 'budget_not_found' }, 404)
+      const signer = String(body.signerName || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+      if (body.agreed !== true || signer.length < 3) return json({ error: 'consent_required' }, 400)
+      if (budgetExpired(b)) return json({ error: 'budget_expired' }, 409)
+      const snapshot = budgetAcceptanceSnapshot(b)
+      const prev = b.clientAcceptance as Rec | undefined
+      if (prev && prev.snapshot === snapshot) return json({ ok: true, already: true })
+
+      const at = new Date().toISOString()
+      const total = budgetNetTotal(b)
+      const updated: Rec = {
+        ...b,
+        clientAcceptance: {
+          name: signer,
+          at,
+          total,
+          snapshot,
+          ip: (req.headers.get('x-forwarded-for') || '').split(',')[0].trim(),
+          userAgent: (req.headers.get('user-agent') || '').slice(0, 300),
+          via: 'portal',
+        },
+        clientChangeRequest: null,
+      }
+      const brl = total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+      const adminNotif: Rec = {
+        id: Date.now(),
+        title: 'Orçamento aceito pelo cliente',
+        message: `${cli.name} aceitou o orçamento #${b.number || b.id} "${b.title || ''}" (${brl}) pelo portal. Assinado como: ${signer}.`,
+        projectName: b.title,
+        createdAt: at,
+        read: false,
+      }
+      const { error: upErr } = await saveRecords(supabase, [
+        { collection: 'budgets', rec: updated },
+        { collection: 'notifications', rec: adminNotif },
+      ])
+      if (upErr) return json({ error: 'db_error' }, 500)
+      return json({ ok: true, acceptance: { name: signer, at } })
+    }
+
+    // 2c. Cliente pede alteração no orçamento
+    if (body.action === 'request_budget_change' && body.budgetId !== undefined) {
+      const allBudgets = (store['budgets'] ?? []) as Rec[]
+      const b = allBudgets.find(x => x.id === body.budgetId)
+      if (!b || !budgetVisibleTo(b, nome)) return json({ error: 'budget_not_found' }, 404)
+      const message = String(body.message || '').trim().slice(0, 3000)
+      if (!message) return json({ error: 'message_required' }, 400)
+      const at = new Date().toISOString()
+      const adminNotif: Rec = {
+        id: Date.now(),
+        title: 'Cliente pediu alteração no orçamento',
+        message: `${cli.name} pediu alteração no orçamento #${b.number || b.id} "${b.title || ''}": "${message}"`,
+        projectName: b.title,
+        createdAt: at,
+        read: false,
+      }
+      const { error: upErr } = await saveRecords(supabase, [
+        { collection: 'budgets', rec: { ...b, clientChangeRequest: { message, at } } },
         { collection: 'notifications', rec: adminNotif },
       ])
       if (upErr) return json({ error: 'db_error' }, 500)

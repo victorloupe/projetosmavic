@@ -2,6 +2,7 @@
 //  CRM - CLIENTES LOGIC
 // ══════════════════════════════════════════
 function initPage() {
+  watchCliTimerSpace();
   renderCliList();
   if (clients && clients.length > 0) {
     const sorted = [...clients].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -9,6 +10,7 @@ function initPage() {
   } else {
     document.getElementById('cliDetail').classList.add('d-none');
     document.getElementById('cliPlaceholder').style.display = 'flex';
+    document.getElementById('cliActionBar')?.classList.add('d-none');
     currentCliId = null;
   }
 }
@@ -113,6 +115,7 @@ function selectClient(id, userClick=false){
   }
 
   updateCliLink(cl);renderCliProductsTable(cl);renderCliList();
+  renderCliActionBar(cl, cliProjs, cliPending);
   document.getElementById('cliDeleteBtn').onclick=()=>{
     showConfirm(`Remover "${cl.name}"?`, () => {
       clients=clients.filter(x=>x.id!==id);
@@ -150,7 +153,78 @@ function openClientWaDirect() {
   window.open(`https://wa.me/${cleanPhone}?text=${msg}`, '_blank');
 }
 
-function updateCliLink(cl){document.getElementById('cliLinkBox').textContent=cl.token?buildLink(cl.name,cl.token):'⚠️ Defina um token';}
+function updateCliLink(cl){document.getElementById('cliLinkBox').textContent=cl.token?getCliPortalUrl(cl):'⚠️ Defina um token';}
+
+// Link completo do portal (com domínio), pronto para mandar ao cliente
+function getCliPortalUrl(cl) {
+  if (!cl) return '';
+  if (!cl.token) { cl.token = genTokenStr(); scheduleSync(); }
+  try { return new URL(buildLink(cl.name, cl.token), location.href).href; } catch (e) { return buildLink(cl.name, cl.token); }
+}
+
+// Barra de resumo no rodapé: quem é o cliente, como está, e atalhos do portal
+function renderCliActionBar(cl, cliProjs, cliPending) {
+  const bar = document.getElementById('cliActionBar');
+  if (!bar) return;
+  if (!cl) { bar.classList.add('d-none'); return; }
+  const key = (cl.name || '').toLowerCase().trim();
+  const active = cliProjs.filter(p => !p.archived && !isFinalColumn(p.column)).length;
+  const openBudgets = (budgets || []).filter(b => (b.client || '').toLowerCase().trim() === key &&
+    !['Recusado', 'Convertido'].includes(b.status)).length;
+  const parts = [
+    `<span><i class="bi bi-kanban"></i> ${active} ${active === 1 ? 'projeto ativo' : 'projetos ativos'}</span>`,
+    cliPending > 0
+      ? `<span class="is-red"><i class="bi bi-hourglass-split"></i> ${fmt(cliPending)} a receber</span>`
+      : `<span class="is-green"><i class="bi bi-check2-circle"></i> Tudo quitado</span>`,
+  ];
+  if (openBudgets) parts.push(`<span><i class="bi bi-file-earmark-text"></i> ${openBudgets} ${openBudgets === 1 ? 'orçamento em aberto' : 'orçamentos em aberto'}</span>`);
+  bar.innerHTML = `
+    <div class="cab-who">
+      <span class="kcard-avatar" style="background:${getClientColor(cl.name)};width:30px;height:30px;font-size:11px;flex-shrink:0">${getInitials(cl.name)}</span>
+      <strong>${escapeHtml(cl.name)}</strong>
+    </div>
+    <div class="cab-stats">${parts.join('')}</div>
+    <div class="cab-acts">
+      <button type="button" class="btn btn-primary btn-sm" id="cabCopyBtn" onclick="copyCliLink(this)" title="Copiar o link do portal do cliente"><i class="bi bi-link-45deg"></i> <span>Copiar portal</span></button>
+      <button type="button" class="btn btn-ghost btn-sm cab-icon" onclick="openCliPortal()" title="Abrir o portal como o cliente vê"><i class="bi bi-box-arrow-up-right"></i></button>
+      <button type="button" class="btn btn-ghost btn-sm cab-icon cab-wa" onclick="sendCliPortalWhatsApp()" title="Enviar o link do portal no WhatsApp"><i class="bi bi-whatsapp"></i></button>
+    </div>`;
+  bar.classList.remove('d-none');
+}
+
+function openCliPortal() {
+  const cl = clients.find(x => x.id === currentCliId);
+  if (cl) window.open(getCliPortalUrl(cl), '_blank');
+}
+
+function sendCliPortalWhatsApp() {
+  const cl = clients.find(x => x.id === currentCliId);
+  if (!cl) return;
+  const rawPhone = (cl.phone || '').replace(/\D/g, '');
+  if (!rawPhone) {
+    showToast('Cadastre o telefone do cliente primeiro', 'warning');
+    document.getElementById('cliPhone')?.focus();
+    return;
+  }
+  const phone = rawPhone.length <= 11 ? '55' + rawPhone : rawPhone;
+  const firstName = (cl.name || 'Cliente').trim().split(' ')[0];
+  const msg = `Olá ${firstName}, tudo bem? Aqui está o link do seu portal, onde você acompanha seus projetos, pagamentos e orçamentos:\n${getCliPortalUrl(cl)}`;
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+// Reserva à direita da barra o espaço do cronômetro (que é fixo no rodapé e
+// muda de largura quando está rodando), para os dois ficarem lado a lado.
+let _cliTimerRO = null;
+function watchCliTimerSpace() {
+  const apply = () => {
+    const t = document.getElementById('globalTimerBar');
+    const w = t && getComputedStyle(t).display !== 'none' ? t.offsetWidth + 12 : 0;
+    document.documentElement.style.setProperty('--cli-timer-space', w + 'px');
+  };
+  apply();
+  const t = document.getElementById('globalTimerBar');
+  if (t && window.ResizeObserver && !_cliTimerRO) { _cliTimerRO = new ResizeObserver(apply); _cliTimerRO.observe(t); }
+}
 
 function saveClientFull() {
   const cl = clients.find(x => x.id === currentCliId);
@@ -201,16 +275,21 @@ function saveToken(){ saveClientFull(); }
 
 function genToken(){document.getElementById('cliToken').value=genTokenStr();showToast('Gere e clique em Salvar','info');}
 
-function copyCliLink(){
-  const text = document.getElementById('cliLinkBox').textContent;
-  const btn = document.getElementById('btnCopyCliLink');
+function copyCliLink(srcBtn){
+  const cl = clients.find(x => x.id === currentCliId);
+  const text = cl && cl.token ? getCliPortalUrl(cl) : document.getElementById('cliLinkBox').textContent;
+  const btn = srcBtn instanceof HTMLElement ? srcBtn : document.getElementById('btnCopyCliLink');
 
   const onSuccess = () => {
     showToast('Link do painel copiado!', 'success');
     if (btn) {
       const origHtml = btn.innerHTML;
-      btn.innerHTML = '<i class="bi bi-check-lg" style="color:var(--green)"></i> <span style="color:var(--green);font-weight:700">Link Copiado!</span>';
-      btn.style.borderColor = 'var(--green)';
+      if (btn.id === 'cabCopyBtn') {
+        btn.innerHTML = '<i class="bi bi-check-lg"></i> <span>Copiado!</span>';
+      } else {
+        btn.innerHTML = '<i class="bi bi-check-lg" style="color:var(--green)"></i> <span style="color:var(--green);font-weight:700">Link Copiado!</span>';
+        btn.style.borderColor = 'var(--green)';
+      }
       setTimeout(() => {
         btn.innerHTML = origHtml;
         btn.style.borderColor = '';

@@ -112,6 +112,79 @@ function ensureOrcClient() {
 //  MÁSCARA DE MOEDA (R$)
 // MÁSCARA DE MOEDA BRL carregada globalmente de common.js
 
+// Campos de escopo e condições (aparecem no PDF)
+function setOrcTermsFields(src) {
+  const t = src || {};
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+  set('orcDeadline', t.deadline);
+  set('orcPayment', t.paymentTerms);
+  set('orcScopeIn', t.scopeIn);
+  set('orcScopeOut', t.scopeOut);
+  const pix = document.getElementById('orcShowPix');
+  if (pix) pix.checked = t.showPix !== false;
+  const acc = document.getElementById('orcShowAccept');
+  if (acc) acc.checked = t.showAccept === true;
+}
+
+function getOrcTermsFields() {
+  const val = (id) => (document.getElementById(id)?.value || '').trim();
+  return {
+    deadline: val('orcDeadline'),
+    paymentTerms: val('orcPayment'),
+    scopeIn: val('orcScopeIn'),
+    scopeOut: val('orcScopeOut'),
+    showPix: document.getElementById('orcShowPix') ? document.getElementById('orcShowPix').checked : true,
+    showAccept: document.getElementById('orcShowAccept') ? document.getElementById('orcShowAccept').checked : false
+  };
+}
+
+// Orçamento novo: reaproveita prazo, pagamento e escopo do último orçamento que tinha esses campos
+function getLastOrcTermsDefaults() {
+  const last = [...budgets].sort((a, b) => (b.id || 0) - (a.id || 0))
+    .find(x => x.deadline || x.paymentTerms || x.scopeIn || x.scopeOut);
+  if (!last) return {};
+  return { deadline: last.deadline, paymentTerms: last.paymentTerms, scopeIn: last.scopeIn, scopeOut: last.scopeOut, showPix: last.showPix };
+}
+
+function orcLines(text) {
+  return String(text || '').split(/\r?\n/).map(l => l.replace(/^[\s•\-–*]+/, '').trim()).filter(Boolean);
+}
+
+function formatOrcDoc(doc) {
+  const digits = String(doc || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const label = digits.length === 14 ? 'CNPJ' : digits.length === 11 ? 'CPF' : 'CPF/CNPJ';
+  return `${label}: ${formatDocMask(doc)}`;
+}
+
+function renderOrcTermsPreview(b) {
+  const box = document.getElementById('orcTermsPreview');
+  if (!box) return;
+  const t = b || getOrcTermsFields();
+  const esc = (v) => escapeHtml(String(v || ''));
+  const list = (arr) => `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const inc = orcLines(t.scopeIn), exc = orcLines(t.scopeOut);
+  let html = '';
+  if (inc.length || exc.length) {
+    html += `<div class="pt-block"><div class="proposal-section-lbl">ESCOPO</div><div class="pt-grid">
+      ${inc.length ? `<div class="pt-scope pt-in"><div class="pt-sub">Incluso</div>${list(inc)}</div>` : ''}
+      ${exc.length ? `<div class="pt-scope pt-out"><div class="pt-sub">Não incluso</div>${list(exc)}</div>` : ''}
+    </div></div>`;
+  }
+  const pixKey = localStorage.getItem('mavic_pixKey') || '';
+  const cells = [];
+  if (t.deadline) cells.push(['Prazo de entrega', esc(t.deadline)]);
+  if (t.paymentTerms) cells.push(['Forma de pagamento', esc(t.paymentTerms)]);
+  if (t.showPix !== false && pixKey) cells.push(['Pix', `${esc(pixKey)}<small>${esc(localStorage.getItem('mavic_pixName') || '')}${localStorage.getItem('mavic_pixBank') ? ' · ' + esc(localStorage.getItem('mavic_pixBank')) : ''}</small>`]);
+  if (cells.length) {
+    html += `<div class="pt-block"><div class="proposal-section-lbl">CONDIÇÕES</div><div class="pt-cond">${cells.map(c => `<div><span>${c[0]}</span><strong>${c[1]}</strong></div>`).join('')}</div></div>`;
+  }
+  const acceptBlock = document.getElementById('orcAcceptBlock');
+  if (acceptBlock) acceptBlock.classList.toggle('is-off', t.showAccept !== true);
+  box.innerHTML = html;
+  box.style.display = html ? '' : 'none';
+}
+
 function openOrcamentoModal(id = null) {
   if (!document.getElementById('orcClient')) return;
 
@@ -143,6 +216,7 @@ function openOrcamentoModal(id = null) {
     tempOrcItems = [...b.items];
     tempOrcAttachments = Array.isArray(b.attachments) ? JSON.parse(JSON.stringify(b.attachments)) : [];
     tempOrcShowAttachments = b.showAttachments === true;
+    setOrcTermsFields(b);
     document.getElementById('orcModalTitle').textContent = b.status === 'Convertido' ? `Pedido #${b.number || b.id}` : `Editar Orçamento #${b.number || b.id}`;
     document.getElementById('btnPrnOrc').style.display = 'inline-flex';
     document.getElementById('btnPdfOrc').style.display = 'inline-flex';
@@ -167,6 +241,7 @@ function openOrcamentoModal(id = null) {
     tempOrcItems = [];
     tempOrcAttachments = [];
     tempOrcShowAttachments = false;
+    setOrcTermsFields(getLastOrcTermsDefaults());
     document.getElementById('orcModalTitle').textContent = 'Novo Orçamento';
     document.getElementById('btnPrnOrc').style.display = 'none';
     document.getElementById('btnPdfOrc').style.display = 'none';
@@ -348,7 +423,7 @@ function updateOrcPreviewLabels(budgetParam = null) {
   const hDoc = document.getElementById('lblOrcProviderHeaderDoc');
   if (hName) hName.textContent = companyName;
   if (hContact) hContact.textContent = `${companyEmail} | ${companyInsta}`;
-  if (hDoc) hDoc.textContent = `CPF/CNPJ: ${formatDocMask(companyDoc)}`;
+  if (hDoc) hDoc.textContent = formatOrcDoc(companyDoc);
   
   // Identificação e Datas
   const numEl = document.getElementById('lblProposalNum');
@@ -387,6 +462,8 @@ function updateOrcPreviewLabels(budgetParam = null) {
   if (discRow) discRow.style.display = discountVal > 0 ? 'flex' : 'none';
   if (totalLabel) totalLabel.textContent = fmt(totalGeral);
   
+  renderOrcTermsPreview();
+
   const sigName = document.getElementById('lblSigProviderName');
   if (sigName) {
     sigName.textContent = companyName.startsWith('MAVIC') ? 'Victor Lourenço Pereira' : companyName;
@@ -677,14 +754,16 @@ function saveOrcamento() {
     attachments: tempOrcAttachments || [],
     showAttachments: tempOrcShowAttachments,
     discount,
-    total
+    total,
+    ...getOrcTermsFields()
   };
 
   if (id) {
     const idx = budgets.findIndex(x => x.id === parseInt(id));
     if (idx > -1) {
       bData.status = budgets[idx].status === 'Convertido' ? 'Convertido' : status;
-      budgets[idx] = bData;
+      // Mantém campos que não estão no formulário (ex.: histórico de faturamento)
+      budgets[idx] = { ...budgets[idx], ...bData };
       const isConvertido = (bData.status === 'Convertido');
       showToast(isConvertido ? 'Pedido atualizado!' : 'Orçamento atualizado!', 'success');
     }
@@ -1063,7 +1142,13 @@ function duplicateOrcamento(id) {
     attachments: Array.isArray(b.attachments) ? JSON.parse(JSON.stringify(b.attachments)) : [],
     showAttachments: b.showAttachments === true,
     discount: b.discount || 0,
-    total: b.total || 0
+    total: b.total || 0,
+    deadline: b.deadline || '',
+    paymentTerms: b.paymentTerms || '',
+    scopeIn: b.scopeIn || '',
+    scopeOut: b.scopeOut || '',
+    showPix: b.showPix !== false,
+    showAccept: b.showAccept === true
   };
 
   budgets.push(copy);
@@ -2325,94 +2410,9 @@ function getOrcamentoPdfFilename(b) {
 
 async function generateOrcamentoPdfBlob(b) {
   if (!b.number) { b.number = getNextOrcNumber(); scheduleSync(); }
-
-  document.getElementById('orcId').value = b.id;
-  document.getElementById('orcNumber').value = b.number;
-  populateOrcClientSelect(b.client);
-  document.getElementById('orcTitle').value = b.title;
-  document.getElementById('orcDate').value = b.date;
-  document.getElementById('orcValidUntil').value = b.validUntil;
-  document.getElementById('orcProjectType').value = b.projectType || 'Residencial';
-  document.getElementById('orcNotes').value = b.notes || '';
-  document.getElementById('orcStatus').value = b.status;
-  document.getElementById('orcDiscount').value = toBRLInputStr(b.discount || 0);
-  tempOrcItems = [...(b.items || [])];
-  editingOrcItemId = null;
-
-  renderOrcItems();
-  updateOrcPreviewLabels(b);
-
-  const element = document.querySelector('#orcamentoOverlay .proposal-sheet');
-  if (!element) throw new Error('Modelo de proposta não encontrado');
-
   const filename = getOrcamentoPdfFilename(b);
-  const opt = {
-    margin:       [4, 4, 4, 4],
-    filename:     filename,
-    image:        { type: 'jpeg', quality: 0.98 },
-    html2canvas:  pdfCanvasOpts(),
-    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  };
-
-  const clone = element.cloneNode(true);
-  clone.classList.remove('mbody');
-  clone.classList.add('proposal-sheet-pdf');
-  clone.querySelectorAll('.no-print').forEach(el => el.remove());
-
-  // Forçar título de Pedido ou Orçamento diretamente no clone para o PDF
-  const isConvertido = (b.status === 'Convertido');
-  const cloneNumEl = clone.querySelector('#lblProposalNum');
-  if (cloneNumEl) {
-    cloneNumEl.textContent = isConvertido ? `Pedido #${b.number || b.id}` : `Orçamento #${b.number || b.id}`;
-  }
-
-  // Anexos & Fotos de Referência: só entram no PDF se o toggle "Exibir no PDF" estiver
-  // ligado e houver pelo menos um arquivo anexado. Quando entram, vão para uma página
-  // separada (depois do orçamento), via quebra de página forçada no html2pdf.
-  const attachSection = clone.querySelector('#orcAttachmentsSection');
-  if (attachSection) {
-    const hasAttachments = Array.isArray(b.attachments) && b.attachments.length > 0;
-    const includeAttachments = b.showAttachments === true && hasAttachments;
-    if (!includeAttachments) {
-      attachSection.remove();
-    } else {
-      attachSection.style.breakBefore = 'page';
-      attachSection.style.pageBreakBefore = 'always';
-    }
-  }
-
-  clone.style.background = '#ffffff';
-  clone.style.color = '#1C1B19';
-  clone.style.padding = '4mm 4mm';
-  clone.style.width = '202mm';
-  clone.style.minWidth = '202mm';
-  clone.style.maxWidth = '202mm';
-  clone.style.boxSizing = 'border-box';
-  clone.style.boxShadow = 'none';
-  clone.style.margin = '0 auto';
-
-  const wrapper = document.createElement('div');
-  wrapper.style.position = 'fixed';
-  wrapper.style.left = '0';
-  wrapper.style.top = '0';
-  wrapper.style.zIndex = '-9999';
-  wrapper.style.pointerEvents = 'none';
-  wrapper.style.background = '#ffffff';
-  wrapper.style.width = '202mm';
-  wrapper.style.minWidth = '202mm';
-  wrapper.style.maxWidth = '202mm';
-  wrapper.appendChild(clone);
-  document.body.appendChild(wrapper);
-
-  try {
-    await loadHtml2Pdf();
-    const pdfBlob = await html2pdf().from(clone).set(opt).outputPdf('blob');
-    return { blob: pdfBlob, filename, budget: b };
-  } finally {
-    if (wrapper && wrapper.parentNode) {
-      document.body.removeChild(wrapper);
-    }
-  }
+  const blob = await buildOrcamentoPdfBlob(b);   // orcamento-pdf.js (PDF com texto real)
+  return { blob, filename, budget: b };
 }
 
 async function downloadOrcamentoPDFDirect(id) {

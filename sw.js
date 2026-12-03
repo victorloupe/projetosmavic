@@ -1,4 +1,4 @@
-const CACHE = 'mavic-v140';
+const CACHE = 'mavic-v142';
 
 const STATIC = [
   './',
@@ -20,6 +20,12 @@ const STATIC = [
   './dashboard.js',
   './orcamento.html',
   './orcamento.js',
+  './orcamento-pdf.js',
+  './fonts/pdf/Outfit_500Medium.ttf',
+  './fonts/pdf/Outfit_600SemiBold.ttf',
+  './fonts/pdf/PlusJakartaSans_400Regular.ttf',
+  './fonts/pdf/PlusJakartaSans_600SemiBold.ttf',
+  './fonts/pdf/PlusJakartaSans_700Bold.ttf',
   './pagamentos.html',
   './pagamentos.js',
   './relatorio.html',

@@ -6572,3 +6572,24 @@ body:has(.overlay.open) {
 .pt-sign i { display: block; border-top: 1px solid var(--border2); margin-bottom: 4px; }
 .pt-sign span { font-size: 11px; color: var(--text3); }
 @media (max-width: 600px) { .orc-terms-form .orc-two-cols { grid-template-columns: 1fr !important; } }
+
+/* ══ Orçamento: aceite online pelo Portal do Cliente ══ */
+.pt-portal { margin-top: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); }
+.pt-portal-title { font-size: 12.5px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
+.pt-portal-title i { color: var(--accent); }
+.pt-portal-sub { font-size: 11.5px; color: var(--text3); margin-top: 2px; max-width: 46ch; }
+#orcPortalStatus:not(:empty) { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.pt-portal-note { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border-radius: 10px; font-size: 12px; line-height: 1.45; color: var(--text2); background: var(--surface); border: 1px solid var(--border); }
+.pt-portal-note > i { font-size: 14px; margin-top: 1px; color: var(--text3); }
+.pt-portal-note .btn { margin-top: 6px; display: inline-flex; padding: 3px 8px; font-size: 11px; }
+.pt-portal-note.is-ok { background: var(--green-bg, rgba(61,139,90,.08)); border-color: rgba(61,139,90,.25); }
+.pt-portal-note.is-ok > i { color: var(--green); }
+.pt-portal-note.is-warn { background: rgba(214,150,40,.08); border-color: rgba(214,150,40,.3); }
+.pt-portal-note.is-warn > i { color: #C88A1E; }
+.orc-badge-accept, .orc-badge-change, .orc-badge-portal {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 2px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; white-space: nowrap; vertical-align: middle;
+}
+.orc-badge-accept { color: var(--green); background: var(--green-bg, rgba(61,139,90,.1)); }
+.orc-badge-change { color: #B37A14; background: rgba(214,150,40,.12); }
+.orc-badge-portal { color: var(--accent); background: var(--accent-bg); }

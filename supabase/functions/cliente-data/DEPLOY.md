@@ -72,3 +72,14 @@ O banco deixou de ser público. Faça nesta ordem para não derrubar o portal:
 Se algo der errado no passo 6, o painel volta a funcionar rodando temporariamente no SQL Editor:
 `CREATE POLICY "tmp_publico" ON public.mavic_store FOR ALL TO public USING (true) WITH CHECK (true);`
 (e apague essa política depois de corrigir).
+
+---
+
+## Atualização: orçamentos com aceite online (dez/2026)
+
+A função passou a enviar ao portal os orçamentos marcados com **"Mostrar no portal"**
+e a receber o aceite (`accept_budget`) e os pedidos de alteração (`request_budget_change`).
+
+Para ativar, publique a função de novo: em **Edge Functions → cliente-data**, cole o
+conteúdo atualizado de `index.ts` e clique em **Deploy**. Enquanto a versão antiga
+estiver publicada, o portal continua funcionando normalmente, só sem a seção de orçamentos.

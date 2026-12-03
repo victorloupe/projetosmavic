@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="index.css?v=133">
+<link rel="stylesheet" href="index.css?v=134">
 <link rel="stylesheet" href="motion.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
@@ -325,6 +325,24 @@
         </div>
         <div class="no-print pt-accept-off">Desligado: o PDF sai sem campo de assinatura do cliente, só com a sua.</div>
       </div>
+
+      <!-- Portal do Cliente: aceite online -->
+      <div class="no-print pt-portal" id="orcPortalBlock">
+        <div class="pt-accept-head">
+          <div>
+            <div class="pt-portal-title"><i class="bi bi-globe2"></i> Aceite online pelo Portal do Cliente</div>
+            <div class="pt-portal-sub">O cliente vê este orçamento no portal e aceita digitando o nome e marcando "Li e concordo".</div>
+          </div>
+          <div class="pt-accept-switch">
+            <span>Mostrar no portal</span>
+            <label class="tgl" title="Quando ativado, o orçamento aparece no Portal do Cliente para ele aceitar ou pedir alteração">
+              <input type="checkbox" id="orcShowInPortal" onchange="updateOrcPreviewLabels()">
+              <span class="tgl-sl"></span>
+            </label>
+          </div>
+        </div>
+        <div id="orcPortalStatus"></div>
+      </div>
     </div>
 
     <!-- SEÇÃO DE ANEXOS & FOTOS DE REFERÊNCIA -->
@@ -579,7 +597,7 @@
 <script src="motion.js?v=1"></script>
 <script src="common.js?v=170"></script>
 <script src="sync.js?v=1"></script>
-<script src="orcamento-pdf.js?v=2"></script>
-<script src="orcamento.js?v=121"></script>
+<script src="orcamento-pdf.js?v=3"></script>
+<script src="orcamento.js?v=123"></script>
 </body>
 </html>

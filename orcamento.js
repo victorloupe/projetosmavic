@@ -124,6 +124,8 @@ function setOrcTermsFields(src) {
   if (pix) pix.checked = t.showPix !== false;
   const acc = document.getElementById('orcShowAccept');
   if (acc) acc.checked = t.showAccept === true;
+  const portal = document.getElementById('orcShowInPortal');
+  if (portal) portal.checked = t.showInPortal === true;
 }
 
 function getOrcTermsFields() {
@@ -134,8 +136,95 @@ function getOrcTermsFields() {
     scopeIn: val('orcScopeIn'),
     scopeOut: val('orcScopeOut'),
     showPix: document.getElementById('orcShowPix') ? document.getElementById('orcShowPix').checked : true,
-    showAccept: document.getElementById('orcShowAccept') ? document.getElementById('orcShowAccept').checked : false
+    showAccept: document.getElementById('orcShowAccept') ? document.getElementById('orcShowAccept').checked : false,
+    showInPortal: document.getElementById('orcShowInPortal') ? document.getElementById('orcShowInPortal').checked : false
   };
+}
+
+// ── Aceite online (Portal do Cliente) ──
+// Mesma regra da Edge Function cliente-data: o aceite vale para este conteúdo.
+function budgetAcceptanceSnapshot(b) {
+  const items = Array.isArray(b.items) ? b.items : [];
+  return JSON.stringify({
+    t: String(b.title || ''),
+    i: items.map(x => [String(x.desc || ''), String(x.note || ''), Number(x.price || 0), parseInt(String(x.qty || 1)) || 1]),
+    d: Number(b.discount || 0),
+    dl: String(b.deadline || ''),
+    pt: String(b.paymentTerms || ''),
+    si: String(b.scopeIn || ''),
+    so: String(b.scopeOut || ''),
+    n: String(b.notes || '')
+  });
+}
+
+// Aceite que ainda vale (o orçamento não mudou depois dele)
+function getValidAcceptance(b) {
+  const a = b && b.clientAcceptance;
+  if (!a || !a.snapshot) return null;
+  return a.snapshot === budgetAcceptanceSnapshot(b) ? a : null;
+}
+
+function fmtDateTimeBR(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+// Estado atual do formulário no formato do orçamento (para comparar com o aceite)
+function getOrcFormBudgetDraft() {
+  return {
+    title: document.getElementById('orcTitle')?.value.trim() || '',
+    items: tempOrcItems,
+    discount: parseCurrencyInput(document.getElementById('orcDiscount')?.value || '0'),
+    notes: document.getElementById('orcNotes')?.value.trim() || '',
+    ...getOrcTermsFields()
+  };
+}
+
+function renderOrcPortalStatus() {
+  const box = document.getElementById('orcPortalStatus');
+  if (!box) return;
+  const id = parseInt(document.getElementById('orcId')?.value || '0');
+  const b = id ? budgets.find(x => x.id === id) : null;
+  const on = document.getElementById('orcShowInPortal')?.checked;
+  const esc = (v) => escapeHtml(String(v || ''));
+  let html = '';
+  const acc = b && b.clientAcceptance;
+  if (acc) {
+    const stillValid = acc.snapshot === budgetAcceptanceSnapshot({ ...b, ...getOrcFormBudgetDraft() });
+    html += stillValid
+      ? `<div class="pt-portal-note is-ok"><i class="bi bi-patch-check-fill"></i><div><strong>Aceito pelo cliente</strong> em ${fmtDateTimeBR(acc.at)}, assinado como <strong>${esc(acc.name)}</strong> (${fmt(acc.total || 0)}).</div></div>`
+      : `<div class="pt-portal-note is-warn"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>O orçamento mudou depois do aceite</strong> de ${esc(acc.name)} (${fmtDateTimeBR(acc.at)}). Ao salvar, o cliente vai precisar aceitar de novo no portal.</div></div>`;
+  }
+  if (b && b.clientChangeRequest) {
+    html += `<div class="pt-portal-note is-warn"><i class="bi bi-chat-left-text-fill"></i><div><strong>O cliente pediu alteração</strong> em ${fmtDateTimeBR(b.clientChangeRequest.at)}: "${esc(b.clientChangeRequest.message)}"<button type="button" class="btn btn-ghost btn-sm" onclick="resolveOrcChangeRequest(${b.id})">Marcar como resolvido</button></div></div>`;
+  }
+  const vu = document.getElementById('orcValidUntil')?.value || '';
+  const expiredNow = vu && new Date(vu + 'T23:59:59') < new Date();
+  if (on && expiredNow && !getValidAcceptance(b || {})) {
+    html += `<div class="pt-portal-note is-warn"><i class="bi bi-hourglass-bottom"></i><div><strong>Orçamento vencido:</strong> ele não aparece mais no portal do cliente. Para liberar de novo, atualize a data de validade e salve.</div></div>`;
+  } else if (on && !acc) {
+    const cl = clients.find(c => (c.name || '').toLowerCase() === (document.getElementById('orcClient')?.value || '').trim().toLowerCase());
+    html += `<div class="pt-portal-note"><i class="bi bi-send"></i><div>Depois de salvar, envie pelo WhatsApp: a mensagem já leva o link do portal${cl ? '' : ' (o cliente precisa estar cadastrado)'}.</div></div>`;
+  }
+  box.innerHTML = html;
+}
+
+function resolveOrcChangeRequest(id) {
+  const b = budgets.find(x => x.id === id);
+  if (!b) return;
+  b.clientChangeRequest = null;
+  scheduleSync();
+  renderOrcPortalStatus();
+  renderOrcamentos();
+  showToast('Pedido de alteração marcado como resolvido', 'success');
+}
+
+function getOrcPortalLink(b) {
+  const cl = clients.find(c => (c.name || '').toLowerCase().trim() === (b.client || '').toLowerCase().trim());
+  if (!cl) return '';
+  if (!cl.token) { cl.token = genTokenStr(); scheduleSync(); }
+  try { return new URL(buildLink(cl.name, cl.token), location.href).href; } catch (e) { return buildLink(cl.name, cl.token); }
 }
 
 // Orçamento novo: reaproveita prazo, pagamento e escopo do último orçamento que tinha esses campos
@@ -463,6 +552,7 @@ function updateOrcPreviewLabels(budgetParam = null) {
   if (totalLabel) totalLabel.textContent = fmt(totalGeral);
   
   renderOrcTermsPreview();
+  renderOrcPortalStatus();
 
   const sigName = document.getElementById('lblSigProviderName');
   if (sigName) {
@@ -763,7 +853,11 @@ function saveOrcamento() {
     if (idx > -1) {
       bData.status = budgets[idx].status === 'Convertido' ? 'Convertido' : status;
       // Mantém campos que não estão no formulário (ex.: histórico de faturamento)
+      const hadValidAcceptance = !!getValidAcceptance(budgets[idx]);
       budgets[idx] = { ...budgets[idx], ...bData };
+      if (hadValidAcceptance && !getValidAcceptance(budgets[idx])) {
+        setTimeout(() => showToast('O orçamento mudou depois do aceite: o cliente vai precisar aceitar de novo no portal.', 'warning'), 400);
+      }
       const isConvertido = (bData.status === 'Convertido');
       showToast(isConvertido ? 'Pedido atualizado!' : 'Orçamento atualizado!', 'success');
     }
@@ -772,6 +866,7 @@ function saveOrcamento() {
     showToast('Orçamento criado!', 'success');
   }
   
+  if (bData.showInPortal) getOrcPortalLink(bData);  // garante o link (token) do cliente
   closeOrcamentoModal();
   scheduleSync();
   updateClientFilter();
@@ -932,6 +1027,15 @@ function clearOrcFilters() {
   renderOrcamentos();
 }
 
+function orcPortalBadges(b) {
+  let h = '';
+  const acc = getValidAcceptance(b);
+  if (acc) h += ` <span class="orc-badge-accept" title="Aceito no portal em ${fmtDateTimeBR(acc.at)} por ${escapeHtml(acc.name || '')}"><i class="bi bi-patch-check-fill"></i> Aceito pelo cliente</span>`;
+  else if (b.clientChangeRequest) h += ` <span class="orc-badge-change" title="${escapeHtml(b.clientChangeRequest.message || '')}"><i class="bi bi-chat-left-text"></i> Pediu alteração</span>`;
+  else if (b.showInPortal && b.status !== 'Convertido' && b.status !== 'Recusado' && !(b.validUntil && new Date(b.validUntil + 'T23:59:59') < new Date())) h += ` <span class="orc-badge-portal" title="Visível no Portal do Cliente, aguardando aceite"><i class="bi bi-globe2"></i> No portal</span>`;
+  return h;
+}
+
 function renderOrcamentos() {
   const tbody = document.getElementById('orcTableBody');
   const mobileList = document.getElementById('orcMobileList');
@@ -1032,7 +1136,7 @@ function renderOrcamentos() {
       const netTotal = b.total - (parseFloat(b.discount) || 0);
 
       const isExpired = b.validUntil && b.status !== 'Convertido' && new Date(b.validUntil + 'T23:59:59') < new Date();
-      const expiredBadge = isExpired ? ' <span class="badge b-venc" style="font-size:9.5px">Vencido</span>' : '';
+      const expiredBadge = (isExpired ? ' <span class="badge b-venc" style="font-size:9.5px">Vencido</span>' : '') + orcPortalBadges(b);
 
       return `
         <tr>
@@ -1072,7 +1176,7 @@ function renderOrcamentos() {
       const showConvert = b.status !== 'Convertido';
       const isParcial = (b.status === 'Parcial');
       const isExpired = b.validUntil && b.status !== 'Convertido' && new Date(b.validUntil + 'T23:59:59') < new Date();
-      const expiredBadge = isExpired ? ' <span class="badge b-venc" style="font-size:9px">Vencido</span>' : '';
+      const expiredBadge = (isExpired ? ' <span class="badge b-venc" style="font-size:9px">Vencido</span>' : '') + orcPortalBadges(b);
 
       return `
         <div class="orc-card">
@@ -2379,7 +2483,13 @@ ${b.notes ? `\n*Condições e Observações:*\n_${b.notes}_` : ''}
 
 Fico à disposição para qualquer dúvida ou para prosseguirmos com a contratação!`;
 
-  const url = `https://api.whatsapp.com/send?phone=${phone ? '55' + phone : ''}&text=${encodeURIComponent(msg)}`;
+  // Orçamento liberado no portal: a mensagem leva o link para ver e aceitar online
+  const portalLink = (!isConvertido && b.showInPortal && !getValidAcceptance(b)) ? getOrcPortalLink(b) : '';
+  const fullMsg = portalLink
+    ? `${msg}\n\n👉 *Para ver todos os detalhes e aceitar online, acesse seu portal:*\n${portalLink}`
+    : msg;
+
+  const url = `https://api.whatsapp.com/send?phone=${phone ? '55' + phone : ''}&text=${encodeURIComponent(fullMsg)}`;
   window.open(url, '_blank');
 }
 

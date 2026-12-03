@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cliente.css?v=148">
-<link rel="stylesheet" href="portal-motion.css?v=5">
+<link rel="stylesheet" href="portal-motion.css?v=6">
 <style>
 .pdf-page-wrapper {
   flex-shrink: 0 !important;
@@ -140,6 +140,9 @@
   </div>
 </div>
 
+<!-- ORÇAMENTOS PARA APROVAR (aceite online) -->
+<section class="pbudgets d-none" id="portalBudgets" aria-label="Orçamentos para aprovar"></section>
+
 <!-- NOTIFICATIONS -->
 <div class="notif-wrap d-none" id="notifWrap">
   <div class="notif-banner" id="notifBanner"></div>
@@ -203,6 +206,53 @@
 </div>
 
 <!-- REVISION REQUEST MODAL (CLIENTE SOLICITA AJUSTES COM PINPOINT) -->
+<!-- ACEITE DE ORÇAMENTO -->
+<div id="budgetAcceptModal" class="modal-overlay d-none" onclick="closeBudgetAcceptModal()">
+  <div class="modal-card pb-modal" style="max-width:460px" onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="pbAcceptTitle">
+    <div class="modal-header">
+      <h5 id="pbAcceptTitle"><i class="bi bi-patch-check"></i> Aceitar orçamento</h5>
+      <button class="btn-icon" onclick="closeBudgetAcceptModal()" title="Fechar"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="pb-modal-sum" id="pbAcceptSummary"></div>
+      <label class="pb-field">
+        <span>Seu nome completo</span>
+        <input type="text" id="pbAcceptName" autocomplete="name" placeholder="Digite seu nome completo" oninput="updateBudgetAcceptButton()">
+      </label>
+      <label class="pb-check">
+        <input type="checkbox" id="pbAcceptAgree" onchange="updateBudgetAcceptButton()">
+        <span>Li e concordo com os serviços, valores e condições deste orçamento.</span>
+      </label>
+      <p class="pb-legal">Ao confirmar, registramos seu nome, a data e a hora deste aceite. Ele vale como sua concordância com este orçamento.</p>
+      <div class="pb-modal-actions">
+        <button class="pb-btn pb-btn-ghost" onclick="closeBudgetAcceptModal()">Cancelar</button>
+        <button class="pb-btn pb-btn-primary" id="pbAcceptBtn" onclick="confirmBudgetAccept()" disabled><i class="bi bi-check2-circle"></i> Confirmar aceite</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PEDIDO DE ALTERAÇÃO NO ORÇAMENTO -->
+<div id="budgetChangeModal" class="modal-overlay d-none" onclick="closeBudgetChangeModal()">
+  <div class="modal-card pb-modal" style="max-width:460px" onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="pbChangeTitle">
+    <div class="modal-header">
+      <h5 id="pbChangeTitle"><i class="bi bi-chat-left-text"></i> Pedir alteração</h5>
+      <button class="btn-icon" onclick="closeBudgetChangeModal()" title="Fechar"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="modal-body">
+      <p class="pb-legal" style="margin-top:0">Conte o que você gostaria de mudar (itens, prazo, forma de pagamento…). O estúdio vai receber sua mensagem e enviar uma nova versão.</p>
+      <label class="pb-field">
+        <span>O que você quer alterar?</span>
+        <textarea id="pbChangeMsg" rows="4" placeholder="Ex: gostaria de incluir mais 2 imagens da varanda" oninput="document.getElementById('pbChangeBtn').disabled=!this.value.trim()"></textarea>
+      </label>
+      <div class="pb-modal-actions">
+        <button class="pb-btn pb-btn-ghost" onclick="closeBudgetChangeModal()">Cancelar</button>
+        <button class="pb-btn pb-btn-primary" id="pbChangeBtn" onclick="confirmBudgetChange()" disabled><i class="bi bi-send"></i> Enviar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="revisionRequestModal" class="modal-overlay d-none" onclick="closeRevisionRequestModal()">
   <div class="modal-card" style="max-width:580px" onclick="event.stopPropagation()">
     <div class="modal-header">
@@ -380,7 +430,7 @@
   </div>
 </div>
 
-<script src="cliente.js?v=156"></script>
+<script src="cliente.js?v=158"></script>
 <script src="media-motion.js?v=1"></script>
 </body>
 </html>

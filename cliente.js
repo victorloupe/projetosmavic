@@ -60,6 +60,7 @@ let notifications=[],appTheme='light';
 let clientName='',clientToken='';
 let clientDoc='',clientAddress='',companyName='MAVIC Arquitetura e Engenharia',companyDoc='';
 let pixKey='',pixName='',pixBank='';
+let portalBudgets=[];   // orçamentos liberados pelo estúdio para aceite online
 
 // Opções de captura usadas por TODOS os PDFs do app.
 // scrollX/scrollY zerados são obrigatórios: o html2pdf renderiza o conteúdo dentro
@@ -272,6 +273,7 @@ async function loadData(){
         pixKey = payload.config?.pixKey || '';
         pixName = payload.config?.pixName || '';
         pixBank = payload.config?.pixBank || '';
+        portalBudgets = Array.isArray(payload.budgets) ? payload.budgets : [];
         loaded = true;
       }
     }catch(e){
@@ -300,7 +302,7 @@ async function loadData(){
 
   document.getElementById('loading').style.display='none';
   if(rIcon) rIcon.classList.remove('spinning');
-  calcFinance();renderNotifications();renderBoard();
+  calcFinance();renderNotifications();renderPortalBudgets();renderBoard();
 }
 
 // ══════════════════════════════════════════
@@ -2327,3 +2329,199 @@ function closePdfPreview() {
 }
 
 document.addEventListener('DOMContentLoaded',loadData);
+
+// ══════════════════════════════════════════
+//  ORÇAMENTOS PARA APROVAR (aceite online)
+//  O estúdio libera o orçamento no portal; o cliente aceita digitando
+//  o nome e marcando "Li e concordo", ou pede alteração.
+// ══════════════════════════════════════════
+let pbCurrentId = null;
+
+async function postEdgeFnJson(body) {
+  try {
+    const res = await fetch(EDGE_FN, {
+      method: 'POST',
+      headers: edgeHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ ...body, nome: clientName, token: clientToken })
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: {} };
+  }
+}
+
+function pbDate(iso) {
+  return iso ? new Date(iso + (iso.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('pt-BR') : '';
+}
+function pbDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+function pbLines(text) {
+  return String(text || '').split(/\r?\n/).map(l => l.replace(/^[\s•\-–*]+/, '').trim()).filter(Boolean);
+}
+
+function renderPortalBudgets() {
+  const box = document.getElementById('portalBudgets');
+  if (!box) return;
+  // Primeiro os que esperam aceite, depois os aceitos e por último os vencidos
+  const rank = (x) => (x.acceptance ? 1 : x.expired ? 2 : 0);
+  const list = (portalBudgets || []).filter(x => x.acceptance || !x.expired).slice().sort((a, b) => (rank(a) - rank(b)) || ((b.id || 0) - (a.id || 0)));
+  if (!list.length) { box.classList.add('d-none'); box.innerHTML = ''; return; }
+  box.classList.remove('d-none');
+  const pending = list.filter(b => !b.acceptance && !b.expired).length;
+  const esc = escapeHtml;
+
+  box.innerHTML = `
+    <div class="pb-head">
+      <div>
+        <div class="pb-eyebrow">Orçamentos</div>
+        <h2 class="pb-title">${pending ? (pending === 1 ? 'Você tem 1 orçamento para aprovar' : `Você tem ${pending} orçamentos para aprovar`) : 'Seus orçamentos'}</h2>
+      </div>
+    </div>
+    <div class="pb-list">
+      ${list.map((b, i) => {
+        const items = Array.isArray(b.items) ? b.items : [];
+        const sub = items.reduce((s, x) => s + (parseFloat(x.price || 0) * (parseInt(x.qty || 1) || 1)), 0);
+        const disc = parseFloat(b.discount || 0) || 0;
+        const total = b.total != null ? b.total : Math.max(0, sub - disc);
+        const inc = pbLines(b.scopeIn), exc = pbLines(b.scopeOut), notes = pbLines(b.notes);
+        const cond = [];
+        if (b.deadline) cond.push(['Prazo', esc(b.deadline)]);
+        if (b.paymentTerms) cond.push(['Pagamento', esc(b.paymentTerms)]);
+        if (b.showPix && pixKey) cond.push(['Chave Pix', `${esc(pixKey)}${pixName ? `<small>${esc(pixName)}${pixBank ? ' · ' + esc(pixBank) : ''}</small>` : ''}`]);
+
+        let foot;
+        if (b.acceptance) {
+          foot = `<div class="pb-state is-ok"><i class="bi bi-patch-check-fill"></i><div><strong>Orçamento aceito</strong><span>Assinado como ${esc(b.acceptance.name)} em ${pbDateTime(b.acceptance.at)}. O estúdio já foi avisado.</span></div></div>`;
+        } else if (b.expired) {
+          foot = `<div class="pb-state is-warn"><i class="bi bi-hourglass-bottom"></i><div><strong>Este orçamento venceu em ${pbDate(b.validUntil)}</strong><span>Fale com o estúdio para receber uma versão atualizada.</span></div></div>`;
+        } else {
+          foot = `${b.changeRequest ? `<div class="pb-state is-info"><i class="bi bi-chat-left-text"></i><div><strong>Você pediu alteração em ${pbDateTime(b.changeRequest.at)}</strong><span>"${esc(b.changeRequest.message)}". Se o estúdio enviar uma nova versão, ela aparece aqui.</span></div></div>` : ''}
+            <div class="pb-actions">
+              <button class="pb-btn pb-btn-ghost" onclick="openBudgetChangeModal(${b.id})"><i class="bi bi-chat-left-text"></i> Pedir alteração</button>
+              <button class="pb-btn pb-btn-primary" onclick="openBudgetAcceptModal(${b.id})"><i class="bi bi-check2-circle"></i> Aceitar orçamento</button>
+            </div>`;
+        }
+
+        return `
+        <article class="pcard pb-card${b.acceptance ? ' is-accepted' : ''}" style="--i:${i}">
+          <div class="pb-card-top">
+            <div class="pb-num">Orçamento Nº ${esc(String(b.number || b.id))}${b.projectType ? ` · ${esc(b.projectType)}` : ''}</div>
+            ${b.validUntil && !b.acceptance ? `<span class="pb-valid${b.expired ? ' is-late' : ''}"><i class="bi bi-calendar3"></i> ${b.expired ? 'Venceu' : 'Válido até'} ${pbDate(b.validUntil)}</span>` : ''}
+          </div>
+          <h3 class="pb-name">${esc(b.title || 'Projeto')}</h3>
+
+          <div class="pb-items">
+            ${items.map(x => {
+              const q = parseInt(x.qty || 1) || 1;
+              return `<div class="pb-item">
+                <div class="pb-item-main"><strong>${esc(x.desc || '')}</strong>${x.note ? `<span>${esc(x.note)}</span>` : ''}</div>
+                <div class="pb-item-val">${q > 1 ? `<span>${q} × ${fmt(x.price)}</span>` : ''}<strong>${fmt((parseFloat(x.price || 0)) * q)}</strong></div>
+              </div>`;
+            }).join('')}
+          </div>
+
+          <div class="pb-total">
+            ${disc > 0 ? `<div class="pb-total-row"><span>Subtotal</span><span>${fmt(sub)}</span></div><div class="pb-total-row"><span>Desconto</span><span>− ${fmt(disc)}</span></div>` : ''}
+            <div class="pb-total-row is-main"><span>Total</span><strong>${fmt(total)}</strong></div>
+          </div>
+
+          ${cond.length ? `<div class="pb-cond">${cond.map(c => `<div><span>${c[0]}</span><strong>${c[1]}</strong></div>`).join('')}</div>` : ''}
+
+          ${(inc.length || exc.length || notes.length) ? `<div class="pb-scope">
+            ${inc.length ? `<div><div class="pb-lbl">Incluso</div><ul class="is-in">${inc.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+            ${exc.length ? `<div><div class="pb-lbl">Não incluso</div><ul>${exc.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+            ${notes.length ? `<div><div class="pb-lbl">Observações</div><ul>${notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+          </div>` : ''}
+
+          <div class="pb-foot">${foot}</div>
+        </article>`;
+      }).join('')}
+    </div>`;
+}
+
+function openBudgetAcceptModal(id) {
+  const b = portalBudgets.find(x => x.id === id);
+  if (!b) return;
+  pbCurrentId = id;
+  document.getElementById('pbAcceptSummary').innerHTML = `
+    <span>Orçamento Nº ${escapeHtml(String(b.number || b.id))}</span>
+    <strong>${escapeHtml(b.title || '')}</strong>
+    <em>${fmt(b.total)}</em>`;
+  const nameInp = document.getElementById('pbAcceptName');
+  nameInp.value = '';
+  document.getElementById('pbAcceptAgree').checked = false;
+  updateBudgetAcceptButton();
+  document.getElementById('budgetAcceptModal').classList.remove('d-none');
+  setTimeout(() => nameInp.focus(), 60);
+}
+
+function closeBudgetAcceptModal() {
+  document.getElementById('budgetAcceptModal').classList.add('d-none');
+}
+
+function updateBudgetAcceptButton() {
+  const name = document.getElementById('pbAcceptName').value.trim();
+  const agreed = document.getElementById('pbAcceptAgree').checked;
+  document.getElementById('pbAcceptBtn').disabled = !(name.length >= 3 && agreed);
+}
+
+async function confirmBudgetAccept() {
+  const btn = document.getElementById('pbAcceptBtn');
+  const name = document.getElementById('pbAcceptName').value.trim();
+  const agreed = document.getElementById('pbAcceptAgree').checked;
+  if (!pbCurrentId || name.length < 3 || !agreed) return;
+  btn.disabled = true;
+  const old = btn.innerHTML;
+  btn.innerHTML = '<i class="bi bi-arrow-repeat spinning"></i> Enviando…';
+  const r = await postEdgeFnJson({ action: 'accept_budget', budgetId: pbCurrentId, signerName: name, agreed: true });
+  btn.innerHTML = old;
+  if (r.ok) {
+    const b = portalBudgets.find(x => x.id === pbCurrentId);
+    if (b) { b.acceptance = r.data.acceptance || { name, at: new Date().toISOString() }; b.changeRequest = null; }
+    closeBudgetAcceptModal();
+    renderPortalBudgets();
+    showToast('Orçamento aceito! O estúdio já foi avisado.', 'success');
+  } else {
+    btn.disabled = false;
+    const err = r.data && r.data.error;
+    const msg = err === 'budget_expired' ? 'Este orçamento venceu. Fale com o estúdio para receber uma versão atualizada.'
+      : err === 'budget_not_found' ? 'Este orçamento não está mais disponível. Atualize a página.'
+      : 'Não foi possível registrar o aceite. Verifique sua conexão e tente de novo.';
+    showToast(msg, 'error');
+  }
+}
+
+function openBudgetChangeModal(id) {
+  pbCurrentId = id;
+  const t = document.getElementById('pbChangeMsg');
+  t.value = '';
+  document.getElementById('pbChangeBtn').disabled = true;
+  document.getElementById('budgetChangeModal').classList.remove('d-none');
+  setTimeout(() => t.focus(), 60);
+}
+
+function closeBudgetChangeModal() {
+  document.getElementById('budgetChangeModal').classList.add('d-none');
+}
+
+async function confirmBudgetChange() {
+  const btn = document.getElementById('pbChangeBtn');
+  const message = document.getElementById('pbChangeMsg').value.trim();
+  if (!pbCurrentId || !message) return;
+  btn.disabled = true;
+  const r = await postEdgeFnJson({ action: 'request_budget_change', budgetId: pbCurrentId, message });
+  if (r.ok) {
+    const b = portalBudgets.find(x => x.id === pbCurrentId);
+    if (b) b.changeRequest = { message, at: new Date().toISOString() };
+    closeBudgetChangeModal();
+    renderPortalBudgets();
+    showToast('Pedido enviado! O estúdio vai te responder.', 'success');
+  } else {
+    btn.disabled = false;
+    showToast('Não foi possível enviar. Verifique sua conexão e tente de novo.', 'error');
+  }
+}

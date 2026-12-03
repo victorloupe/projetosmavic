@@ -6662,8 +6662,30 @@ body:has(.overlay.open) {
   .cli-actionbar .cab-stats { display: none; }
   .cli-actionbar .cab-who { flex: 1; max-width: none; }
 }
+/* Celular: barra compacta numa linha, fixa logo acima do menu de baixo.
+   Os números (projetos, saldo) já estão nos cards do topo, então saem daqui. */
 @media (max-width: 768px) {
-  .cli-actionbar { flex-wrap: wrap; padding: 10px 12px; gap: 10px; margin-top: 12px; }
-  .cli-actionbar .cab-stats { flex-basis: 100%; order: 3; flex-wrap: wrap; }
-  .cli-actionbar .cab-acts { margin-left: auto; }
+  .cli-actionbar {
+    position: fixed;
+    left: 10px; right: 10px;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px) + 8px);
+    z-index: 240;
+    height: 54px;
+    padding: 0 7px 0 9px;
+    gap: 8px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.06);
+  }
+  .cli-actionbar .cab-stats { display: none; }
+  .cli-actionbar .cab-who { flex: 1; max-width: none; gap: 8px; }
+  .cli-actionbar .cab-who strong { font-size: 14px; }
+  .cli-actionbar .cab-acts { gap: 6px; }
+  .cli-actionbar .cab-acts .btn { height: 38px; border-radius: 11px; }
+  .cli-actionbar .cab-icon { width: 38px; font-size: 16px; }
+  #cabCopyBtn { padding: 0 12px; }
+  /* espaço no fim da página para o último bloco não ficar atrás da barra */
+  #clientesView { padding-bottom: 84px !important; }
+}
+@media (max-width: 360px) {
+  #cabCopyBtn span { display: none; }
+  #cabCopyBtn { width: 38px; padding: 0; justify-content: center; }
 }

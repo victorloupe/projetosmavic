@@ -28,6 +28,21 @@
   // animação do ponto em que estavam, em vez de começar de novo (2ª piscada).
   var groupStart = GROUPS.map(function () { return null; });
   var countStart = null;
+
+  // Instante real em que o navegador começou a 1ª animação de cada grupo
+  // (linha do tempo do documento). Usado para alinhar quem entra depois.
+  var realStart = {};
+  function now() { return (document.timeline && document.timeline.currentTime) || performance.now(); }
+  function captureStart(key, el) {
+    if (realStart[key] != null || !el.getAnimations) return;
+    requestAnimationFrame(function () {
+      var a = el.getAnimations()[0];
+      if (a && a.startTime != null && realStart[key] == null) realStart[key] = a.startTime;
+    });
+  }
+  function elapsedSince(key, fallback) {
+    return realStart[key] != null ? now() - realStart[key] : now() - fallback;
+  }
   var start = performance.now();
   var observer;
 
@@ -35,12 +50,13 @@
     if (seen.has(el)) return;
     seen.add(el);
     var i = Math.min(counters[gi]++, MAX_STAGGER) + GROUPS[gi].base;
-    var now = performance.now();
-    if (groupStart[gi] === null) groupStart[gi] = now;
-    var delay = i * STEP_MS - (now - groupStart[gi]);
+    var first = groupStart[gi] === null;
+    if (first) groupStart[gi] = now();
+    var delay = i * STEP_MS - (first ? 0 : elapsedSince('g' + gi, groupStart[gi]));
     if (delay + RISE_MS <= 0) return; // a entrada desse grupo já terminou: aparece direto
     el.style.animationDelay = delay + 'ms';
     el.classList.add('mv-rise');
+    if (first) captureStart('g' + gi, el);
     el.addEventListener('animationend', function done() {
       el.classList.remove('mv-rise');
       el.style.animationDelay = '';
@@ -76,6 +92,21 @@
     requestAnimationFrame(frame);
   }
 
+  // Barra do Faturamento: cresce uma vez; se for re-renderizada no meio,
+  // continua do mesmo ponto em vez de voltar do zero.
+  var GROW_SEL = '.dc-hero-fill', GROW_DELAY = 250, GROW_MS = 1100, growStart = null;
+  function grow(el) {
+    if (seen.has(el)) return;
+    seen.add(el);
+    var first = growStart === null;
+    if (first) growStart = now();
+    var delay = GROW_DELAY - (first ? 0 : elapsedSince('grow', growStart));
+    if (delay + GROW_MS <= 0) return;
+    el.style.animationDelay = delay + 'ms';
+    el.classList.add('mv-grow');
+    if (first) captureStart('grow', el);
+  }
+
   function resetBatch() { counters = GROUPS.map(function () { return 0; }); }
 
   function scan(root) {
@@ -84,6 +115,8 @@
       if (root.matches && root.matches(g.sel)) rise(root, gi);
       root.querySelectorAll(g.sel).forEach(function (el) { rise(el, gi); });
     });
+    if (root.matches && root.matches(GROW_SEL)) grow(root);
+    root.querySelectorAll(GROW_SEL).forEach(grow);
     if (root.matches && root.matches(COUNT_SEL)) countUp(root);
     root.querySelectorAll(COUNT_SEL).forEach(countUp);
   }

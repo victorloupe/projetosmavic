@@ -20,8 +20,14 @@
   ];
   var COUNT_SEL = '.dc-val, .pay-kpi-card [class*="val"], .serv-kpi-card [class*="val"]';
 
+  var RISE_MS = 700, STEP_MS = 55;
   var seen = new WeakSet();
   var counters = GROUPS.map(function () { return 0; });
+  // Quando a página re-renderiza no meio da entrada (ex.: os dados da nuvem
+  // chegam logo depois do cache local), os elementos novos continuam a
+  // animação do ponto em que estavam, em vez de começar de novo (2ª piscada).
+  var groupStart = GROUPS.map(function () { return null; });
+  var countStart = null;
   var start = performance.now();
   var observer;
 
@@ -29,11 +35,15 @@
     if (seen.has(el)) return;
     seen.add(el);
     var i = Math.min(counters[gi]++, MAX_STAGGER) + GROUPS[gi].base;
-    el.style.setProperty('--mv-i', i);
+    var now = performance.now();
+    if (groupStart[gi] === null) groupStart[gi] = now;
+    var delay = i * STEP_MS - (now - groupStart[gi]);
+    if (delay + RISE_MS <= 0) return; // a entrada desse grupo já terminou: aparece direto
+    el.style.animationDelay = delay + 'ms';
     el.classList.add('mv-rise');
     el.addEventListener('animationend', function done() {
       el.classList.remove('mv-rise');
-      el.style.removeProperty('--mv-i');
+      el.style.animationDelay = '';
       el.removeEventListener('animationend', done);
     });
   }
@@ -50,7 +60,9 @@
     var target = isMoney ? parseFloat(m[2].replace(/\./g, '').replace(',', '.')) : parseInt(m[2].replace(/\./g, ''), 10);
     if (!isFinite(target) || target === 0) return;
     var prefix = m[1] || '';
-    var dur = 900, t0 = performance.now(), last = null;
+    if (countStart === null) countStart = performance.now();
+    var dur = 900, t0 = countStart, last = null;
+    if (performance.now() - t0 >= dur) return; // re-render depois da contagem: valor final direto
     function fmt(v) { return isMoney ? prefix + brl.format(v) : String(Math.round(v)); }
     function frame(now) {
       // Se o app re-renderizou o valor no meio da contagem, desiste e respeita o novo valor
@@ -63,6 +75,8 @@
     }
     requestAnimationFrame(frame);
   }
+
+  function resetBatch() { counters = GROUPS.map(function () { return 0; }); }
 
   function scan(root) {
     if (!root || root.nodeType !== 1) return;
@@ -80,6 +94,7 @@
     scan(document.body);
     observer = new MutationObserver(function (muts) {
       if (performance.now() - start > WINDOW_MS) return stop();
+      resetBatch();
       muts.forEach(function (m) { m.addedNodes.forEach(scan); });
     });
     observer.observe(document.body, { childList: true, subtree: true });

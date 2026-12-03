@@ -1,4 +1,4 @@
-const CACHE = 'mavic-v147';
+const CACHE = 'mavic-v148';
 
 const STATIC = [
   './',

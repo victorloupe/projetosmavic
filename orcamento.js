@@ -181,7 +181,78 @@ function getOrcFormBudgetDraft() {
   };
 }
 
+// Selo ao lado do título + faixa no topo do orçamento com a situação do aceite
+function renderOrcAcceptIndicators() {
+  const pill = document.getElementById('orcAcceptPill');
+  const banner = document.getElementById('orcAcceptBanner');
+  if (!pill || !banner) return;
+  const id = parseInt(document.getElementById('orcId')?.value || '0');
+  const b = id ? budgets.find(x => x.id === id) : null;
+  const esc = (v) => escapeHtml(String(v || ''));
+  const set = (cls, icon, text, bannerHtml) => {
+    pill.hidden = false;
+    pill.className = 'orc-accept-pill ' + cls;
+    pill.innerHTML = `<i class="bi ${icon}"></i> ${text}`;
+    banner.hidden = !bannerHtml;
+    banner.className = 'no-print orc-accept-banner ' + cls;
+    banner.innerHTML = bannerHtml || '';
+  };
+  const removeBtn = b ? `<button type="button" class="btn btn-ghost btn-sm" onclick="removeOrcAcceptance(${b.id})"><i class="bi bi-x-circle"></i> Remover aceite</button>` : '';
+  const acc = b && b.clientAcceptance;
+
+  if (acc) {
+    const savedValid = acc.snapshot === budgetAcceptanceSnapshot(b);
+    const draftValid = acc.snapshot === budgetAcceptanceSnapshot({ ...b, ...getOrcFormBudgetDraft() });
+    const who = `<strong>${esc(acc.name)}</strong> em ${fmtDateTimeBR(acc.at)}`;
+    if (savedValid && draftValid) {
+      return set('is-ok', 'bi-patch-check-fill', 'Aceito pelo cliente',
+        `<i class="bi bi-patch-check-fill"></i><div><strong>Este orçamento já foi aceito pelo cliente</strong><span>Aceito por ${who}. Se alterar itens, valores ou condições, o aceite deixa de valer.</span></div>${removeBtn}`);
+    }
+    if (savedValid && !draftValid) {
+      return set('is-warn', 'bi-exclamation-triangle-fill', 'Alterando orçamento aceito',
+        `<i class="bi bi-exclamation-triangle-fill"></i><div><strong>Você está alterando algo que o cliente já aceitou</strong><span>Aceito por ${who}. Se salvar assim, o cliente vai precisar aceitar de novo no portal. Para manter o aceite, feche sem salvar.</span></div>`);
+    }
+    return set('is-warn', 'bi-exclamation-triangle-fill', 'Aceite desatualizado',
+      `<i class="bi bi-exclamation-triangle-fill"></i><div><strong>O cliente aceitou uma versão anterior</strong><span>Aceito por ${who}, mas o orçamento mudou depois. ${b.showInPortal ? 'Ele já pode aceitar a versão nova no portal.' : 'Ligue "Mostrar no portal" para ele aceitar a versão nova.'}</span></div>${removeBtn}`);
+  }
+  if (b && b.clientChangeRequest) {
+    return set('is-warn', 'bi-chat-left-text-fill', 'Cliente pediu alteração',
+      `<i class="bi bi-chat-left-text-fill"></i><div><strong>O cliente pediu alteração</strong><span>Em ${fmtDateTimeBR(b.clientChangeRequest.at)}: "${esc(b.clientChangeRequest.message)}"</span></div><button type="button" class="btn btn-ghost btn-sm" onclick="resolveOrcChangeRequest(${b.id})"><i class="bi bi-check2"></i> Resolvido</button>`);
+  }
+  if (document.getElementById('orcShowInPortal')?.checked && b) {
+    return set('is-wait', 'bi-hourglass-split', 'Aguardando aceite no portal', '');
+  }
+  pill.hidden = true;
+  banner.hidden = true;
+}
+
+// Tira o aceite do cliente (ex.: ele ligou avisando de um erro): o orçamento
+// volta a ficar pendente no portal e ele pode aceitar de novo.
+function removeOrcAcceptance(id) {
+  const b = budgets.find(x => x.id === id);
+  if (!b || !b.clientAcceptance) return;
+  const acc = b.clientAcceptance;
+  showConfirm(
+    `Remover o aceite de <strong>${escapeHtml(acc.name || 'cliente')}</strong> (${fmtDateTimeBR(acc.at)})?<br><br>` +
+    (b.showInPortal
+      ? 'O orçamento volta a ficar pendente no portal e o cliente pode aceitar de novo.'
+      : 'O orçamento volta a ficar pendente. Ligue "Mostrar no portal" para o cliente aceitar de novo.'),
+    () => {
+      const hist = Array.isArray(b.acceptanceHistory) ? b.acceptanceHistory : [];
+      hist.push({ ...acc, removedAt: new Date().toISOString() });  // guarda o registro do aceite removido
+      b.acceptanceHistory = hist;
+      b.clientAcceptance = null;
+      scheduleSync();
+      renderOrcPortalStatus();
+      renderOrcamentos();
+      showToast('Aceite removido. O cliente pode aceitar de novo no portal.', 'success');
+    },
+    { title: 'Remover aceite do cliente', icon: 'bi bi-x-circle', okText: 'Remover aceite', danger: true }
+  );
+}
+
 function renderOrcPortalStatus() {
+  renderOrcAcceptIndicators();
   const box = document.getElementById('orcPortalStatus');
   if (!box) return;
   const id = parseInt(document.getElementById('orcId')?.value || '0');
@@ -193,7 +264,7 @@ function renderOrcPortalStatus() {
   if (acc) {
     const stillValid = acc.snapshot === budgetAcceptanceSnapshot({ ...b, ...getOrcFormBudgetDraft() });
     html += stillValid
-      ? `<div class="pt-portal-note is-ok"><i class="bi bi-patch-check-fill"></i><div><strong>Aceito pelo cliente</strong> em ${fmtDateTimeBR(acc.at)}, assinado como <strong>${esc(acc.name)}</strong> (${fmt(acc.total || 0)}).</div></div>`
+      ? `<div class="pt-portal-note is-ok"><i class="bi bi-patch-check-fill"></i><div><strong>Aceito pelo cliente</strong> em ${fmtDateTimeBR(acc.at)}, assinado como <strong>${esc(acc.name)}</strong> (${fmt(acc.total || 0)}).<br><button type="button" class="btn btn-ghost btn-sm" onclick="removeOrcAcceptance(${b.id})"><i class="bi bi-x-circle"></i> Remover aceite</button></div></div>`
       : `<div class="pt-portal-note is-warn"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>O orçamento mudou depois do aceite</strong> de ${esc(acc.name)} (${fmtDateTimeBR(acc.at)}). Ao salvar, o cliente vai precisar aceitar de novo no portal.</div></div>`;
   }
   if (b && b.clientChangeRequest) {

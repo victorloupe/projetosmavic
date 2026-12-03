@@ -123,7 +123,7 @@ function setOrcTermsFields(src) {
   const pix = document.getElementById('orcShowPix');
   if (pix) pix.checked = t.showPix !== false;
   const acc = document.getElementById('orcShowAccept');
-  if (acc) acc.checked = t.showAccept !== false;
+  if (acc) acc.checked = t.showAccept === true;
 }
 
 function getOrcTermsFields() {
@@ -134,7 +134,7 @@ function getOrcTermsFields() {
     scopeIn: val('orcScopeIn'),
     scopeOut: val('orcScopeOut'),
     showPix: document.getElementById('orcShowPix') ? document.getElementById('orcShowPix').checked : true,
-    showAccept: document.getElementById('orcShowAccept') ? document.getElementById('orcShowAccept').checked : true
+    showAccept: document.getElementById('orcShowAccept') ? document.getElementById('orcShowAccept').checked : false
   };
 }
 
@@ -143,7 +143,7 @@ function getLastOrcTermsDefaults() {
   const last = [...budgets].sort((a, b) => (b.id || 0) - (a.id || 0))
     .find(x => x.deadline || x.paymentTerms || x.scopeIn || x.scopeOut);
   if (!last) return {};
-  return { deadline: last.deadline, paymentTerms: last.paymentTerms, scopeIn: last.scopeIn, scopeOut: last.scopeOut, showPix: last.showPix, showAccept: last.showAccept };
+  return { deadline: last.deadline, paymentTerms: last.paymentTerms, scopeIn: last.scopeIn, scopeOut: last.scopeOut, showPix: last.showPix };
 }
 
 function orcLines(text) {
@@ -179,11 +179,8 @@ function renderOrcTermsPreview(b) {
   if (cells.length) {
     html += `<div class="pt-block"><div class="proposal-section-lbl">CONDIÇÕES</div><div class="pt-cond">${cells.map(c => `<div><span>${c[0]}</span><strong>${c[1]}</strong></div>`).join('')}</div></div>`;
   }
-  if (t.showAccept !== false) {
-    html += `<div class="pt-block pt-accept"><div class="proposal-section-lbl">ACEITE DO CLIENTE</div>
-      <p>Declaro estar de acordo com os serviços, valores e condições desta proposta.</p>
-      <div class="pt-sign"><div><i></i><span>Assinatura do cliente</span></div><div><i></i><span>Data</span></div></div></div>`;
-  }
+  const acceptBlock = document.getElementById('orcAcceptBlock');
+  if (acceptBlock) acceptBlock.classList.toggle('is-off', t.showAccept !== true);
   box.innerHTML = html;
   box.style.display = html ? '' : 'none';
 }
@@ -1151,7 +1148,7 @@ function duplicateOrcamento(id) {
     scopeIn: b.scopeIn || '',
     scopeOut: b.scopeOut || '',
     showPix: b.showPix !== false,
-    showAccept: b.showAccept !== false
+    showAccept: b.showAccept === true
   };
 
   budgets.push(copy);

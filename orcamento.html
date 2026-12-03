@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="index.css?v=132">
+<link rel="stylesheet" href="index.css?v=133">
 <link rel="stylesheet" href="motion.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
@@ -303,10 +303,28 @@
         </div>
         <div style="display:flex;gap:18px;flex-wrap:wrap">
           <label class="orc-terms-check"><input type="checkbox" id="orcShowPix" checked onchange="updateOrcPreviewLabels()"> Mostrar chave Pix</label>
-          <label class="orc-terms-check"><input type="checkbox" id="orcShowAccept" checked onchange="updateOrcPreviewLabels()"> Campo de aceite do cliente</label>
         </div>
       </div>
       <div class="proposal-terms-preview" id="orcTermsPreview"></div>
+
+      <!-- Aceite do cliente: opcional, escolhido em cada orçamento -->
+      <div class="pt-accept is-off" id="orcAcceptBlock">
+        <div class="pt-accept-head">
+          <div class="proposal-section-lbl" style="margin:0">ACEITE DO CLIENTE</div>
+          <div class="no-print pt-accept-switch">
+            <span>Incluir no PDF</span>
+            <label class="tgl" title="Quando ativado, o PDF traz um campo para o cliente assinar e datar">
+              <input type="checkbox" id="orcShowAccept" onchange="updateOrcPreviewLabels()">
+              <span class="tgl-sl"></span>
+            </label>
+          </div>
+        </div>
+        <div class="pt-accept-body">
+          <p>Declaro estar de acordo com os serviços, valores e condições desta proposta.</p>
+          <div class="pt-sign"><div><i></i><span>Assinatura do cliente</span></div><div><i></i><span>Data</span></div></div>
+        </div>
+        <div class="no-print pt-accept-off">Desligado: o PDF sai sem campo de assinatura do cliente, só com a sua.</div>
+      </div>
     </div>
 
     <!-- SEÇÃO DE ANEXOS & FOTOS DE REFERÊNCIA -->
@@ -561,7 +579,7 @@
 <script src="motion.js?v=1"></script>
 <script src="common.js?v=170"></script>
 <script src="sync.js?v=1"></script>
-<script src="orcamento-pdf.js?v=1"></script>
-<script src="orcamento.js?v=120"></script>
+<script src="orcamento-pdf.js?v=2"></script>
+<script src="orcamento.js?v=121"></script>
 </body>
 </html>

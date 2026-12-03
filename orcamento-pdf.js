@@ -304,15 +304,15 @@ async function buildOrcamentoPdfBlob(b) {
       { text: role, color: C.mute, fontSize: 8, margin: [0, 2, 0, 0] }
     ]
   });
-  const showAccept = b.showAccept !== false && !isPedido;
+  const showAccept = b.showAccept === true && !isPedido;  // opcional, escolhido no orçamento
   content.push({
     unbreakable: true,
     margin: [0, 18, 0, 0],
     stack: [
-      !isPedido ? orcPdfLabel(showAccept ? 'Aceite' : 'Como aprovar', { margin: [0, 0, 0, 6] }) : null,
-      !isPedido ? {
+      showAccept ? orcPdfLabel('Aceite', { margin: [0, 0, 0, 6] }) : null,
+      showAccept ? {
         text: [
-          { text: showAccept ? 'Para aprovar, assine abaixo ou responda a mensagem confirmando. ' : 'Para aprovar, responda a mensagem confirmando. ' },
+          { text: 'Para aprovar, assine abaixo ou responda a mensagem confirmando. ' },
           { text: 'Após o pagamento da entrada, iniciamos o projeto e você acompanha cada etapa pelo Portal do Cliente.', color: C.mute }
         ],
         fontSize: 8.8

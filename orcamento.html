@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="index.css?v=131">
+<link rel="stylesheet" href="index.css?v=132">
 <link rel="stylesheet" href="motion.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
@@ -289,6 +289,26 @@
       </div>
     </div>
     
+    <!-- ESCOPO, CONDIÇÕES E ACEITE (aparecem no PDF) -->
+    <div class="proposal-terms" id="orcTermsSection">
+      <div class="no-print orc-terms-form">
+        <div class="sec" style="margin-bottom:8px;font-size:12px"><i class="bi bi-file-earmark-check"></i> Escopo e condições <span style="font-weight:500;color:var(--text3)">· aparecem no PDF</span></div>
+        <div class="orc-two-cols" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="fld" style="margin:0"><label class="flbl">Prazo de entrega</label><input class="inp inp-sm" id="orcDeadline" placeholder="Ex: 20 dias úteis após a aprovação" oninput="updateOrcPreviewLabels()"></div>
+          <div class="fld" style="margin:0"><label class="flbl">Forma de pagamento</label><input class="inp inp-sm" id="orcPayment" placeholder="Ex: 50% na aprovação + 50% na entrega" oninput="updateOrcPreviewLabels()"></div>
+        </div>
+        <div class="orc-two-cols" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="fld" style="margin:0"><label class="flbl">O que está incluso <span style="font-weight:500;color:var(--text3)">(um por linha)</span></label><textarea class="inp inp-sm" id="orcScopeIn" rows="3" placeholder="Modelagem 3D do ambiente&#10;2 rodadas de ajustes por imagem" oninput="updateOrcPreviewLabels()"></textarea></div>
+          <div class="fld" style="margin:0"><label class="flbl">Não incluso <span style="font-weight:500;color:var(--text3)">(um por linha)</span></label><textarea class="inp inp-sm" id="orcScopeOut" rows="3" placeholder="Projeto elétrico e hidráulico&#10;Acompanhamento de obra" oninput="updateOrcPreviewLabels()"></textarea></div>
+        </div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap">
+          <label class="orc-terms-check"><input type="checkbox" id="orcShowPix" checked onchange="updateOrcPreviewLabels()"> Mostrar chave Pix</label>
+          <label class="orc-terms-check"><input type="checkbox" id="orcShowAccept" checked onchange="updateOrcPreviewLabels()"> Campo de aceite do cliente</label>
+        </div>
+      </div>
+      <div class="proposal-terms-preview" id="orcTermsPreview"></div>
+    </div>
+
     <!-- SEÇÃO DE ANEXOS & FOTOS DE REFERÊNCIA -->
     <div class="orc-attachments-section" id="orcAttachmentsSection" style="margin-top: 22px; border-top: 1px solid var(--border2); padding-top: 16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
@@ -541,6 +561,7 @@
 <script src="motion.js?v=1"></script>
 <script src="common.js?v=170"></script>
 <script src="sync.js?v=1"></script>
-<script src="orcamento.js?v=119"></script>
+<script src="orcamento-pdf.js?v=1"></script>
+<script src="orcamento.js?v=120"></script>
 </body>
 </html>

@@ -4965,7 +4965,7 @@ body:has(.overlay.open) {
   color: var(--text);
 }
 .discount-row span:last-child {
-  color: var(--green);
+  color: var(--text);
   font-weight: 700;
 }
 .main-total-row {
@@ -6539,3 +6539,29 @@ body:has(.overlay.open) {
 }
 
 
+
+/* ══ Orçamento: escopo, condições e aceite (prévia no app) ══ */
+.proposal-terms { margin-top: 18px; }
+.orc-terms-form {
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px; margin-bottom: 14px;
+}
+.orc-terms-form textarea { resize: vertical; min-height: 64px; }
+.orc-terms-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text2); cursor: pointer; }
+.orc-terms-check input { accent-color: var(--accent); width: 15px; height: 15px; }
+.proposal-terms-preview { display: flex; flex-direction: column; gap: 16px; }
+.pt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.pt-sub { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.pt-scope ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--text2); line-height: 1.55; }
+.pt-in ul li::marker { color: var(--accent); }
+.pt-out ul li::marker { color: var(--text3); }
+.pt-cond { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; }
+.pt-cond > div { background: var(--surface2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.pt-cond span { font-size: 10px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text3); }
+.pt-cond strong { font-size: 13px; font-weight: 600; color: var(--text); }
+.pt-cond small { display: block; font-size: 11px; font-weight: 400; color: var(--text3); margin-top: 2px; }
+.pt-accept p { margin: 2px 0 0; font-size: 12.5px; color: var(--text2); }
+.pt-sign { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-top: 30px; }
+.pt-sign i { display: block; border-top: 1px solid var(--border2); margin-bottom: 4px; }
+.pt-sign span { font-size: 11px; color: var(--text3); }
+@media (max-width: 600px) { .orc-terms-form .orc-two-cols { grid-template-columns: 1fr !important; } }

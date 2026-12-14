@@ -60,7 +60,7 @@ module MAVIC
 
       def self.enviar_estado
         tipos = Biblioteca::TIPOS.map do |k, t|
-          [k, { 'nome' => t['nome'], 'sigla' => t['sigla'], 'cat' => t['cat'], 'cor' => t['cor'] }]
+          [k, { 'nome' => t['nome'], 'sigla' => t['sigla'], 'cat' => t['cat'], 'cor' => t['cor'], 'forma' => t['forma'] }]
         end.to_h
         enviar('receberEstado',
                'bib' => Biblioteca.carregar,

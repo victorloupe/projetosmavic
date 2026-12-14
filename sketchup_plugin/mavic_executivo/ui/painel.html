@@ -5,94 +5,181 @@
 <title>MAVIC Executivo</title>
 <style>
   :root{
-    --bg:#f6f6f4; --card:#fff; --line:#e3e3df; --txt:#1d1d1b; --muted:#76766f;
-    --accent:#1f3a5f; --accent-soft:#e8edf4; --danger:#b3261e;
+    --bg:#f5f5f2; --card:#fff; --line:#e3e3df; --line2:#ecece8; --txt:#1d1d1b; --muted:#76766f;
+    --accent:#1f3a5f; --accent-soft:#e8edf4; --accent-2:#3d6a9e; --danger:#b3261e; --ok:#2f7d4f; --warn:#b45309;
+    --wall:#f1efe9; --floor:#8a8579;
   }
   *{box-sizing:border-box}
-  body{margin:0;font:12.5px/1.4 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--txt);background:var(--bg)}
+  body{margin:0;font:12.5px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--txt);background:var(--bg)}
   header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 12px 0;border-bottom:1px solid var(--line)}
-  .marca{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .marca{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
   .marca b{font-size:14px;letter-spacing:.06em}
   .marca span{color:var(--muted);font-size:11px}
-  .nova-versao{display:none;margin-left:auto;border:1px solid currentColor;background:none;color:#b45309;font:inherit;font-size:11px;padding:2px 8px;border-radius:10px;cursor:pointer}
+  .nova-versao{display:none;margin-left:auto;border:1px solid currentColor;background:none;color:var(--warn);font:inherit;font-size:11px;padding:2px 8px;border-radius:10px;cursor:pointer}
   .nova-versao.on{display:inline-block}
   .conta{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
   .conta:hover{color:var(--txt);text-decoration:underline}
   .nova-versao.on + .conta{margin-left:8px}
   nav{display:flex;gap:2px}
-  nav button{flex:1;border:0;background:none;padding:8px 2px;font:inherit;font-size:11.5px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer}
+  nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:6px 2px 7px;font:inherit;font-size:11px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;min-width:0}
+  nav button svg{opacity:.8}
+  nav button:hover{color:var(--txt)}
   nav button.ativo{color:var(--accent);border-color:var(--accent);font-weight:600}
-  nav button:disabled{opacity:.45;cursor:default}
+  nav button.ativo svg{opacity:1}
   main{padding:12px}
-  .banner{display:none;align-items:center;gap:8px;margin:0 12px 0;padding:8px 10px;background:var(--accent);color:#fff;border-radius:6px;font-size:12px}
-  .banner.on{display:flex;margin-top:10px}
-  .banner .x{margin-left:auto}
-  .busca{position:relative;margin-bottom:10px}
-  .busca svg{position:absolute;left:9px;top:8px;color:var(--muted)}
+
+  /* faixa de inserção */
+  .banner{display:none;margin:10px 12px 0;padding:10px 12px;background:var(--accent);color:#fff;border-radius:8px;font-size:12px;gap:10px;align-items:flex-start}
+  .banner.on{display:flex}
+  .banner b{display:block;font-size:12.5px;margin-bottom:3px}
+  .banner ul{margin:0;padding:0;list-style:none;opacity:.9}
+  .banner li{margin-top:3px}
+  .banner kbd{font:inherit;font-size:10.5px;border:1px solid rgba(255,255,255,.5);border-radius:3px;padding:0 4px}
+  .banner .x{margin-left:auto;background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
+  .pulso{width:10px;height:10px;border-radius:50%;background:#fff;margin-top:4px;flex:none;animation:pulso 1.4s infinite}
+  @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}70%{box-shadow:0 0 0 8px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+
+  /* campos e botões */
   input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:5px;padding:6px 8px;background:#fff;width:100%}
-  input:focus,select:focus{outline:none;border-color:var(--accent)}
-  .busca input{padding-left:30px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:9px 10px;margin-bottom:7px}
-  .card h4{margin:0;font-size:12.5px;font-weight:600;flex:1}
-  .topo{display:flex;align-items:center;gap:8px}
-  .dots{display:flex;gap:3px}
-  .dot{width:9px;height:9px;border-radius:50%}
-  .itens{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
-  .it{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
-  .it input{width:58px;padding:3px 6px;text-align:right}
-  .acoes{display:flex;gap:4px}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:5px;padding:5px 8px;font:inherit;cursor:pointer;color:var(--txt)}
+  input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 9px;font:inherit;cursor:pointer;color:var(--txt);white-space:nowrap}
   .btn:hover{border-color:var(--accent);color:var(--accent)}
   .btn.prim{background:var(--accent);border-color:var(--accent);color:#fff}
-  .btn.prim:hover{opacity:.9;color:#fff}
-  .btn.ico{padding:5px}
+  .btn.prim:hover{background:var(--accent-2);border-color:var(--accent-2);color:#fff}
+  .btn.ico{padding:6px}
   .btn.perigo:hover{border-color:var(--danger);color:var(--danger)}
-  .sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 2px 6px}
-  .linha{display:flex;gap:6px;align-items:center;margin-top:6px}
-  .nota{font-size:11px;color:var(--muted);margin:10px 2px}
-  .resumo{display:flex;gap:6px;margin-bottom:10px}
-  .resumo div{flex:1;background:#fff;border:1px solid var(--line);border-radius:7px;padding:8px;text-align:center}
-  .resumo b{display:block;font-size:18px}
-  .resumo span{font-size:10.5px;color:var(--muted)}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn:disabled:hover{border-color:var(--line);color:inherit}
+  .btn.prim:disabled:hover{background:var(--accent);color:#fff}
+  .btn.larga{width:100%}
+
+  /* blocos */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px}
+  .card h4{margin:0;font-size:12.5px;font-weight:600}
+  .sec{display:flex;align-items:center;gap:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 2px 7px;font-weight:600}
+  .sec .cont{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
   .sub{font-size:11px;color:var(--muted)}
-  label.chk{display:flex;align-items:center;gap:8px;padding:5px 2px;cursor:pointer}
-  label.chk input{width:auto}
-  .vazio{text-align:center;color:var(--muted);padding:30px 10px}
+  .nota{font-size:11px;color:var(--muted);margin:12px 2px;display:flex;gap:6px}
+  .linha{display:flex;gap:6px;align-items:center;margin-top:7px}
+  .campo{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+  label.chk{display:flex;align-items:flex-start;gap:8px;padding:5px 2px;cursor:pointer}
+  label.chk input{width:auto;margin-top:2px}
+  label.chk small{display:block;color:var(--muted);font-size:11px}
   svg{flex:none}
+
+  /* guia "como usar" */
+  .guia{background:var(--accent-soft);border:1px solid #d3deec;border-radius:8px;padding:10px 10px 8px;margin-bottom:10px;position:relative}
+  .guia h5{margin:0 0 7px;font-size:12px;color:var(--accent);display:flex;align-items:center;gap:6px}
+  .guia .fechar{position:absolute;right:6px;top:6px;border:0;background:none;color:var(--accent);cursor:pointer;padding:3px;border-radius:4px}
+  .guia .fechar:hover{background:#d3deec}
+  .passos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .passos div{background:#fff;border-radius:6px;padding:7px 6px;text-align:center;font-size:11px;color:var(--txt)}
+  .passos svg{display:block;margin:0 auto 4px;color:var(--accent)}
+  .passos b{display:block;font-size:10px;color:var(--accent);margin-bottom:1px}
+  .ajuda{border:0;background:none;color:var(--accent);font:inherit;font-size:11px;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:4px}
+  .ajuda:hover{text-decoration:underline}
+
+  /* busca + legenda */
+  .barra{display:flex;gap:6px;margin-bottom:10px}
+  .busca{position:relative;flex:1}
+  .busca svg{position:absolute;left:9px;top:8px;color:var(--muted)}
+  .busca input{padding-left:30px}
+  .legenda{display:flex;flex-wrap:wrap;gap:4px 10px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+  .legenda span{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+  .legenda b{color:var(--txt);font-weight:600}
+
+  /* cartão de ponto */
+  .preset{display:flex;gap:10px;align-items:stretch;padding:8px 10px 8px 8px;transition:border-color .15s,box-shadow .15s}
+  .preset:hover{border-color:#c9d4e3;box-shadow:0 1px 4px rgba(31,58,95,.07)}
+  .elev{flex:none;width:52px;background:var(--wall);border-radius:5px;display:flex;align-items:flex-end;overflow:hidden}
+  .elev svg{display:block}
+  .pcorpo{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .pcab{display:flex;align-items:center;gap:7px}
+  .pico{width:26px;height:26px;border-radius:6px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+  .pcab h4{flex:1;min-width:0;line-height:1.25}
+  .pcab h4 small{display:block;font-weight:400;font-size:10.5px;color:var(--muted)}
+  .itens{display:flex;flex-wrap:wrap;gap:5px}
+  .it{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);background:#fafaf8;border:1px solid var(--line2);border-radius:6px;padding:2px 3px 2px 6px}
+  .it b{color:var(--txt);font-weight:600;font-size:10.5px}
+  .it input{width:50px;padding:2px 5px;text-align:right;border-color:transparent;background:#fff}
+  .it input:focus{border-color:var(--accent)}
+  .pacoes{display:flex;flex-direction:column;gap:5px;justify-content:center}
+
+  /* ponto personalizado */
+  details.pers{background:#fff;border:1px dashed #c9c9c2;border-radius:8px;margin-bottom:4px}
+  details.pers summary{list-style:none;cursor:pointer;padding:9px 10px;display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:600}
+  details.pers summary::-webkit-details-marker{display:none}
+  details.pers[open] summary{border-bottom:1px solid var(--line2)}
+  details.pers .dentro{padding:10px}
+
+  /* lista */
+  .resumo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .resumo > div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;align-items:center;gap:10px}
+  .resumo .rico{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:none}
+  .resumo b{display:block;font-size:20px;line-height:1}
+  .resumo span{font-size:10.5px;color:var(--muted)}
+  .ponto .pcab{align-items:flex-start}
+  .vazio{text-align:center;color:var(--muted);padding:26px 14px;background:#fff;border:1px dashed var(--line);border-radius:8px}
+  .vazio svg{color:#b9b9b1;margin-bottom:8px}
+  .vazio b{display:block;color:var(--txt);margin-bottom:4px}
+
+  /* marcenaria */
+  .etapa{display:flex;gap:10px;margin-bottom:4px}
+  .etapa .trilho{display:flex;flex-direction:column;align-items:center;flex:none;width:22px}
+  .etapa .num{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--line);color:var(--muted);font-size:11px;font-weight:700;display:grid;place-items:center}
+  .etapa.atual .num{border-color:var(--accent);color:var(--accent)}
+  .etapa.feita .num{background:var(--ok);border-color:var(--ok);color:#fff}
+  .etapa .fio{flex:1;width:2px;background:var(--line);margin:3px 0}
+  .etapa .conteudo{flex:1;min-width:0;padding-bottom:6px}
+  .etapa .titulo{font-weight:600;font-size:12.5px;margin:2px 0 1px}
+  .etapa .explica{font-size:11px;color:var(--muted);margin-bottom:7px}
   .grade{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
   .fn{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 7px;font:inherit;font-size:11.5px;text-align:left;cursor:pointer;color:var(--txt)}
   .fn:hover{border-color:var(--accent)}
-  .fn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .fn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
   .fn:disabled{opacity:.45;cursor:default}
-  .passo{display:inline-flex;width:17px;height:17px;border-radius:50%;background:var(--accent);color:#fff;font-size:10px;align-items:center;justify-content:center;margin-right:6px}
-  .mat{display:flex;align-items:center;gap:7px;margin-top:6px}
-  .sw{width:16px;height:16px;border-radius:3px;border:1px solid var(--line);flex:none}
-  .campo{display:flex;flex-direction:column;gap:3px;flex:1}
+  .fn.limpar{grid-column:1 / -1;justify-content:center;color:var(--muted)}
+  .frente{display:flex;gap:10px;align-items:center;margin-top:6px}
+  .mat{display:flex;align-items:center;gap:7px;margin-top:7px}
+  .sw{width:22px;height:22px;border-radius:5px;border:1px solid var(--line);flex:none}
+  .aviso{display:flex;gap:7px;align-items:flex-start;font-size:11px;color:var(--muted);background:#fafaf8;border-radius:6px;padding:7px 8px;margin-top:8px}
+  .aviso svg{color:var(--accent);margin-top:1px}
+  .status{display:flex;gap:7px;align-items:center;font-size:11.5px;padding:7px 9px;border-radius:6px;background:#fafaf8;border:1px solid var(--line2)}
+  .status.ok{background:#eef6f1;border-color:#cfe6d8;color:var(--ok)}
+
+  /* caderno e ajustes */
   .vista{cursor:pointer}
   .vista:hover rect{fill:#d3deec}
+  .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .opcao{border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:11px}
+  .opcao input{display:none}
+  .opcao.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .opcao b{font-size:11.5px}
 </style>
 </head>
 <body>
 <header>
   <div class="marca"><b>MAVIC EXECUTIVO</b><span id="versao"></span><button type="button" id="novaVersao" class="nova-versao" onclick="sketchup.verificarAtualizacao()"></button><button type="button" id="conta" class="conta" onclick="sketchup.sair()" title="Sair da conta"></button></div>
-  <nav id="abas">
-    <button data-aba="eletrica">Elétrica</button>
-    <button data-aba="hidraulica">Hidráulica</button>
-    <button data-aba="marcenaria">Marcenaria</button>
-    <button data-aba="caderno">Caderno</button>
-    <button data-aba="projeto">Lista</button>
-    <button data-aba="ajustes">Ajustes</button>
-  </nav>
+  <nav id="abas"></nav>
 </header>
 <div class="banner" id="banner">
-  <span id="bannerTxt"></span>
-  <button class="btn ico x" onclick="sketchup.sairFerramenta()" title="Sair">
+  <span class="pulso"></span>
+  <div>
+    <b id="bannerTxt"></b>
+    <ul>
+      <li>1. Clique na face da parede onde vai o ponto</li>
+      <li>2. Para mudar a altura, digite (ex.: <kbd>1,20</kbd> ou <kbd>120</kbd>) e <kbd>Enter</kbd></li>
+      <li>3. <kbd>Esc</kbd> para parar de inserir</li>
+    </ul>
+  </div>
+  <button class="btn ico x" onclick="sketchup.sairFerramenta()" title="Parar de inserir">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
 </div>
 <main id="conteudo"></main>
 
 <script>
+// ================= ícones (traço, minimalistas) =================
 const I = {
   plus:'<path d="M12 5v14M5 12h14"/>',
   save:'<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
@@ -101,19 +188,113 @@ const I = {
   check:'<path d="M5 12l5 5 9-10"/>',
   refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>',
   download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-  search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'
+  search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  click:'<path d="M9 3v3M3 9h3M4.5 4.5l2 2M9 9l11 4-5 2-2 5z"/>',
+  ruler:'<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+  wall:'<rect x="3" y="4" width="18" height="16"/><path d="M3 9h18M3 14h18M9 4v5M15 9v5M9 14v6"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+  // abas
+  raio:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  gota:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  armario:'<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v12M4 15h16M10 9v2M14 9v2M10 18h4"/>',
+  folhas:'<rect x="6" y="3" width="14" height="18" rx="1"/><path d="M4 6v15h12"/><path d="M9 8h8M9 12h8M9 16h5"/>',
+  engrenagem:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  // pontos
+  tomada:'<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M10 10v2M14 10v2M10.5 15.5h3"/>',
+  interruptor:'<rect x="7" y="3" width="10" height="18" rx="2"/><rect x="10" y="7" width="4" height="6" rx="1"/>',
+  lampada:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  tv:'<rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8M12 17v4"/>',
+  rede:'<rect x="5" y="6" width="14" height="12" rx="1"/><path d="M9 10h6v4H9zM10 14v2M14 14v2"/>',
+  geladeira:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M6 10h12M9 5v2M9 13v3"/>',
+  microondas:'<rect x="2" y="5" width="20" height="14" rx="1"/><rect x="5" y="8" width="10" height="8"/><path d="M18 9v1M18 13v2"/>',
+  coifa:'<path d="M9 3h6v6l5 6H4l5-6z"/><path d="M4 15v2h16v-2"/>',
+  cooktop:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><circle cx="15.5" cy="10" r="2"/><circle cx="8.5" cy="15" r="1.2"/><circle cx="15.5" cy="15" r="1.2"/>',
+  forno:'<rect x="3" y="3" width="18" height="18" rx="1"/><rect x="6" y="9" width="12" height="9"/><path d="M7 6h.01M11 6h.01M15 6h2"/>',
+  lavaloucas:'<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 7h16M8 12h8M8 15h8M7 5h.01"/>',
+  maquina:'<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M7 5h.01M10 5h.01"/>',
+  filtro:'<path d="M12 3s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9z"/><path d="M9.5 13a2.5 2.5 0 0 0 2.5 2.5"/>',
+  arcond:'<rect x="2" y="5" width="20" height="9" rx="2"/><path d="M5 11h14M7 17l-1 3M12 17v3M17 17l1 3"/>',
+  chuveiro:'<path d="M5 21V8a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4"/><path d="M11 9h8M13 13l-1 2M16 13v2M19 13l1 2"/>',
+  torneira:'<path d="M4 9h8a4 4 0 0 1 4 4v1M12 9V6M9 6h6M16 14v1"/><path d="M15 18h2M3 21h18"/>',
+  cuba:'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M12 11V5h4"/>',
+  bacia:'<path d="M6 3h8v7H6z"/><path d="M4 10h14a2 2 0 0 1-2 6H8l-1 5h8"/>',
+  ducha:'<path d="M5 20l7-7M12 13l3-3a3 3 0 0 1 4 4l-3 3z"/><path d="M8 14l2 2"/>',
+  tanque:'<path d="M3 8h18v4a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z"/><path d="M8 18v3M16 18v3M12 8V4h3"/>',
+  registro:'<circle cx="12" cy="12" r="4"/><path d="M12 8V4M9 4h6M2 12h6M16 12h6"/>',
+  chama:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.5 3 2.5 3 0-3-1-5 0-8z"/>',
+  ponto:'<circle cx="12" cy="12" r="6"/>'
 };
-const ico = (n,s=14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+const ico = (n,s=14,w=2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n] || I.ponto}</svg>`;
 
+// Ícone e grupo de cada ponto da biblioteca (os personalizados vão para "Meus pontos")
+const PRESET = {
+  tomada_baixa:['tomada','Tomadas e comandos'], tomada_media:['tomada','Tomadas e comandos'], tomada_alta:['tomada','Tomadas e comandos'],
+  interruptor:['interruptor','Tomadas e comandos'], arandela:['lampada','Tomadas e comandos'], tv:['tv','Tomadas e comandos'], rede:['rede','Tomadas e comandos'],
+  eletrod:['tomada','Cozinha'], geladeira:['geladeira','Cozinha'], microondas:['microondas','Cozinha'], coifa:['coifa','Cozinha'],
+  cooktop:['cooktop','Cozinha'], forno:['forno','Cozinha'], lava_loucas:['lavaloucas','Cozinha'], filtro_el:['filtro','Cozinha'],
+  lava_roupas:['maquina','Lavanderia'], secadora:['maquina','Lavanderia'],
+  ar_split:['arcond','Banho e clima'], chuveiro_el:['chuveiro','Banho e clima'],
+  pia_cozinha:['torneira','Cozinha'], pia_cozinha_aq:['torneira','Cozinha'], maq_louca_h:['lavaloucas','Cozinha'],
+  filtro_h:['filtro','Cozinha'], geladeira_h:['geladeira','Cozinha'], gas:['chama','Cozinha'],
+  lavatorio:['cuba','Banheiro'], bacia:['bacia','Banheiro'], ducha_hig:['ducha','Banheiro'], chuveiro:['chuveiro','Banheiro'], chuveiro_aq:['chuveiro','Banheiro'],
+  tanque:['tanque','Lavanderia'], maq_lavar_h:['maquina','Lavanderia'], registro:['registro','Geral']
+};
+const ORDEM_GRUPOS = ['Tomadas e comandos','Cozinha','Banheiro','Lavanderia','Banho e clima','Geral','Meus pontos'];
+const TIPO_ICO = {tug:'tomada', tue:'tomada', int:'interruptor', luz:'lampada', tv:'tv', dados:'rede', af:'gota', aq:'gota', esg:'cuba', reg:'registro', gas:'chama'};
+
+// ================= estado e utilidades =================
 const S = { bib:[], tipos:{}, cfg:{}, pontos:[], tags:[], aba:'eletrica', busca:'' };
-
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = v => Number(v).toFixed(2).replace('.', ',');
 const num = v => { let n = parseFloat(String(v).replace(',', '.')); if (isNaN(n)) return null; if (n > 10) n = n / 100; return Math.round(n * 1000) / 1000; };
-const cor = t => { const c = (S.tipos[t] || {}).cor || [0,0,0]; return `rgb(${c.join(',')})`; };
+const rgb = t => { const c = (S.tipos[t] || {}).cor || [0,0,0]; return `rgb(${c.join(',')})`; };
+const cor = rgb;
 const sigla = it => [((S.tipos[it.tipo] || {}).sigla || it.tipo), it.obs].filter(Boolean).join(' ');
 const clone = o => JSON.parse(JSON.stringify(o));
+const guardar = (k, v) => { try { localStorage.setItem('mavicExec.' + k, v); } catch (_e) {} };
+const lerGuardado = k => { try { return localStorage.getItem('mavicExec.' + k); } catch (_e) { return null; } };
 
+// Símbolo do tipo (mesma forma usada no modelo)
+function simbolo(tipo, s = 12){
+  const t = S.tipos[tipo] || {}, c = rgb(tipo), h = s / 2;
+  const f = t.forma || 'circulo';
+  let d;
+  if (f === 'placa') d = `<rect x="1" y="${h - s * .34}" width="${s - 2}" height="${s * .68}" rx="2" fill="${c}"/>`;
+  else if (f === 'placa_pequena') d = `<rect x="${s * .22}" y="1" width="${s * .56}" height="${s - 2}" rx="1.5" fill="${c}"/>`;
+  else if (f === 'quadrado') d = `<rect x="1.5" y="1.5" width="${s - 3}" height="${s - 3}" fill="none" stroke="${c}" stroke-width="2"/>`;
+  else if (f === 'circulo_grande') d = `<circle cx="${h}" cy="${h}" r="${h - 1}" fill="${c}"/><circle cx="${h}" cy="${h}" r="${h * .4}" fill="#fff"/>`;
+  else d = `<circle cx="${h}" cy="${h}" r="${h - 1.5}" fill="${c}"/>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">${d}</svg>`;
+}
+
+// Vista da parede: mostra cada ponto na altura certa (0 a 2,60 m)
+const ELEV = {w:52, h:86, topo:2.6, pe:8, cab:6};
+function elevacao(itens){
+  const {w, h, topo, pe, cab} = ELEV, util = h - pe - cab;
+  const y = m => h - pe - Math.max(0, Math.min(topo, m)) / topo * util;
+  const grade = [0.5, 1, 1.5, 2, 2.5].map(m => `<line x1="12" x2="${w}" y1="${y(m)}" y2="${y(m)}" stroke="#e2dfd6" stroke-width="0.8"/>`).join('');
+  const marcas = [1, 2].map(m => `<text x="2" y="${y(m) + 3}" font-size="7" fill="#a8a397">${m}m</text>`).join('');
+  const pts = itens.map((it, i) => {
+    const cx = 32 + Math.max(-0.2, Math.min(0.2, +it.dx || 0)) * 55;
+    const cy = y(+it.h || 0), c = rgb(it.tipo), f = (S.tipos[it.tipo] || {}).forma || 'circulo';
+    let simb;
+    if (f === 'placa') simb = `<rect x="${cx - 5}" y="${cy - 3.5}" width="10" height="7" rx="1.5" fill="${c}"/>`;
+    else if (f === 'placa_pequena') simb = `<rect x="${cx - 3}" y="${cy - 5}" width="6" height="10" rx="1" fill="${c}"/>`;
+    else if (f === 'quadrado') simb = `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" fill="#fff" stroke="${c}" stroke-width="1.8"/>`;
+    else if (f === 'circulo_grande') simb = `<circle cx="${cx}" cy="${cy}" r="5" fill="${c}"/><circle cx="${cx}" cy="${cy}" r="2" fill="#fff"/>`;
+    else simb = `<circle cx="${cx}" cy="${cy}" r="4" fill="${c}"/>`;
+    const cota = i === 0 ? `<line x1="${cx}" x2="${cx}" y1="${cy + 5}" y2="${h - pe}" stroke="${c}" stroke-width="0.8" stroke-dasharray="2 2"/>` : '';
+    return cota + simb;
+  }).join('');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${grade}${marcas}
+    <rect x="0" y="${h - pe}" width="${w}" height="${pe}" fill="var(--floor)" opacity=".35"/>
+    <line x1="0" x2="${w}" y1="${h - pe}" y2="${h - pe}" stroke="var(--floor)" stroke-width="1.5"/>${pts}</svg>`;
+}
+
+// ================= mensagens do SketchUp =================
 function receberVersao(d){
   document.getElementById('versao').textContent = d.versao ? 'v' + d.versao : '';
   const b = document.getElementById('novaVersao');
@@ -127,12 +308,15 @@ function receberPontos(p){ S.pontos = p; if (S.aba === 'projeto') render(); }
 function ferramenta(nome){
   const b = document.getElementById('banner');
   b.classList.toggle('on', !!nome);
-  document.getElementById('bannerTxt').textContent = nome ? `Inserindo: ${nome}. Clique na parede.` : '';
+  document.getElementById('bannerTxt').textContent = nome ? `Inserindo: ${nome}` : '';
 }
 
+// ================= abas =================
+const ABAS = [['eletrica','Elétrica','raio'],['hidraulica','Hidráulica','gota'],['marcenaria','Marcenaria','armario'],['caderno','Caderno','folhas'],['projeto','Lista','list'],['ajustes','Ajustes','engrenagem']];
+document.getElementById('abas').innerHTML = ABAS.map(([k,t,i]) => `<button data-aba="${k}">${ico(i, 16, 1.8)}${t}</button>`).join('');
 document.getElementById('abas').addEventListener('click', e => {
   const a = e.target.closest('button[data-aba]'); if (!a) return;
-  S.aba = a.dataset.aba; render();
+  S.aba = a.dataset.aba; S.busca = ''; render(); window.scrollTo(0, 0);
 });
 
 function render(){
@@ -147,46 +331,90 @@ function render(){
   if (b){ b.value = S.busca; b.oninput = () => { S.busca = b.value; filtrar(); }; filtrar(); }
 }
 
-// ---------- biblioteca ----------
+// Guia de uso (some quando a pessoa fecha; volta pelo link "Como usar")
+function guia(id, titulo, passos){
+  if (lerGuardado('guia.' + id) === 'oculto')
+    return `<div style="margin:-2px 2px 8px;text-align:right"><button class="ajuda" onclick="mostrarGuia('${id}')">${ico('info', 12)}Como usar</button></div>`;
+  return `
+    <div class="guia">
+      <button class="fechar" title="Esconder" onclick="esconderGuia('${id}')">${ico('x', 12)}</button>
+      <h5>${ico('info', 13)}${titulo}</h5>
+      <div class="passos">${passos.map(([i, n, t]) => `<div>${ico(i, 18, 1.7)}<b>${n}</b>${t}</div>`).join('')}</div>
+    </div>`;
+}
+function esconderGuia(id){ guardar('guia.' + id, 'oculto'); render(); }
+function mostrarGuia(id){ guardar('guia.' + id, ''); render(); }
+
+// ================= biblioteca (elétrica / hidráulica) =================
 function itensHtml(itens, pref){
-  return itens.map((it,i) => `
-    <label class="it"><span class="dot" style="background:${cor(it.tipo)}"></span>${esc(sigla(it))}
-      <input data-${pref}="${i}" value="${fmt(it.h)}" title="Altura em metros">m</label>`).join('');
+  return itens.map((it, i) => `
+    <label class="it" title="${esc((S.tipos[it.tipo] || {}).nome || '')}: altura do piso acabado ao centro do ponto">
+      ${simbolo(it.tipo, 11)}<b>${esc(sigla(it))}</b>
+      <input data-${pref}="${i}" value="${fmt(it.h)}">m</label>`).join('');
+}
+
+function cartaoPreset(p, i){
+  const [ic] = PRESET[p.id] || [TIPO_ICO[(p.itens[0] || {}).tipo] || 'ponto'];
+  const tiposTxt = [...new Set(p.itens.map(it => (S.tipos[it.tipo] || {}).nome).filter(Boolean))].join(' + ');
+  return `
+    <div class="card preset" data-i="${i}" data-nome="${esc((p.nome + ' ' + tiposTxt).toLowerCase())}">
+      <div class="elev" title="Vista da parede: onde o ponto fica">${elevacao(p.itens)}</div>
+      <div class="pcorpo">
+        <div class="pcab"><span class="pico">${ico(ic, 15, 1.8)}</span><h4>${esc(p.nome)}<small>${esc(tiposTxt)}</small></h4></div>
+        <div class="itens">${itensHtml(p.itens, 'h')}</div>
+      </div>
+      <div class="pacoes">
+        <button class="btn prim" title="Escolher a parede no SketchUp" onclick="inserir(${i})">${ico('plus')}Inserir</button>
+        <button class="btn" title="Guardar estas alturas como padrão" onclick="salvarPadrao(${i})">${ico('save', 13)}<span>Padrão</span></button>
+      </div>
+    </div>`;
 }
 
 function telaBiblioteca(cat){
-  const lista = S.bib.map((p,i) => ({p,i})).filter(o => o.p.cat === cat);
-  const tiposCat = Object.entries(S.tipos).filter(([,t]) => t.cat === cat);
+  const tiposCat = Object.entries(S.tipos).filter(([, t]) => t.cat === cat);
+  const grupos = {};
+  S.bib.forEach((p, i) => {
+    if (p.cat !== cat) return;
+    const g = (PRESET[p.id] || [null, 'Meus pontos'])[1];
+    (grupos[g] = grupos[g] || []).push(cartaoPreset(p, i));
+  });
+  const nomes = ORDEM_GRUPOS.filter(g => grupos[g]).concat(Object.keys(grupos).filter(g => !ORDEM_GRUPOS.includes(g)));
+  const persItens = [{tipo: (tiposCat[0] || [''])[0], h: cat === 'eletrica' ? 1.1 : 0.6, dx: 0}];
   return `
-    <div class="busca">${ico('search')}<input id="busca" placeholder="Buscar ponto"></div>
-    <div class="card">
-      <div class="topo"><h4>Ponto personalizado</h4></div>
-      <div class="linha">
-        <input id="pNome" placeholder="Nome (ex.: Aquecedor)" style="flex:2">
-        <select id="pTipo" style="flex:1.3">${tiposCat.map(([k,t]) => `<option value="${k}">${esc(t.sigla)}</option>`).join('')}</select>
-        <input id="pAlt" placeholder="H (m)" style="width:62px">
-        <button class="btn prim ico" title="Inserir" onclick="inserirPersonalizado('${cat}')">${ico('plus')}</button>
-      </div>
-    </div>
-    <div class="sec">Biblioteca</div>
-    ${lista.map(({p,i}) => `
-      <div class="card preset" data-i="${i}" data-nome="${esc(p.nome.toLowerCase())}">
-        <div class="topo">
-          <div class="dots">${p.itens.map(it => `<span class="dot" style="background:${cor(it.tipo)}"></span>`).join('')}</div>
-          <h4>${esc(p.nome)}</h4>
-          <div class="acoes">
-            <button class="btn ico" title="Salvar alturas como padrão" onclick="salvarPadrao(${i})">${ico('save')}</button>
-            <button class="btn prim" title="Inserir na parede" onclick="inserir(${i})">${ico('plus')}Inserir</button>
+    ${guia('pontos', 'Como inserir pontos', [['click', '1. Escolha', 'o ponto na lista'], ['ruler', '2. Ajuste', 'a altura, se precisar'], ['wall', '3. Clique', 'na parede do modelo']])}
+    <div class="barra"><div class="busca">${ico('search')}<input id="busca" placeholder="Buscar (ex.: pia, tomada, TUE)"></div></div>
+    <div class="legenda">${tiposCat.map(([k, t]) => `<span title="${esc(t.nome)}">${simbolo(k, 11)}<b>${esc(t.sigla)}</b>${esc(t.nome)}</span>`).join('')}</div>
+    <details class="pers">
+      <summary>${ico('plus')}Criar ponto personalizado</summary>
+      <div class="dentro">
+        <div class="preset" style="padding:0;border:0;gap:10px;display:flex" id="persCard">
+          <div class="elev" id="persElev">${elevacao(persItens)}</div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+            <div class="campo"><span class="sub">Nome que aparece na etiqueta</span><input id="pNome" placeholder="${cat === 'eletrica' ? 'Ex.: Aquecedor' : 'Ex.: Torneira jardim'}"></div>
+            <div class="linha" style="margin:0">
+              <div class="campo" style="flex:1.6"><span class="sub">Tipo</span><select id="pTipo" onchange="previaPers()">${tiposCat.map(([k, t]) => `<option value="${k}">${esc(t.sigla)} · ${esc(t.nome)}</option>`).join('')}</select></div>
+              <div class="campo"><span class="sub">Altura (m)</span><input id="pAlt" value="${fmt(persItens[0].h)}" oninput="previaPers()"></div>
+            </div>
+            <button class="btn prim" onclick="inserirPersonalizado('${cat}')">${ico('plus')}Inserir na parede</button>
           </div>
         </div>
-        <div class="itens">${itensHtml(p.itens, 'h')}</div>
-      </div>`).join('')}
-    <p class="nota">Alturas a partir do piso acabado. Valores de referência: confira com os fabricantes de louças, metais e equipamentos.</p>`;
+      </div>
+    </details>
+    ${nomes.map(g => `<div class="grupo"><div class="sec">${esc(g)}<span class="cont">${grupos[g].length}</span></div>${grupos[g].join('')}</div>`).join('')}
+    <div id="semResultado" class="vazio" style="display:none">${ico('search', 26, 1.5)}<b>Nada encontrado</b>Tente outro nome ou crie um ponto personalizado.</div>
+    <p class="nota">${ico('info', 13)}<span>Alturas medidas do piso acabado até o centro do ponto. São valores de referência: confira com os fabricantes de louças, metais e equipamentos.</span></p>`;
 }
 
 function filtrar(){
   const q = S.busca.trim().toLowerCase();
-  document.querySelectorAll('.preset').forEach(el => el.style.display = !q || el.dataset.nome.includes(q) ? '' : 'none');
+  let algum = false;
+  document.querySelectorAll('.grupo').forEach(g => {
+    let vis = 0;
+    g.querySelectorAll('.preset').forEach(el => { const ok = !q || el.dataset.nome.includes(q); el.style.display = ok ? '' : 'none'; if (ok) vis++; });
+    g.style.display = vis ? '' : 'none';
+    if (vis) algum = true;
+  });
+  const v = document.getElementById('semResultado'); if (v) v.style.display = algum ? 'none' : '';
 }
 
 function lerAlturas(card, itens, pref){
@@ -196,6 +424,21 @@ function lerAlturas(card, itens, pref){
     if (v !== null && v > 0) out[i].h = v;
   });
   return out;
+}
+
+// Ao digitar uma altura, a vista da parede acompanha
+document.addEventListener('input', e => {
+  const inp = e.target;
+  if (!inp.matches('input[data-h], input[data-e]')) return;
+  const card = inp.closest('.preset, .ponto'); if (!card) return;
+  const base = card.classList.contains('ponto') ? (S.pontos.find(p => p.pid === +card.dataset.pid) || {}).itens : (S.bib[+card.dataset.i] || {}).itens;
+  if (!base) return;
+  const el = card.querySelector('.elev'); if (el) el.innerHTML = elevacao(lerAlturas(card, base, inp.hasAttribute('data-h') ? 'h' : 'e'));
+});
+
+function previaPers(){
+  const h = num(document.getElementById('pAlt').value) || 0;
+  document.getElementById('persElev').innerHTML = elevacao([{tipo: document.getElementById('pTipo').value, h, dx: 0}]);
 }
 
 function inserir(i){
@@ -208,8 +451,9 @@ function salvarPadrao(i){
   const card = document.querySelector(`.preset[data-i="${i}"]`);
   S.bib[i].itens = lerAlturas(card, S.bib[i].itens, 'h');
   sketchup.salvarBiblioteca(JSON.stringify(S.bib));
-  const b = card.querySelector('.btn.ico'); b.innerHTML = ico('check');
-  setTimeout(() => b.innerHTML = ico('save'), 1200);
+  const b = card.querySelector('.pacoes .btn:not(.prim)');
+  b.innerHTML = ico('check', 13) + '<span>Salvo</span>'; b.style.color = 'var(--ok)';
+  setTimeout(() => { b.innerHTML = ico('save', 13) + '<span>Padrão</span>'; b.style.color = ''; }, 1400);
 }
 
 function inserirPersonalizado(cat){
@@ -220,32 +464,34 @@ function inserirPersonalizado(cat){
   sketchup.inserir(JSON.stringify({ id:'personalizado', cat, nome, rotulo:nome.toUpperCase(), itens:[{tipo, h, dx:0}] }));
 }
 
-// ---------- no projeto ----------
+// ================= lista (pontos no arquivo) =================
 function telaProjeto(){
   const el = S.pontos.filter(p => p.cat === 'eletrica'), hi = S.pontos.filter(p => p.cat !== 'eletrica');
-  const nItens = l => l.reduce((s,p) => s + p.itens.length, 0);
-  const bloco = (titulo, l) => !l.length ? '' : `<div class="sec">${titulo}</div>` + l.sort((a,b) => a.nome.localeCompare(b.nome)).map(p => `
-    <div class="card ponto" data-pid="${p.pid}">
-      <div class="topo">
-        <h4>${esc(p.nome)}<div class="sub">X ${fmt(p.x)} · Y ${fmt(p.y)}</div></h4>
-        <div class="acoes">
-          <button class="btn ico" title="Localizar" onclick="sketchup.localizar(${p.pid})">${ico('target')}</button>
-          <button class="btn ico" title="Aplicar alturas" onclick="aplicar(${p.pid})">${ico('check')}</button>
-          <button class="btn ico perigo" title="Excluir" onclick="excluir(${p.pid})">${ico('trash')}</button>
-        </div>
+  const nItens = l => l.reduce((s, p) => s + p.itens.length, 0);
+  const bloco = (titulo, icone, l) => !l.length ? '' : `<div class="sec">${ico(icone, 12)}${titulo}<span class="cont">${l.length} conjunto(s)</span></div>` + l.sort((a, b) => a.nome.localeCompare(b.nome)).map(p => `
+    <div class="card ponto preset" data-pid="${p.pid}">
+      <div class="elev">${elevacao(p.itens)}</div>
+      <div class="pcorpo">
+        <div class="pcab"><h4>${esc(p.nome)}<small>Posição X ${fmt(p.x)} · Y ${fmt(p.y)}</small></h4></div>
+        <div class="itens">${itensHtml(p.itens, 'e')}</div>
       </div>
-      <div class="itens">${itensHtml(p.itens, 'e')}</div>
+      <div class="pacoes">
+        <button class="btn" title="Mostrar no modelo" onclick="sketchup.localizar(${p.pid})">${ico('target', 13)}<span>Ver</span></button>
+        <button class="btn" title="Aplicar as alturas digitadas" onclick="aplicar(${p.pid})">${ico('check', 13)}<span>Aplicar</span></button>
+        <button class="btn perigo" title="Excluir do modelo" onclick="excluir(${p.pid})">${ico('trash', 13)}</button>
+      </div>
     </div>`).join('');
   return `
     <div class="resumo">
-      <div><b>${nItens(el)}</b><span>pontos elétricos</span></div>
-      <div><b>${nItens(hi)}</b><span>pontos hidráulicos</span></div>
+      <div><span class="rico" style="background:#fbf3df;color:#a77b06">${ico('raio', 18, 1.8)}</span><div><b>${nItens(el)}</b><span>pontos elétricos</span></div></div>
+      <div><span class="rico" style="background:#e5effb;color:#1e6edc">${ico('gota', 18, 1.8)}</span><div><b>${nItens(hi)}</b><span>pontos hidráulicos</span></div></div>
     </div>
     <div class="linha" style="margin:0 0 4px">
-      <button class="btn" style="flex:1" onclick="sketchup.atualizar()">${ico('refresh')}Atualizar</button>
-      <button class="btn prim" style="flex:1" onclick="sketchup.exportarCsv()">${ico('download')}Exportar CSV</button>
+      <button class="btn" style="flex:1" onclick="sketchup.atualizar()">${ico('refresh')}Atualizar lista</button>
+      <button class="btn prim" style="flex:1" onclick="sketchup.exportarCsv()">${ico('download')}Exportar planilha (CSV)</button>
     </div>
-    ${S.pontos.length ? bloco('Elétrica', el) + bloco('Hidráulica', hi) : '<div class="vazio">Nenhum ponto inserido neste arquivo.</div>'}`;
+    ${S.pontos.length ? bloco('Elétrica', 'raio', el) + bloco('Hidráulica', 'gota', hi)
+      : `<div class="vazio" style="margin-top:10px">${ico('wall', 30, 1.4)}<b>Nenhum ponto neste arquivo</b>Vá na aba Elétrica ou Hidráulica, escolha um ponto e clique numa parede. Ele aparece aqui para conferir, mudar a altura ou excluir.</div>`}`;
 }
 
 function aplicar(pid){
@@ -257,30 +503,45 @@ function aplicar(pid){
 
 function excluir(pid){
   const p = S.pontos.find(x => x.pid === pid);
-  if (p && confirm(`Excluir "${p.nome}"?`)) sketchup.excluir(pid);
+  if (p && confirm(`Excluir "${p.nome}" do modelo?`)) sketchup.excluir(pid);
 }
 
-// ---------- ajustes ----------
+// ================= ajustes =================
+function desenhoRef(fixo){
+  // parede + piso; na opção "fixo" o piso de referência é uma linha tracejada
+  return `<svg width="70" height="48" viewBox="0 0 70 48">
+    <rect x="10" y="4" width="50" height="34" fill="#f1efe9"/>
+    <line x1="4" x2="66" y1="38" y2="38" stroke="#8a8579" stroke-width="2"/>
+    ${fixo ? '<line x1="4" x2="66" y1="42" y2="42" stroke="#1f3a5f" stroke-width="1.2" stroke-dasharray="3 2"/><text x="66" y="47" font-size="6" text-anchor="end" fill="#1f3a5f">nível</text>' : ''}
+    <circle cx="35" cy="18" r="3.5" fill="#1f3a5f"/>
+    <line x1="35" x2="35" y1="22" y2="${fixo ? 42 : 38}" stroke="#1f3a5f" stroke-width="1" stroke-dasharray="2 2"/>
+    <text x="39" y="31" font-size="7" fill="#1f3a5f">H</text>
+  </svg>`;
+}
+
 function telaAjustes(){
-  const c = S.cfg;
-  const nomesTag = {'MAVIC - Pontos elétricos':'Pontos elétricos','MAVIC - Pontos hidráulicos':'Pontos hidráulicos','MAVIC - Etiquetas de pontos':'Etiquetas'};
+  const c = S.cfg, fixo = c.ref === 'fixo';
+  const nomesTag = {'MAVIC - Pontos elétricos':['Pontos elétricos','raio'],'MAVIC - Pontos hidráulicos':['Pontos hidráulicos','gota'],'MAVIC - Etiquetas de pontos':['Etiquetas com as alturas','list']};
   return `
-    <div class="sec">Referência da altura (este arquivo)</div>
-    <div class="card">
-      <label class="chk"><input type="radio" name="ref" value="parede" ${c.ref !== 'fixo' ? 'checked' : ''} onchange="salvarCfg()"> Base da parede clicada</label>
-      <label class="chk"><input type="radio" name="ref" value="fixo" ${c.ref === 'fixo' ? 'checked' : ''} onchange="salvarCfg()"> Nível fixo do piso</label>
-      <div class="linha"><span class="sub" style="flex:1">Nível do piso (m)</span><input id="cfgPiso" value="${fmt(c.piso || 0)}" style="width:80px" onchange="salvarCfg()"></div>
+    <div class="sec">De onde a altura é medida</div>
+    <div class="opcoes">
+      <label class="opcao ${!fixo ? 'on' : ''}"><input type="radio" name="ref" value="parede" ${!fixo ? 'checked' : ''} onchange="salvarCfg();render()">${desenhoRef(false)}<b>Base da parede</b>A altura conta a partir do pé da parede clicada</label>
+      <label class="opcao ${fixo ? 'on' : ''}"><input type="radio" name="ref" value="fixo" ${fixo ? 'checked' : ''} onchange="salvarCfg();render()">${desenhoRef(true)}<b>Nível fixo</b>Usa sempre o nível de piso abaixo</label>
+    </div>
+    <div class="card" style="margin-top:8px;${fixo ? '' : 'opacity:.55'}">
+      <div class="linha" style="margin:0"><span class="sub" style="flex:1">Nível do piso acabado (m)</span><input id="cfgPiso" value="${fmt(c.piso || 0)}" style="width:80px" onchange="salvarCfg()"></div>
     </div>
     <div class="sec">Etiquetas</div>
     <div class="card">
-      <div class="linha" style="margin:0"><span class="sub" style="flex:1">Afastamento da parede (cm)</span><input id="cfgAfast" value="${c.afast ?? 40}" style="width:80px" onchange="salvarCfg()"></div>
+      <div class="linha" style="margin:0"><span class="sub" style="flex:1">Distância da etiqueta até a parede (cm)</span><input id="cfgAfast" value="${c.afast ?? 40}" style="width:80px" onchange="salvarCfg()"></div>
     </div>
-    <div class="sec">Visibilidade</div>
+    <div class="sec">Mostrar no modelo</div>
     <div class="card">
-      ${S.tags.map(t => `<label class="chk"><input type="checkbox" ${t.visivel ? 'checked' : ''} onchange="tag('${esc(t.nome)}', this.checked)"> ${esc(nomesTag[t.nome] || t.nome)}</label>`).join('')}
+      ${S.tags.map(t => { const [n, i] = nomesTag[t.nome] || [t.nome, 'ponto']; return `<label class="chk" style="align-items:center"><input type="checkbox" ${t.visivel ? 'checked' : ''} onchange="tag('${esc(t.nome)}', this.checked)"><span style="color:var(--muted)">${ico(i, 13)}</span>${esc(n)}</label>`; }).join('')}
     </div>
     <div class="sec">Biblioteca</div>
-    <button class="btn perigo" onclick="restaurar()">${ico('refresh')}Restaurar alturas padrão</button>`;
+    <button class="btn perigo" onclick="restaurar()">${ico('refresh')}Voltar todas as alturas para o padrão</button>
+    <div style="margin-top:14px">${['pontos','marcenaria','caderno'].some(g => lerGuardado('guia.' + g) === 'oculto') ? `<button class="ajuda" onclick="['pontos','marcenaria','caderno'].forEach(g=>guardar('guia.'+g,''));render()">${ico('info', 12)}Mostrar de novo as dicas de uso</button>` : ''}</div>`;
 }
 
 function salvarCfg(){
@@ -301,7 +562,7 @@ function restaurar(){
   if (confirm('Voltar todas as alturas da biblioteca para o padrão?')) sketchup.restaurarBiblioteca();
 }
 
-// ---------- marcenaria ----------
+// ================= marcenaria =================
 S.selecao = {n:0, movel:null, pode_definir:false, funcoes:[]};
 S.mats = null;
 S.ger = {cenas:true, cotas:true, simbologia:true, legendas:true};
@@ -320,73 +581,110 @@ const FN_ICO = {
   limpar:'<path d="M6 6l12 12M18 6L6 18"/>'
 };
 const fnIco = n => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${FN_ICO[n]}</svg>`;
-const ROT_FN = {caixaria:'Caixaria', porta_esq:'Porta abrir (dobr. esq.)', porta_dir:'Porta abrir (dobr. dir.)', basculante:'Basculante', correr:'Porta de correr', gaveta:'Gaveta', gavetao:'Gavetão', prateleira:'Prateleira', fundo:'Fundo', tamponamento:'Tamponamento'};
+const ROT_FN = {caixaria:'Caixaria', porta_esq:'Porta (dobr. esq.)', porta_dir:'Porta (dobr. dir.)', basculante:'Basculante', correr:'Porta de correr', gaveta:'Gaveta', gavetao:'Gavetão', prateleira:'Prateleira', fundo:'Fundo', tamponamento:'Tamponamento'};
+const DICA_FN = {
+  caixaria:'Laterais, base e tampo da caixa do móvel',
+  porta_esq:'Porta de abrir com dobradiças do lado esquerdo (olhando de frente)',
+  porta_dir:'Porta de abrir com dobradiças do lado direito (olhando de frente)',
+  basculante:'Porta que abre para cima',
+  correr:'Porta que desliza na horizontal',
+  gaveta:'Frente de gaveta comum',
+  gavetao:'Frente de gaveta alta (panelas, roupas)',
+  prateleira:'Prateleira interna, fixa ou regulável',
+  fundo:'Painel do fundo do móvel',
+  tamponamento:'Peça de acabamento que fecha as laterais ou o topo'
+};
 const FRENTES = [['-y','Frente para -Y (padrão SketchUp)'],['+y','Frente para +Y'],['-x','Frente para -X'],['+x','Frente para +X']];
 
 function receberSelecao(s){ S.selecao = s; if (S.aba === 'marcenaria') render(); }
 function receberMateriais(l){ S.mats = l; if (S.aba === 'marcenaria') render(); }
 
+// Vista de cima do móvel com a seta da frente
+function desenhoFrente(f){
+  const seta = {'-y':[30,44,30,54], '+y':[30,16,30,6], '-x':[18,30,6,30], '+x':[42,30,54,30]}[f] || [30,44,30,54];
+  const [x1,y1,x2,y2] = seta, ang = Math.atan2(y2 - y1, x2 - x1);
+  const p = (a) => `${x2 - 6 * Math.cos(ang + a)},${y2 - 6 * Math.sin(ang + a)}`;
+  return `<svg width="60" height="60" viewBox="0 0 60 60">
+    <rect x="18" y="16" width="24" height="28" fill="#e8edf4" stroke="#1f3a5f" stroke-width="1.2"/>
+    <text x="30" y="33" font-size="6.5" text-anchor="middle" fill="#1f3a5f">móvel</text>
+    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#b45309" stroke-width="2"/>
+    <polygon points="${x2},${y2} ${p(0.5)} ${p(-0.5)}" fill="#b45309"/>
+  </svg>`;
+}
+function trocarFrente(){ const s = document.getElementById('mvFrente'); document.getElementById('mvFrenteDes').innerHTML = desenhoFrente(s.value); }
+
+function etapa(n, estado, titulo, explica, corpo, ultima){
+  return `<div class="etapa ${estado}"><div class="trilho"><span class="num">${estado === 'feita' ? ico('check', 12, 3) : n}</span>${ultima ? '' : '<span class="fio"></span>'}</div>
+    <div class="conteudo"><div class="titulo">${titulo}</div><div class="explica">${explica}</div>${corpo}</div></div>`;
+}
+
 function telaMarcenaria(){
   const s = S.selecao, mv = s.movel;
   const optsFrente = sel => FRENTES.map(([v,t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
+  const blocoFrente = sel => `<div class="frente"><span style="text-align:center"><span id="mvFrenteDes">${desenhoFrente(sel)}</span><span class="sub" style="display:block;font-size:10px">vista de cima</span></span>
+    <div class="campo"><span class="sub">Lado da frente (eixos do grupo)</span><select id="mvFrente" onchange="trocarFrente()">${optsFrente(sel)}</select>
+    <span class="sub">A seta laranja mostra para onde o móvel “olha”. Se a vista frontal sair de costas, troque aqui.</span></div></div>`;
   let movel;
   if (mv) movel = `
     <div class="card">
-      <div class="campo"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(mv.nome)}"></div>
-      <div class="campo" style="margin-top:6px"><span class="sub">Lado da frente (eixos do grupo)</span><select id="mvFrente">${optsFrente(mv.frente)}</select></div>
-      <label class="chk"><input type="checkbox" id="mvInv" ${mv.inverter ? 'checked' : ''}> Inverter lado do corte lateral</label>
-      <button class="btn" onclick="configMovel()">${ico('save')}Salvar</button>
+      <div class="status ok">${ico('check', 13, 2.4)}Móvel definido: <b>${esc(mv.nome)}</b></div>
+      <div class="campo" style="margin-top:8px"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(mv.nome)}"></div>
+      ${blocoFrente(mv.frente)}
+      <label class="chk"><input type="checkbox" id="mvInv" ${mv.inverter ? 'checked' : ''}><span>Inverter lado do corte lateral<small>Use se o corte cortar pelo lado errado</small></span></label>
+      <button class="btn" onclick="configMovel()">${ico('save')}Salvar alterações</button>
     </div>`;
   else if (s.pode_definir) movel = `
     <div class="card">
       <div class="campo"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(s.nome_sugerido || '')}" placeholder="Ex.: Gabinete banheiro"></div>
-      <div class="campo" style="margin-top:6px"><span class="sub">Lado da frente (eixos do grupo)</span><select id="mvFrente">${optsFrente('-y')}</select></div>
-      <button class="btn prim" style="margin-top:8px;width:100%" onclick="definirMovel()">${ico('check')}Definir grupo selecionado como móvel</button>
+      ${blocoFrente('-y')}
+      <button class="btn prim larga" style="margin-top:8px" onclick="definirMovel()">${ico('check')}Definir este grupo como móvel</button>
     </div>`;
-  else movel = `<div class="card sub">Selecione o grupo do móvel inteiro (por fora dele) para definir ou gerar o executivo.</div>`;
+  else movel = `<div class="aviso" style="margin-top:0">${ico('click', 14)}<span>No SketchUp, clique <b>uma vez</b> no grupo do móvel inteiro (por fora dele). As opções aparecem aqui.</span></div>`;
 
   const temSel = s.n > 0;
   const botoes = Object.keys(ROT_FN).map(k => `
-    <button class="fn ${s.funcoes.includes(k) ? 'on' : ''}" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('${k}')">${fnIco(k)}${ROT_FN[k]}</button>`).join('')
-    + `<button class="fn" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('limpar')">${fnIco('limpar')}Limpar marcação</button>`;
+    <button class="fn ${s.funcoes.includes(k) ? 'on' : ''}" title="${esc(DICA_FN[k])}" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('${k}')">${fnIco(k)}${ROT_FN[k]}</button>`).join('')
+    + `<button class="fn limpar" title="Tira a marcação das peças selecionadas" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('limpar')">${fnIco('limpar')}Limpar marcação</button>`;
 
   let mats = '';
   if (S.mats) mats = S.mats.length ? S.mats.map((m,i) => `
     <div class="mat">
       <span class="sw" style="background:rgb(${m.cor.join(',')})"></span>
       <div class="campo"><span class="sub">${esc(m.exibicao)}${m.esps.length ? ' · ' + m.esps.join(' / ') + ' mm' : ''}</span>
-        <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Guararapes Cipreste"></div>
+        <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Guararapes Cipreste 18 mm"></div>
     </div>`).join('') + `<button class="btn" style="margin-top:8px" onclick="salvarMateriais()">${ico('save')}Salvar descrições</button>`
     : '<div class="sub" style="margin-top:6px">Nenhum material aplicado nas peças.</div>';
 
-  const chk = (k, t) => `<label class="chk"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked"> ${t}</label>`;
+  const chk = (k, t, d) => `<label class="chk"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked"><span>${t}<small>${d}</small></span></label>`;
+  const e1 = mv ? 'feita' : 'atual', e2 = mv ? 'atual' : '';
 
   return `
-    <div class="sec"><span class="passo">1</span>Móvel</div>
-    ${movel}
-    <div class="sec"><span class="passo">2</span>Marcar peças</div>
-    <div class="card">
-      <div class="sub">${temSel ? `${s.n} peça(s) selecionada(s)` : 'Entre no móvel (duplo clique) e selecione as peças.'}</div>
-      <div class="grade">${botoes}</div>
-      <div class="sub" style="margin-top:8px">Dobradiça esq./dir. vista de frente. Portas e frentes vão para a tag "MAVIC - Portas e frentes".</div>
-    </div>
-    <div class="sec"><span class="passo">3</span>Materiais (legendas)</div>
-    <div class="card">
-      <button class="btn" onclick="sketchup.lerMateriais()">${ico('refresh')}Ler materiais do móvel</button>
-      ${mats}
-    </div>
-    <div class="sec"><span class="passo">4</span>Gerar executivo</div>
-    <div class="card">
-      ${chk('cenas','Cenas: planta, vista frontal, frontal sem portas, corte lateral e perspectiva')}
-      ${chk('cotas','Cotas automáticas')}
-      ${chk('simbologia','Simbologia de abertura')}
-      ${chk('legendas','Legendas de material')}
-      <button class="btn prim" style="margin-top:8px;width:100%" ${mv ? '' : 'disabled'} onclick="sketchup.gerar(JSON.stringify(S.ger))">${ico('check')}Gerar executivo</button>
-      <div class="sub" style="margin-top:6px">Gerar de novo substitui as cenas, cotas e legendas anteriores deste móvel.</div>
-    </div>
-    <p class="nota">Para montar as folhas no LayOut, use a aba Caderno.</p>`;
+    ${guia('marcenaria', 'Como gerar o executivo de um móvel', [['armario', '1. Defina', 'o grupo do móvel'], ['click', '2. Marque', 'portas, gavetas e peças'], ['folhas', '3. Gere', 'vistas, cotas e legendas']])}
+    ${etapa(1, e1, 'Definir o móvel', 'Diga ao plugin qual grupo é o móvel e para que lado fica a frente.', movel)}
+    ${etapa(2, e2, 'Marcar as peças', 'Entre no móvel (duplo clique), selecione as peças e clique no que elas são. Isso define a simbologia e as cotas.', `
+      <div class="card">
+        <div class="status ${temSel ? 'ok' : ''}">${ico(temSel ? 'check' : 'click', 13)}${temSel ? `${s.n} peça(s) selecionada(s): escolha abaixo` : 'Nenhuma peça selecionada'}</div>
+        <div class="grade">${botoes}</div>
+        <div class="aviso">${ico('info', 13)}<span>Dobradiça esquerda/direita é sempre olhando o móvel de frente. Portas e frentes vão para a tag “MAVIC - Portas e frentes”.</span></div>
+      </div>`)}
+    ${etapa(3, '', 'Descrever os materiais', 'Os nomes que você escrever aqui viram as legendas do executivo.', `
+      <div class="card">
+        <button class="btn" onclick="sketchup.lerMateriais()">${ico('refresh')}Ler materiais do móvel</button>
+        ${mats}
+      </div>`)}
+    ${etapa(4, '', 'Gerar o executivo', 'Cria as cenas do móvel no SketchUp, prontas para o caderno.', `
+      <div class="card">
+        ${chk('cenas', 'Cenas', 'Planta, vista frontal, frontal sem portas, corte lateral e perspectiva')}
+        ${chk('cotas', 'Cotas automáticas', 'Medidas gerais e das peças')}
+        ${chk('simbologia', 'Simbologia de abertura', 'Linhas que mostram como cada porta abre')}
+        ${chk('legendas', 'Legendas de material', 'Usa as descrições da etapa 3')}
+        <button class="btn prim larga" style="margin-top:8px" ${mv ? '' : 'disabled'} onclick="sketchup.gerar(JSON.stringify(S.ger))">${ico('check')}Gerar executivo</button>
+        <div class="sub" style="margin-top:6px">${mv ? 'Gerar de novo substitui as cenas, cotas e legendas anteriores deste móvel.' : 'Defina o móvel na etapa 1 para liberar.'}</div>
+      </div>`, true)}
+    <p class="nota">${ico('folhas', 13)}<span>Para montar as folhas no LayOut, use a aba Caderno.</span></p>`;
 }
 
+// ================= caderno =================
 S.previa = null;
 
 function lerCaderno(){
@@ -410,7 +708,7 @@ function miniatura(f, i, p){
     </g>`).join('');
   return `
     <div class="card">
-      <div class="topo"><h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4><span class="sub">${esc(f.escala_txt)}</span></div>
+      <div class="pcab"><h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4><span class="sub">${esc(f.escala_txt)}</span></div>
       <svg viewBox="0 0 ${p.fw} ${p.fh}" style="width:100%;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:4px">
         <rect x="${p.margem}" y="${p.margem}" width="${p.fw - 2 * p.margem}" height="${p.fh - 2 * p.margem}" fill="none" stroke="#1d1d1b" stroke-width="1"/>
         <rect x="${cx}" y="${p.margem}" width="${p.carimbo}" height="${p.fh - 2 * p.margem}" fill="#f1f1ee" stroke="#1d1d1b" stroke-width="1"/>
@@ -422,41 +720,43 @@ function miniatura(f, i, p){
 }
 
 function telaCaderno(){
-  if (S.layout === false) return '<div class="card sub">O caderno no LayOut precisa do SketchUp Pro 2018 ou mais novo.</div>';
+  if (S.layout === false) return `<div class="vazio">${ico('folhas', 30, 1.4)}<b>LayOut indisponível</b>O caderno no LayOut precisa do SketchUp Pro 2018 ou mais novo.</div>`;
   const c = S.prancha || {};
   const a = (S.selecao && S.selecao.alvo) || {todos:true, qtd:0, nomes:[]};
   const op = (lista, sel) => lista.map(([v,t]) => `<option value="${v}" ${String(v) === String(sel) ? 'selected' : ''}>${t}</option>`).join('');
-  const ck = (id, v, t) => `<label class="chk"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}> ${t}</label>`;
+  const ck = (id, v, t, d, icone) => `<label class="chk"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span>${icone ? `<span style="color:var(--muted);vertical-align:-2px">${ico(icone, 12)}</span> ` : ''}${t}${d ? `<small>${d}</small>` : ''}</span></label>`;
   const alvo = a.todos ? 'Nada selecionado: entram todos os móveis do arquivo.'
-    : a.qtd ? `${a.qtd} móvel(is): ${a.nomes.map(esc).join(', ')}` : 'A seleção não contém móveis definidos.';
+    : a.qtd ? `Só os selecionados: ${a.nomes.map(esc).join(', ')}` : 'A seleção não contém móveis definidos.';
   const p = S.previa;
-  let previa = '<div class="vazio">Clique em "Prévia" para ver as folhas antes de gerar.</div>';
+  let previa = `<div class="vazio">${ico('folhas', 28, 1.4)}<b>Veja antes de gerar</b>Clique em “Prévia” para conferir como as folhas vão ficar. Clicando numa vista, a cena abre no SketchUp.</div>`;
   if (p && p.erro) previa = `<div class="card sub">Erro na prévia: ${esc(p.erro)}</div>`;
   else if (p) previa = p.folhas.length
-    ? `<div class="sub" style="margin:0 2px 6px">${p.folhas.length} folha(s) · ${esc(p.ambiente)} · clique numa vista para abrir a cena no SketchUp</div>` + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
+    ? `<div class="sub" style="margin:0 2px 6px">${p.folhas.length} folha(s) · ${esc(p.ambiente)} · clique numa vista para abrir a cena</div>` + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
     : '<div class="card sub">Nada para colocar no caderno: defina móveis ou insira pontos.</div>';
   return `
-    <div class="sec">Disciplinas</div>
+    ${guia('caderno', 'Como montar o caderno no LayOut', [['list', '1. Escolha', 'o que entra'], ['search', '2. Confira', 'na prévia'], ['folhas', '3. Gere', 'o arquivo LayOut']])}
+    <div class="sec">O que entra no caderno</div>
     <div class="card">
-      ${ck('prMarc', c.marcenaria !== false, 'Marcenaria')}
-      <div class="sub" style="margin:-2px 0 4px 24px">${alvo}</div>
-      ${ck('prElet', c.eletrica !== false, 'Elétrica (planta de pontos)')}
-      ${ck('prHid', c.hidraulica !== false, 'Hidráulica (planta de pontos)')}
-      ${ck('prVistas', !!c.vistas_paredes, 'Incluir vistas das paredes com os pontos')}
+      ${ck('prMarc', c.marcenaria !== false, 'Marcenaria', alvo, 'armario')}
+      ${ck('prElet', c.eletrica !== false, 'Elétrica', 'Planta com os pontos e alturas', 'raio')}
+      ${ck('prHid', c.hidraulica !== false, 'Hidráulica', 'Planta com os pontos e alturas', 'gota')}
+      ${ck('prVistas', !!c.vistas_paredes, 'Vistas das paredes', 'Cada parede com seus pontos, além da planta', 'wall')}
     </div>
     <div class="sec">Folha e carimbo</div>
     <div class="card">
       <div class="campo"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Ex.: Cozinha"></div>
       <div class="linha">
-        <div class="campo"><span class="sub">Folha</span><select id="prFolha">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
+        <div class="campo"><span class="sub">Tamanho da folha</span><select id="prFolha">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
         <div class="campo"><span class="sub">Escala dos móveis</span><select id="prEscala">${op([['auto','Automática (legível)'],['10','1:10'],['20','1:20'],['25','1:25']], c.escala || 'auto')}</select></div>
       </div>
-      <div class="campo" style="margin-top:6px"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}"></div>
-      <div class="campo" style="margin-top:6px"><span class="sub">Responsável</span><input id="prResp" value="${esc(c.responsavel || '')}"></div>
-      ${ck('prInv', !!c.inverter_cortes, 'Inverter cortes das cenas de pontos')}
+      <div class="linha">
+        <div class="campo"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}"></div>
+        <div class="campo"><span class="sub">Responsável</span><input id="prResp" value="${esc(c.responsavel || '')}"></div>
+      </div>
+      ${ck('prInv', !!c.inverter_cortes, 'Inverter cortes das cenas de pontos', 'Use se a planta de pontos sair cortada pelo lado errado')}
     </div>
     <div class="linha" style="margin:10px 0">
-      <button class="btn" style="flex:1" onclick="sketchup.previa(lerCaderno())">${ico('refresh')}Prévia</button>
+      <button class="btn" style="flex:1" onclick="sketchup.previa(lerCaderno())">${ico('search')}Prévia</button>
       <button class="btn prim" style="flex:1.4" onclick="sketchup.gerarPrancha(lerCaderno())">${ico('download')}Gerar no LayOut</button>
     </div>
     <div class="sec">Prévia das folhas</div>

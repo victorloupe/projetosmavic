@@ -1,0 +1,606 @@
+# encoding: UTF-8
+require 'json'
+
+module MAVIC
+  module Executivo
+    # Executivo de marcenaria: marca as peças do móvel e gera simbologia,
+    # cotas, legendas de material, corte lateral e cenas.
+    module Marcenaria
+      DICT_MOVEL = 'mavic_movel'.freeze
+      DICT_PECA  = 'mavic_peca'.freeze
+      DICT_GER   = 'mavic_gerado'.freeze
+      DICT_CFG   = 'mavic_executivo'.freeze
+
+      TAG_FRENTES     = 'MAVIC - Portas e frentes'.freeze
+      TAG_SIMB        = 'MAVIC - Simbologia de abertura'.freeze
+      TAG_LEG         = 'MAVIC - Legendas de material'.freeze
+      TAG_COT_PLANTA  = 'MAVIC - Cotas planta'.freeze
+      TAG_COT_FRONTAL = 'MAVIC - Cotas frontal'.freeze
+      TAG_COT_CORTE   = 'MAVIC - Cotas corte'.freeze
+      TAG_ID          = 'MAVIC - Identificação de móveis'.freeze
+      TAGS_GERADAS = [TAG_SIMB, TAG_LEG, TAG_COT_PLANTA, TAG_COT_FRONTAL, TAG_COT_CORTE, TAG_ID].freeze
+
+      POL_MM = 25.4
+
+      FUNCOES = {
+        'caixaria'     => { 'nome' => 'Caixaria',                    'grupo' => 'Caixaria',          'frente' => false, 'texto' => nil },
+        'porta_esq'    => { 'nome' => 'Porta de abrir - dobradiça esq.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA' },
+        'porta_dir'    => { 'nome' => 'Porta de abrir - dobradiça dir.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA' },
+        'basculante'   => { 'nome' => 'Porta basculante',            'grupo' => 'Portas',            'frente' => true,  'texto' => 'BASCULANTE' },
+        'correr'       => { 'nome' => 'Porta de correr',             'grupo' => 'Portas de correr',  'frente' => true,  'texto' => 'PORTA DE CORRER' },
+        'gaveta'       => { 'nome' => 'Gaveta',                      'grupo' => 'Frentes de gaveta', 'frente' => true,  'texto' => 'GAVETA' },
+        'gavetao'      => { 'nome' => 'Gavetão',                     'grupo' => 'Frentes de gaveta', 'frente' => true,  'texto' => 'GAVETÃO' },
+        'prateleira'   => { 'nome' => 'Prateleira',                  'grupo' => 'Prateleiras',       'frente' => false, 'texto' => nil },
+        'fundo'        => { 'nome' => 'Fundo',                       'grupo' => 'Fundo',             'frente' => false, 'texto' => nil },
+        'tamponamento' => { 'nome' => 'Tamponamento',                'grupo' => 'Tamponamento',      'frente' => false, 'texto' => nil }
+      }.freeze
+
+      # direção "para dentro do móvel", a partir da frente
+      FRENTES = { '-y' => [0, 1, 0], '+y' => [0, -1, 0], '-x' => [1, 0, 0], '+x' => [-1, 0, 0] }.freeze
+
+      def self.model
+        Sketchup.active_model
+      end
+
+      def self.inst?(e)
+        e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+      end
+
+      def self.defn(e)
+        e.definition
+      end
+
+      def self.tag(nome)
+        t = model.layers[nome]
+        return t if t
+        t = model.layers.add(nome)
+        if nome == TAG_SIMB && model.respond_to?(:line_styles) && t.respond_to?(:line_style=)
+          ls = model.line_styles['Dash']
+          t.line_style = ls if ls
+        end
+        t
+      end
+
+      def self.p(u, v, w)
+        Geom::Point3d.new(u, v, w)
+      end
+
+      def self.vt(u, v, w)
+        Geom::Vector3d.new(u, v, w)
+      end
+
+      def self.escalar(vec, k)
+        Geom::Vector3d.new(vec.x * k, vec.y * k, vec.z * k)
+      end
+
+      # ---------------- móvel e seleção ----------------
+      def self.movel_da_selecao
+        model.selection.each { |e| return e if inst?(e) && e.get_attribute(DICT_MOVEL, 'nome') }
+        (model.active_path || []).reverse_each { |e| return e if e.get_attribute(DICT_MOVEL, 'nome') }
+        nil
+      end
+
+      def self.dados_movel(m)
+        {
+          'nome'     => m.get_attribute(DICT_MOVEL, 'nome').to_s,
+          'frente'   => m.get_attribute(DICT_MOVEL, 'frente') || '-y',
+          'inverter' => m.get_attribute(DICT_MOVEL, 'inverter') ? true : false
+        }
+      end
+
+      def self.info_selecao
+        sel = model.selection.to_a.select { |e| inst?(e) }
+        movel = movel_da_selecao
+        {
+          'n'            => sel.count { |e| !e.get_attribute(DICT_MOVEL, 'nome') },
+          'movel'        => movel ? dados_movel(movel) : nil,
+          'pode_definir' => sel.size == 1 && !sel[0].get_attribute(DICT_MOVEL, 'nome'),
+          'nome_sugerido' => sel.size == 1 ? sel[0].name.to_s : '',
+          'funcoes'      => sel.map { |e| e.get_attribute(DICT_PECA, 'funcao') }.compact.uniq
+        }
+      rescue StandardError
+        { 'n' => 0, 'movel' => nil, 'pode_definir' => false, 'funcoes' => [] }
+      end
+
+      def self.definir_movel(d)
+        sel = model.selection.to_a.select { |e| inst?(e) }
+        return UI.messagebox('Selecione um único grupo ou componente (o móvel inteiro).') unless sel.size == 1
+        m = sel[0]
+        nome = d['nome'].to_s.strip
+        nome = 'Móvel' if nome.empty?
+        model.start_operation('MAVIC - Definir móvel', true)
+        m.make_unique if m.is_a?(Sketchup::Group) && m.respond_to?(:make_unique)
+        m.set_attribute(DICT_MOVEL, 'nome', nome)
+        m.set_attribute(DICT_MOVEL, 'frente', FRENTES.key?(d['frente']) ? d['frente'] : '-y')
+        m.set_attribute(DICT_MOVEL, 'inverter', d['inverter'] ? true : false)
+        m.name = nome if m.is_a?(Sketchup::Group)
+        model.commit_operation
+      end
+
+      def self.configurar_movel(d)
+        m = movel_da_selecao
+        return unless m
+        model.start_operation('MAVIC - Configurar móvel', true)
+        nome = d['nome'].to_s.strip
+        unless nome.empty?
+          m.set_attribute(DICT_MOVEL, 'nome', nome)
+          m.name = nome if m.is_a?(Sketchup::Group)
+        end
+        m.set_attribute(DICT_MOVEL, 'frente', d['frente']) if FRENTES.key?(d['frente'])
+        m.set_attribute(DICT_MOVEL, 'inverter', d['inverter'] ? true : false)
+        model.commit_operation
+      end
+
+      def self.marcar(funcao)
+        sel = model.selection.to_a.select { |e| inst?(e) && !e.get_attribute(DICT_MOVEL, 'nome') }
+        if sel.empty?
+          UI.messagebox('Entre no móvel (duplo clique) e selecione as peças.')
+          return
+        end
+        model.start_operation('MAVIC - Marcar peças', true)
+        tf = tag(TAG_FRENTES)
+        padrao = model.layers[0]
+        sel.each do |e|
+          if funcao == 'limpar'
+            e.delete_attribute(DICT_PECA)
+            e.layer = padrao if e.layer == tf
+          elsif FUNCOES[funcao]
+            e.set_attribute(DICT_PECA, 'funcao', funcao)
+            if FUNCOES[funcao]['frente']
+              e.layer = tf
+            elsif e.layer == tf
+              e.layer = padrao
+            end
+          end
+        end
+        model.commit_operation
+      end
+
+      # ---------------- leitura das peças ----------------
+      def self.quadro(frente)
+        f = Geom::Vector3d.new(*(FRENTES[frente] || FRENTES['-y']))
+        r = f * Z_AXIS
+        r.normalize!
+        Geom::Transformation.axes(ORIGIN, r, f, Z_AXIS)
+      end
+
+      def self.gerado?(e)
+        e.get_attribute(DICT_GER, 'tipo') ? true : false
+      end
+
+      def self.tem_filhos?(e)
+        defn(e).entities.any? { |c| inst?(c) && !gerado?(c) }
+      end
+
+      # Peça = instância marcada ou instância sem sub-instâncias
+      def self.pecas(ents, tr, out = [], nivel = 0)
+        return out if nivel > 10
+        ents.each do |e|
+          next unless inst?(e)
+          next if gerado?(e) || e.hidden?
+          t = tr * e.transformation
+          if e.get_attribute(DICT_PECA, 'funcao') || !tem_filhos?(e)
+            out << [e, t]
+          else
+            pecas(defn(e).entities, t, out, nivel + 1)
+          end
+        end
+        out
+      end
+
+      def self.caixa(e, t)
+        bb = Geom::BoundingBox.new
+        db = defn(e).bounds
+        8.times { |i| bb.add(db.corner(i).transform(t)) }
+        bb
+      end
+
+      def self.somar_areas(ents, areas, herdado, nivel)
+        ents.each do |x|
+          if x.is_a?(Sketchup::Face)
+            mat = x.material || herdado
+            areas[mat] += x.area if mat
+          elsif inst?(x) && nivel < 3 && !gerado?(x)
+            somar_areas(defn(x).entities, areas, x.material || herdado, nivel + 1)
+          end
+        end
+      end
+
+      def self.material_de(e)
+        areas = Hash.new(0.0)
+        somar_areas(defn(e).entities, areas, e.material, 0)
+        par = areas.max_by { |_, a| a }
+        par ? par[0] : nil
+      end
+
+      def self.espessura(e, bb)
+        return nil if tem_filhos?(e)
+        [bb.width, bb.height, bb.depth].map { |x| x.to_f * POL_MM }.min.round
+      end
+
+      def self.ler_pecas(movel)
+        tf = quadro(dados_movel(movel)['frente'])
+        inv = tf.inverse
+        pecas(defn(movel).entities, Geom::Transformation.new).map do |e, t|
+          bb = caixa(e, inv * t)
+          { 'e' => e, 'bb' => bb, 'f' => e.get_attribute(DICT_PECA, 'funcao') }
+        end
+      end
+
+      # ---------------- materiais ----------------
+      def self.materiais_cfg
+        txt = model.get_attribute(DICT_CFG, 'materiais')
+        txt ? JSON.parse(txt) : {}
+      rescue StandardError
+        {}
+      end
+
+      def self.salvar_materiais(h)
+        atual = materiais_cfg.merge(h)
+        model.set_attribute(DICT_CFG, 'materiais', JSON.generate(atual))
+      end
+
+      def self.lista_materiais(movel = movel_da_selecao)
+        return nil unless movel
+        cfg = materiais_cfg
+        mats = {}
+        ler_pecas(movel).each do |x|
+          mat = material_de(x['e'])
+          next unless mat
+          item = mats[mat.name] ||= {
+            'nome' => mat.name, 'exibicao' => mat.display_name,
+            'desc' => cfg[mat.name] || mat.display_name,
+            'cor' => [mat.color.red, mat.color.green, mat.color.blue],
+            'esps' => [], 'qtd' => 0
+          }
+          item['qtd'] += 1
+          esp = espessura(x['e'], x['bb'])
+          item['esps'] << esp if esp && !item['esps'].include?(esp)
+        end
+        mats.values.each { |m| m['esps'].sort! }
+      end
+
+      # ---------------- gerar ----------------
+      def self.encontrar_caminho(ents, alvo, caminho = [], nivel = 0)
+        ents.each do |e|
+          next unless inst?(e)
+          return caminho + [e] if e == alvo
+          next if nivel > 10
+          r = encontrar_caminho(defn(e).entities, alvo, caminho + [e], nivel + 1)
+          return r if r
+        end
+        nil
+      end
+
+      def self.limpar_gerados(movel)
+        defn(movel).entities.to_a.each do |e|
+          next unless e.valid?
+          next unless (inst?(e) || e.is_a?(Sketchup::SectionPlane)) && gerado?(e)
+          e.locked = false if inst?(e)
+          e.erase!
+        end
+        nomes = JSON.parse(movel.get_attribute(DICT_MOVEL, 'cenas') || '[]') rescue []
+        nomes.each do |n|
+          pg = model.pages[n]
+          model.pages.erase(pg) if pg
+        end
+      end
+
+      def self.grupo_aux(ents, tipo, tag_nome)
+        g = ents.add_group
+        g.set_attribute(DICT_GER, 'tipo', tipo)
+        g.name = "MAVIC #{tipo}"
+        g.layer = tag(tag_nome)
+        g
+      end
+
+      def self.finalizar_aux(g, tf)
+        if g.entities.size.zero?
+          g.erase!
+        else
+          g.transformation = tf
+          g.locked = true
+        end
+      end
+
+      def self.unicos(vals)
+        out = []
+        vals.map(&:to_f).sort.each { |v| out << v if out.empty? || (v - out.last) > 1.mm.to_f }
+        out
+      end
+
+      def self.dim(ents, a, b, off)
+        return if a.distance(b) < 1.mm
+        ents.add_dimension_linear(a, b, off)
+      end
+
+      def self.gerar(opts, movel = nil)
+        movel ||= movel_da_selecao
+        unless movel
+          UI.messagebox('Selecione o móvel (grupo definido como móvel) ou entre nele.')
+          return
+        end
+        m = model
+        20.times { break unless m.active_path; m.close_active }
+        caminho = encontrar_caminho(m.entities, movel)
+        unless caminho
+          UI.messagebox('Não encontrei o móvel no modelo.')
+          return
+        end
+
+        cfg = dados_movel(movel)
+        nome = cfg['nome']
+        tf = quadro(cfg['frente'])
+        ents = defn(movel).entities
+
+        m.start_operation('MAVIC - Gerar executivo', true)
+        limpar_gerados(movel)
+        lista = ler_pecas(movel)
+        if lista.empty?
+          m.abort_operation
+          UI.messagebox('O móvel não tem peças (grupos ou componentes) dentro dele.')
+          return
+        end
+
+        geral = Geom::BoundingBox.new
+        lista.each { |x| geral.add(x['bb']) }
+
+        gerar_simbologia(ents, tf, lista) if opts['simbologia']
+        sp = nil
+        if opts['cotas']
+          gerar_cotas(ents, tf, lista, geral, cfg['inverter'])
+        end
+        sp = criar_corte(ents, tf, geral, cfg['inverter']) if opts['cenas']
+        gerar_legendas(ents, tf, lista, geral) if opts['legendas']
+
+        nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter']) : []
+        movel.set_attribute(DICT_MOVEL, 'cenas', JSON.generate(nomes))
+        m.commit_operation
+        m.selection.clear
+        m.selection.add(movel) if caminho.size == 1
+        unless nomes.empty? || opts['silencioso']
+          UI.messagebox("Executivo gerado: #{nome}\n#{nomes.size} cenas criadas.")
+        end
+      rescue StandardError => e
+        m.abort_operation if m
+        UI.messagebox("Erro ao gerar o executivo:\n#{e.message}")
+        puts e.backtrace.first(6).join("\n")
+      end
+
+      # ---- simbologia de abertura na face frontal ----
+      def self.gerar_simbologia(ents, tf, lista)
+        g = grupo_aux(ents, 'Simbologia', TAG_SIMB)
+        e = g.entities
+        lista.each do |x|
+          f = x['f']
+          next unless f && FUNCOES[f] && FUNCOES[f]['frente']
+          bb = x['bb']
+          v = bb.min.y - 2.mm
+          u0 = bb.min.x
+          u1 = bb.max.x
+          w0 = bb.min.z
+          w1 = bb.max.z
+          um = (u0 + u1) / 2.0
+          wm = (w0 + w1) / 2.0
+          case f
+          when 'porta_esq'
+            e.add_line(p(u1, v, w1), p(u0, v, wm))
+            e.add_line(p(u1, v, w0), p(u0, v, wm))
+          when 'porta_dir'
+            e.add_line(p(u0, v, w1), p(u1, v, wm))
+            e.add_line(p(u0, v, w0), p(u1, v, wm))
+          when 'basculante'
+            e.add_line(p(u0, v, w0), p(um, v, w1))
+            e.add_line(p(u1, v, w0), p(um, v, w1))
+          when 'correr'
+            a = (u1 - u0) * 0.3
+            s = [(u1 - u0) * 0.06, 40.mm.to_f].min
+            wa = wm - 60.mm
+            e.add_line(p(um - a, v, wa), p(um + a, v, wa))
+            e.add_line(p(um + a, v, wa), p(um + a - s, v, wa + s * 0.6))
+            e.add_line(p(um + a, v, wa), p(um + a - s, v, wa - s * 0.6))
+            e.add_line(p(um - a, v, wa), p(um - a + s, v, wa + s * 0.6))
+            e.add_line(p(um - a, v, wa), p(um - a + s, v, wa - s * 0.6))
+          end
+          texto = FUNCOES[f]['texto']
+          next unless texto
+          t = e.add_text(texto, p(um, v - 1.mm, wm))
+          t.display_leader = false if t.respond_to?(:display_leader=)
+        end
+        finalizar_aux(g, tf)
+      end
+
+      # ---- cotas ----
+      def self.gerar_cotas(ents, tf, lista, geral, inverter)
+        off1 = 120.mm
+        off2 = 240.mm
+        frontais = lista.select { |x| x['bb'].min.y <= geral.min.y + 25.mm }
+        frontais = lista if frontais.empty?
+        us = unicos(frontais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] })
+        ws = unicos(frontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] })
+        u0 = geral.min.x
+        u1 = geral.max.x
+        v0 = geral.min.y
+        v1 = geral.max.y
+        w0 = geral.min.z
+        w1 = geral.max.z
+
+        # Vista frontal
+        g = grupo_aux(ents, 'Cotas frontal', TAG_COT_FRONTAL)
+        e = g.entities
+        vf = v0 - 3.mm
+        if us.size > 2
+          us.each_cons(2) { |a, b| dim(e, p(a, vf, w0), p(b, vf, w0), vt(0, 0, -off1)) }
+        end
+        dim(e, p(u0, vf, w0), p(u1, vf, w0), vt(0, 0, us.size > 2 ? -off2 : -off1))
+        if ws.size > 2
+          ws.each_cons(2) { |a, b| dim(e, p(u1, vf, a), p(u1, vf, b), vt(off1, 0, 0)) }
+        end
+        dim(e, p(u1, vf, w0), p(u1, vf, w1), vt(ws.size > 2 ? off2 : off1, 0, 0))
+        finalizar_aux(g, tf)
+
+        # Planta
+        g = grupo_aux(ents, 'Cotas planta', TAG_COT_PLANTA)
+        e = g.entities
+        wt = w1 + 3.mm
+        if us.size > 2
+          us.each_cons(2) { |a, b| dim(e, p(a, v0, wt), p(b, v0, wt), vt(0, -off1, 0)) }
+        end
+        dim(e, p(u0, v0, wt), p(u1, v0, wt), vt(0, us.size > 2 ? -off2 : -off1, 0))
+        dim(e, p(u1, v0, wt), p(u1, v1, wt), vt(off1, 0, 0))
+        finalizar_aux(g, tf)
+
+        # Corte lateral (no lado que fica visível)
+        g = grupo_aux(ents, 'Cotas corte', TAG_COT_CORTE)
+        e = g.entities
+        uc = (u0 + u1) / 2.0 + (inverter ? 5.mm : -5.mm)
+        dim(e, p(uc, v0, w0), p(uc, v1, w0), vt(0, 0, -off1))
+        if ws.size > 2
+          ws.each_cons(2) { |a, b| dim(e, p(uc, v0, a), p(uc, v0, b), vt(0, -off1, 0)) }
+        end
+        dim(e, p(uc, v0, w0), p(uc, v0, w1), vt(0, ws.size > 2 ? -off2 : -off1, 0))
+        finalizar_aux(g, tf)
+      end
+
+      def self.criar_corte(ents, tf, geral, inverter)
+        c = geral.center
+        normal = inverter ? vt(1, 0, 0) : vt(-1, 0, 0)
+        sp = ents.add_section_plane([c.transform(tf), normal.transform(tf)])
+        sp.set_attribute(DICT_GER, 'tipo', 'Corte lateral')
+        sp.name = 'MAVIC Corte lateral' if sp.respond_to?(:name=)
+        sp
+      end
+
+      # ---- legendas de material ----
+      def self.gerar_legendas(ents, tf, lista, geral)
+        cfg = materiais_cfg
+        grupos = {}
+        lista.each do |x|
+          mat = material_de(x['e'])
+          next unless mat
+          grupo = x['f'] && FUNCOES[x['f']] ? FUNCOES[x['f']]['grupo'] : 'Caixaria'
+          esp = espessura(x['e'], x['bb'])
+          chave = [grupo, mat.name, esp]
+          grupos[chave] ||= [x, mat]
+        end
+        return if grupos.empty?
+
+        g = grupo_aux(ents, 'Legendas', TAG_LEG)
+        e = g.entities
+        grupos.each_with_index do |(chave, (x, mat)), i|
+          desc = cfg[mat.name] || mat.display_name
+          texto = "#{chave[0]} em #{desc}"
+          texto += " #{chave[2]}mm" if chave[2] && desc !~ /mm/i
+          bb = x['bb']
+          alvo = p((bb.min.x + bb.max.x) / 2.0, bb.min.y - 1.mm, (bb.min.z + bb.max.z) / 2.0)
+          destino = p(geral.max.x + 350.mm, geral.min.y - 150.mm, geral.max.z - i * 120.mm)
+          e.add_text(texto, alvo, destino - alvo)
+        end
+        finalizar_aux(g, tf)
+      end
+
+      # ---- cenas ----
+      def self.gerar_cenas(movel, caminho, tf, geral, sp, nome, inverter)
+        m = model
+        view = m.active_view
+        c0 = view.camera
+        cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
+        cam_orig.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
+
+        todas_tags = TAGS_GERADAS + [TAG_FRENTES]
+        vis_orig = todas_tags.map { |n| [n, tag(n).visible?] }.to_h
+
+        ocultos = ocultar_exceto([caminho])
+        w_tr = caminho.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        tw = w_tr * tf
+        cw = geral.center.transform(tw)
+        rw = X_AXIS.transform(tw).normalize
+        fw = Y_AXIS.transform(tw).normalize
+        up = Z_AXIS.transform(tw).normalize
+        larg = geral.width.to_f
+        prof = geral.height.to_f
+        alt  = geral.depth.to_f
+        d = [larg, prof, alt].max * 4 + 2.m.to_f
+        asp = view.vpwidth.to_f / [view.vpheight, 1].max
+        ents = defn(movel).entities
+        nomes = []
+
+        cena = lambda do |titulo, olho, cima, ext_h, ext_v, tags_on, corte, persp = false|
+          TAGS_GERADAS.each { |n| tag(n).visible = tags_on.include?(n) }
+          tag(TAG_FRENTES).visible = !tags_on.include?(:sem_frentes)
+          if corte && sp
+            sp.activate
+          else
+            ents.active_section_plane = nil if ents.respond_to?(:active_section_plane=)
+          end
+          cam = Sketchup::Camera.new(olho, cw, cima)
+          if persp
+            cam.perspective = true
+            cam.fov = 35
+          else
+            cam.perspective = false
+            margem = 0.7.m.to_f
+            cam.height = [ext_v + margem, (ext_h + margem) / asp].max * 1.08
+          end
+          view.camera = cam
+          n = "#{nome} - #{titulo}"
+          m.pages.add(n)
+          nomes << n
+        end
+
+        cena.call('Planta', cw + escalar(up, d), fw, larg, prof, [TAG_COT_PLANTA], false)
+        cena.call('Vista frontal', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, TAG_SIMB], false)
+        cena.call('Frontal sem portas', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, :sem_frentes], false)
+        lado = inverter ? escalar(rw, -d) : escalar(rw, d)
+        cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], true)
+
+        dir = escalar(fw, -1.0) + escalar(rw, 0.8) + escalar(up, 0.7)
+        dir.normalize!
+        raio = geral.diagonal.to_f / 2.0
+        dist = raio / Math.tan((35 / 2.0) * Math::PI / 180.0) * 1.25
+        cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], false, true)
+
+        # restaura o modelo
+        ocultos.each { |e| e.hidden = false if e.valid? }
+        ents.active_section_plane = nil if ents.respond_to?(:active_section_plane=)
+        vis_orig.each { |n, v| tag(n).visible = v }
+        TAGS_GERADAS.each { |n| tag(n).visible = true }
+        view.camera = cam_orig
+        nomes
+      end
+
+      # Oculta tudo, menos os móveis indicados (e os grupos que os contêm)
+      def self.ocultar_exceto(caminhos)
+        manter = caminhos.flatten
+        moveis = caminhos.map(&:last)
+        ocultos = []
+        percorrer = lambda do |ents|
+          ents.to_a.each do |e|
+            if manter.include?(e)
+              percorrer.call(defn(e).entities) unless moveis.include?(e)
+            elsif e.is_a?(Sketchup::Drawingelement) && !e.hidden?
+              e.hidden = true
+              ocultos << e
+            end
+          end
+        end
+        percorrer.call(model.entities)
+        ocultos
+      end
+
+      # Todos os móveis dentro de um conjunto de entidades
+      def self.buscar_moveis(ents, out = [], nivel = 0)
+        return out if nivel > 8
+        ents.each do |e|
+          next unless inst?(e)
+          if e.get_attribute(DICT_MOVEL, 'nome')
+            out << e unless out.include?(e)
+          else
+            buscar_moveis(defn(e).entities, out, nivel + 1)
+          end
+        end
+        out
+      end
+    end
+  end
+end

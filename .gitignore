@@ -7,3 +7,6 @@ supabase/.temp/
 
 # Backups com dados reais de clientes - nunca versionar
 *backup*.json
+
+# Cache do Python (build do plugin)
+__pycache__/

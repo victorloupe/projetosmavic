@@ -1,0 +1,8 @@
+{
+    "version": "0.6.0",
+    "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
+    "sha256": "f274f8dd652f3d0b5963551442d97b9229b0e0a491de171a48fad5787f6e5465",
+    "changelog": "Login com a conta do MAVIC Projetos e atualização automática pelo site.",
+    "mandatory": false,
+    "published_at": "2026-12-14"
+}

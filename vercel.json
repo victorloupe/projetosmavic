@@ -1,6 +1,11 @@
 {
   "version": 2,
   "cleanUrls": true,
+  "functions": {
+    "api/plugin-download.js": {
+      "includeFiles": "api/_privado/**"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

@@ -2652,6 +2652,14 @@ function injectMobileMoreSheet() {
           </div>
         </button>
 
+        <button type="button" class="more-sheet-card" onclick="triggerHaptic('light');closeMobileMoreSheet();openPluginModal()">
+          <div class="more-card-icon" style="color:#8b5e34;background:rgba(139,94,52,0.12)"><i class="bi bi-plugin"></i></div>
+          <div class="more-card-info">
+            <div class="more-card-title">Plugin SketchUp</div>
+            <div class="more-card-desc">MAVIC Executivo</div>
+          </div>
+        </button>
+
         <button type="button" class="more-sheet-card" onclick="triggerHaptic('light');closeMobileMoreSheet();openArchiveModal()">
           <div class="more-card-icon" style="color:#64748b;background:rgba(100,116,139,0.12)"><i class="bi bi-archive"></i></div>
           <div class="more-card-info">
@@ -3073,6 +3081,102 @@ function saveSettings(){
 // ══════════════════════════════════════════
 //  MEGAPHONE NOTICES (GLOBAL)
 // ══════════════════════════════════════════
+// ===== Plugin SketchUp (MAVIC Executivo) =====
+// Mesmo modelo do iGUi Tools: a versão fica em plugin/version.json (público) e o pacote em
+// api/_privado/, entregue só com login pela rota /api/plugin-download.
+// O plugin lê o mesmo version.json para se atualizar sozinho.
+// Publicar: sketchup_plugin/build_rbz.ps1 (ou build_rbz.py) + commit + push. Ver sketchup_plugin/README.md.
+const MAVIC_PLUGINS = [
+  { id: 'executivo', nome: 'MAVIC Executivo', arquivo: 'MAVIC_Executivo.rbz', versaoUrl: 'plugin/version.json',
+    desc: 'Pontos hidráulicos e elétricos com alturas, executivo de marcenaria e prancha no LayOut.' }
+];
+
+function pluginEsc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function openPluginModal(){
+  let ov=document.getElementById('pluginOverlay');
+  if(!ov){
+    ov=document.createElement('div');
+    ov.className='overlay';
+    ov.id='pluginOverlay';
+    ov.addEventListener('click',e=>{ if(e.target===ov) closePluginModal(); });
+    document.body.appendChild(ov);
+  }
+  const esc=pluginEsc;
+  ov.innerHTML=`
+    <div class="mbox msm">
+      <div class="mhdr">
+        <h5 style="color:var(--accent)"><i class="bi bi-plugin"></i> Plugin SketchUp</h5>
+        <button class="btn-icon btn-sm" onclick="closePluginModal()" title="Fechar"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="mbody" style="display:flex;flex-direction:column;gap:12px">
+        ${MAVIC_PLUGINS.map(p=>`
+          <div style="border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--surface2);color:var(--accent);font-size:18px;flex:none"><i class="bi bi-rulers"></i></div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700">${esc(p.nome)}</div>
+                <div style="font-size:12px;color:var(--text3)" data-plugin-versao="${esc(p.id)}">Conferindo versão…</div>
+              </div>
+              <button class="btn btn-primary btn-sm" style="display:none" onclick="baixarPlugin('${esc(p.id)}',this)" data-plugin-baixar="${esc(p.id)}"><i class="bi bi-download"></i> Baixar</button>
+            </div>
+            <div style="font-size:13px;color:var(--text2)">${esc(p.desc)}</div>
+            <div style="font-size:12px;color:var(--text2);display:none" data-plugin-novidades="${esc(p.id)}"></div>
+          </div>`).join('')}
+        <div style="font-size:12px;color:var(--text3);line-height:1.5">
+          <b>Primeira instalação:</b> no SketchUp, Extensões → Gerenciador de Extensões → Instalar extensão, e escolha o arquivo baixado. Entre com a mesma conta deste painel.<br>
+          Depois disso o plugin se atualiza sozinho: ao abrir o SketchUp ele confere a versão publicada e pergunta se quer instalar.
+        </div>
+      </div>
+    </div>`;
+  ov.classList.add('open');
+  MAVIC_PLUGINS.forEach(p=>{
+    fetch(`${p.versaoUrl}?ts=${Date.now()}`,{cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(d=>{
+        const v=ov.querySelector(`[data-plugin-versao="${p.id}"]`);
+        const n=ov.querySelector(`[data-plugin-novidades="${p.id}"]`);
+        const b=ov.querySelector(`[data-plugin-baixar="${p.id}"]`);
+        if(!d||!d.version){ if(v) v.textContent='Ainda não publicado.'; return; }
+        const data=d.published_at?` · ${String(d.published_at).slice(0,10).split('-').reverse().join('/')}`:'';
+        if(v) v.textContent=`Versão ${String(d.version).trim()}${data}`;
+        if(b) b.style.display='';
+        if(n&&d.changelog){ n.textContent=`Novidades: ${d.changelog}`; n.style.display=''; }
+      })
+      .catch(()=>{ const v=ov.querySelector(`[data-plugin-versao="${p.id}"]`); if(v) v.textContent='Sem conexão para conferir a versão.'; });
+  });
+}
+
+async function baixarPlugin(id,btn){
+  const p=MAVIC_PLUGINS.find(x=>x.id===id); if(!p) return;
+  const txt=btn.innerHTML; btn.disabled=true; btn.innerHTML='<i class="bi bi-hourglass-split"></i> Baixando…';
+  try{
+    const {data}=sb?await sb.auth.getSession():{data:null};
+    const token=data&&data.session&&data.session.access_token;
+    if(!token) throw new Error('faça login no painel de novo.');
+    let res;
+    try{
+      res=await fetch(`/api/plugin-download?plugin=${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+    }catch(_e){ throw new Error('o download só funciona no site publicado (projetosmavic.vercel.app).'); }
+    if(!res.ok){
+      const corpo=await res.json().catch(()=>({}));
+      throw new Error(corpo.error||(res.status===404?'o download só funciona no site publicado (projetosmavic.vercel.app).':`erro ${res.status}.`));
+    }
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download=p.arquivo;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  }catch(e){
+    showToast('Não foi possível baixar o plugin: '+(e.message||e),'error');
+  }finally{ btn.disabled=false; btn.innerHTML=txt; }
+}
+
+function closePluginModal(){
+  const el=document.getElementById('pluginOverlay');
+  if(el) el.classList.remove('open');
+}
+
 function openGlobalNoticeModal(){
   if(!document.getElementById('globalNoticeOverlay')) return;
   resetGnForm();
@@ -3504,6 +3608,7 @@ function injectSharedLayout() {
         <a class="nav-tab" href="servicos.html"><i class="bi bi-box-seam"></i> Serviços</a>
       </div>
       <div class="nav-spacer"></div>
+      <button class="btn-icon" id="pluginNavBtn" onclick="openPluginModal()" title="Plugin SketchUp"><i class="bi bi-plugin"></i></button>
       <button class="btn-icon" id="gnNavBtn" onclick="openGlobalNoticeModal()" title="Central de Avisos"><i class="bi bi-megaphone"></i></button>
       <button class="btn-icon" onclick="openArchiveModal()" title="Arquivados"><i class="bi bi-archive"></i></button>
       <button class="btn-icon" onclick="openSettings()" title="Configurações"><i class="bi bi-gear"></i></button>

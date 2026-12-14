@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>MAVIC Executivo - Entrar</title>
+<style>
+  :root{--bg:#f6f6f4;--card:#fff;--line:#e3e3df;--txt:#1d1d1b;--muted:#76766f;--acc:#8b5e34;--err:#b42318}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.4 "Segoe UI",system-ui,sans-serif}
+  body{display:flex;flex-direction:column;justify-content:center;padding:24px}
+  .marca{margin-bottom:4px;font-size:15px;font-weight:700;letter-spacing:.06em}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:20px}
+  label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 5px}
+  input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font:inherit;color:inherit;margin-bottom:14px;outline:none}
+  input:focus{border-color:var(--acc)}
+  button{width:100%;padding:10px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  .erro{min-height:18px;color:var(--err);font-size:12px;margin-bottom:10px}
+  .rodape{margin-top:16px;color:var(--muted);font-size:11px;text-align:center}
+</style>
+</head>
+<body>
+  <div class="marca">MAVIC EXECUTIVO</div>
+  <div class="sub">Entre com a mesma conta do MAVIC Projetos.</div>
+  <form id="f" autocomplete="on">
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
+    <div class="erro" id="erro"></div>
+    <button id="btn" type="submit">Entrar</button>
+  </form>
+  <div class="rodape" id="versao"></div>
+<script>
+  const $ = id => document.getElementById(id);
+  function iniciar(d){
+    if (d.email) { $('email').value = d.email; $('senha').focus(); } else { $('email').focus(); }
+    $('versao').textContent = d.versao ? 'v' + d.versao : '';
+  }
+  function erro(msg){
+    $('erro').textContent = msg || '';
+    $('btn').disabled = false;
+    $('btn').textContent = 'Entrar';
+  }
+  $('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = $('email').value.trim(), senha = $('senha').value;
+    if (!email || !senha) return erro('Preencha e-mail e senha.');
+    $('erro').textContent = '';
+    $('btn').disabled = true;
+    $('btn').textContent = 'Entrando…';
+    sketchup.entrar(JSON.stringify({ email, senha }));
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') sketchup.cancelar(); });
+  window.onload = () => sketchup.pronto();
+</script>
+</body>
+</html>

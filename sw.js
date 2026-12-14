@@ -1,4 +1,4 @@
-const CACHE = 'mavic-v149';
+const CACHE = 'mavic-v150';
 
 const STATIC = [
   './',
@@ -77,6 +77,12 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(e.request).catch(() => new Response('{"error":"offline"}', {
       headers: { 'Content-Type': 'application/json' }
     })));
+    return;
+  }
+
+  // Plugin do SketchUp (versão e download com login): sempre da rede, nunca no cache
+  if (url.pathname.startsWith('/plugin/') || url.pathname.startsWith('/api/')) {
+    e.respondWith(fetch(e.request));
     return;
   }
 

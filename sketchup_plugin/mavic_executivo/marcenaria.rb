@@ -17,15 +17,18 @@ module MAVIC
       TAG_COT_PLANTA  = 'MAVIC - Cotas planta'.freeze
       TAG_COT_FRONTAL = 'MAVIC - Cotas frontal'.freeze
       TAG_COT_CORTE   = 'MAVIC - Cotas corte'.freeze
+      TAG_COT_INTERNA = 'MAVIC - Cotas frontal interna'.freeze
       TAG_ID          = 'MAVIC - Identificação de móveis'.freeze
-      TAGS_GERADAS = [TAG_SIMB, TAG_LEG, TAG_COT_PLANTA, TAG_COT_FRONTAL, TAG_COT_CORTE, TAG_ID].freeze
+      TAGS_GERADAS = [TAG_SIMB, TAG_LEG, TAG_COT_PLANTA, TAG_COT_FRONTAL, TAG_COT_CORTE, TAG_COT_INTERNA, TAG_ID].freeze
+      # cenas que o executivo cria (o caderno confere se todas existem)
+      CENAS = ['Planta', 'Vista frontal', 'Frontal sem portas', 'Corte lateral', 'Perspectiva', 'Perspectiva caderno'].freeze
 
       POL_MM = 25.4
 
       FUNCOES = {
         'caixaria'     => { 'nome' => 'Caixaria',                    'grupo' => 'Caixaria',          'frente' => false, 'texto' => nil },
-        'porta_esq'    => { 'nome' => 'Porta de abrir - dobradiça esq.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA' },
-        'porta_dir'    => { 'nome' => 'Porta de abrir - dobradiça dir.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA' },
+        'porta_esq'    => { 'nome' => 'Porta de abrir - dobradiça esq.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA DE ABRIR' },
+        'porta_dir'    => { 'nome' => 'Porta de abrir - dobradiça dir.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA DE ABRIR' },
         'basculante'   => { 'nome' => 'Porta basculante',            'grupo' => 'Portas',            'frente' => true,  'texto' => 'BASCULANTE' },
         'correr'       => { 'nome' => 'Porta de correr',             'grupo' => 'Portas de correr',  'frente' => true,  'texto' => 'PORTA DE CORRER' },
         'gaveta'       => { 'nome' => 'Gaveta',                      'grupo' => 'Frentes de gaveta', 'frente' => true,  'texto' => 'GAVETA' },
@@ -450,6 +453,25 @@ module MAVIC
         dim(e, p(u1, v0, wt), p(u1, v1, wt), vt(off1, 0, 0))
         finalizar_aux(g, tf)
 
+        # Vista frontal interna (sem portas e frentes): divisões e prateleiras
+        g = grupo_aux(ents, 'Cotas frontal interna', TAG_COT_INTERNA)
+        e = g.entities
+        internas = lista.reject { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
+        lim = 40.mm.to_f
+        verticais = internas.select { |x| x['bb'].width.to_f < lim && x['bb'].depth.to_f > 100.mm.to_f }
+        horizontais = internas.select { |x| x['bb'].depth.to_f < lim && x['bb'].width.to_f > 100.mm.to_f }
+        ui = unicos(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + [u0, u1])
+        wi = unicos(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + [w0, w1])
+        if ui.size > 2
+          ui.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
+        end
+        dim(e, p(u0, vf, w1), p(u1, vf, w1), vt(0, 0, ui.size > 2 ? off2 : off1))
+        if wi.size > 2
+          wi.each_cons(2) { |a, b| dim(e, p(u0, vf, a), p(u0, vf, b), vt(-off1, 0, 0)) }
+        end
+        dim(e, p(u0, vf, w0), p(u0, vf, w1), vt(wi.size > 2 ? -off2 : -off1, 0, 0))
+        finalizar_aux(g, tf)
+
         # Corte lateral (no lado que fica visível)
         g = grupo_aux(ents, 'Cotas corte', TAG_COT_CORTE)
         e = g.entities
@@ -550,7 +572,7 @@ module MAVIC
 
         cena.call('Planta', cw + escalar(up, d), fw, larg, prof, [TAG_COT_PLANTA], false)
         cena.call('Vista frontal', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, TAG_SIMB], false)
-        cena.call('Frontal sem portas', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, :sem_frentes], false)
+        cena.call('Frontal sem portas', cw - escalar(fw, d), up, larg, alt, [TAG_COT_INTERNA, :sem_frentes], false)
         lado = inverter ? escalar(rw, -d) : escalar(rw, d)
         cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], true)
 
@@ -559,6 +581,8 @@ module MAVIC
         raio = geral.diagonal.to_f / 2.0
         dist = raio / Math.tan((35 / 2.0) * Math::PI / 180.0) * 1.25
         cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], false, true)
+        # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut
+        cena.call('Perspectiva caderno', cw + escalar(dir, dist), up, 0, 0, [], false, true)
 
         # restaura o modelo
         ocultos.each { |e| e.hidden = false if e.valid? }

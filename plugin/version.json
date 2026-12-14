@@ -1,8 +1,8 @@
 {
-    "version": "0.8.1",
+    "version": "0.9.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "0d446a55366bf2d9b24737fd2ec3522675bde8741999c01bbb88459027b1b754",
-    "changelog": "Botão Atualizar no topo do painel. Corrige o painel que não abria depois da atualização automática.",
+    "sha256": "0185e4785fdcb809549d8545065117a65d06c306a71e0cf9b2002172c22347bf",
+    "changelog": "Caderno no estilo de prancha A3: nome do móvel em vermelho, perspectiva com chamadas de material, vista frontal, frontal interna (com cotas de prateleiras e divisões), vista superior e corte; vários móveis por folha; carimbo em faixa no rodapé. Portas com texto PORTA DE ABRIR.",
     "mandatory": false,
     "published_at": "2026-12-14"
 }

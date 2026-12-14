@@ -3,22 +3,27 @@ require 'json'
 
 module MAVIC
   module Executivo
-    # Gera o caderno do executivo no LayOut (SketchUp Pro 2018+):
-    # folha 01 = planta geral com os móveis identificados (quando há mais de um)
-    # e uma ou mais folhas por móvel, sempre em escala legível.
+    # Gera o caderno do executivo no LayOut (SketchUp Pro 2018+), no estilo de prancha A3 deitada:
+    # cabeçalho (notas + ambiente), cada móvel com o nome em vermelho, perspectiva com chamadas
+    # de material à esquerda e as vistas cotadas à direita; vários móveis por folha quando cabem,
+    # separados por linha tracejada; carimbo em faixa no rodapé.
     module Prancha
       MM = 1.0 / 25.4
       FOLHAS  = { 'A3' => [420.0, 297.0], 'A2' => [594.0, 420.0] }.freeze
       MARGEM  = 10.0
-      CARIMBO = 78.0
-      GAP     = 8.0
-      TITULO  = 13.0
+      CABECALHO = 16.0 # faixa de cima: notas e nome do ambiente
+      RODAPE  = 15.0   # carimbo em faixa
+      GAP     = 6.0
+      TITULO  = 9.0    # título embaixo de cada vista
+      TT      = 8.0    # nome do móvel (vermelho) em cima da seção
+      SEP     = 7.0    # espaço da linha tracejada entre móveis
+      CHAMADA = 38.0   # largura dos textos das chamadas da perspectiva
+      VERMELHO = [200, 30, 30].freeze
       ORDEM_VISTAS = [
         ['frontal', 'Vista frontal',      '02', 'VISTA FRONTAL'],
-        ['sem',     'Frontal sem portas', '03', 'FRONTAL SEM PORTAS'],
-        ['corte',   'Corte lateral',      '04', 'CORTE LATERAL'],
-        ['planta',  'Planta',             '01', 'PLANTA BAIXA'],
-        ['persp',   'Perspectiva',        '05', 'PERSPECTIVA']
+        ['sem',     'Frontal sem portas', '03', 'VISTA FRONTAL - INTERNA'],
+        ['planta',  'Planta',             '01', 'VISTA SUPERIOR'],
+        ['corte',   'Corte lateral',      '04', 'CORTE LATERAL']
       ].freeze
       CONFIG_PADRAO = { 'folha' => 'A3', 'escala' => 'auto', 'ambiente' => '', 'cliente' => '',
                         'responsavel' => 'Victor Lourenço Pereira - Eng. Civil',
@@ -112,16 +117,92 @@ module MAVIC
         estilo(l) { |st| st.stroke_width = traco }
       end
 
-      def self.titulo(num, nome, sub, x, y)
-        c = add(Layout::Ellipse.new(Geom::Bounds2d.new(x * MM, y * MM, 8 * MM, 8 * MM)))
-        estilo(c) do |st|
-          st.solid_filled = false
-          st.stroke_width = 0.5
+      def self.cor(rgb)
+        Sketchup::Color.new(*rgb)
+      end
+
+      # título embaixo da vista: "VISTA FRONTAL" em negrito e a escala ao lado
+      def self.titulo_vista(nome, escala, x, y)
+        texto(nome, x, y, 8, true)
+        texto(escala ? "ESC. 1:#{escala}" : 'SEM ESCALA', x, y + 4, 5.5)
+      end
+
+      def self.texto_cor(str, x, y, tam, negrito, rgb)
+        t = texto(str, x, y, tam, negrito)
+        estilo(t) { |st| st.text_color = cor(rgb) } rescue nil
+        t
+      end
+
+      def self.retangulo_cheio(x, y, w, h, rgb)
+        r = add(Layout::Rectangle.new(Geom::Bounds2d.new(x * MM, y * MM, w * MM, h * MM)))
+        estilo(r) do |st|
+          st.solid_filled = true
+          st.fill_color = cor(rgb)
+          st.stroke_width = 0.1
+          st.stroke_color = cor(rgb)
         end
-        texto(num, x + 4, y + 4, 8, true, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
-        texto(nome, x + 10, y - 0.5, 9, true)
-        linha(x + 10, y + 4.3, x + 62, y + 4.3)
-        texto(sub, x + 10, y + 4.8, 6.5)
+      end
+
+      def self.linha_tracejada(x1, x2, y)
+        x = x1
+        while x < x2
+          linha(x, y, [x + 2.5, x2].min, y, 0.3)
+          x += 4.0
+        end
+      end
+
+      # ---------- chamadas de material na perspectiva ----------
+      def self.chamadas(mv)
+        cam = Marcenaria.encontrar_caminho(model.entities, mv)
+        return [] unless cam
+        w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        tw = w * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
+        cfgm = Marcenaria.materiais_cfg
+        grupos = {}
+        Marcenaria.ler_pecas(mv).each do |x|
+          mat = Marcenaria.material_de(x['e'])
+          next unless mat
+          grupo = x['f'] && Marcenaria::FUNCOES[x['f']] ? Marcenaria::FUNCOES[x['f']]['grupo'] : 'Caixaria'
+          esp = Marcenaria.espessura(x['e'], x['bb'])
+          chave = [grupo, mat, esp]
+          vol = x['bb'].width.to_f * x['bb'].depth.to_f
+          grupos[chave] = x if !grupos[chave] || vol > grupos[chave]['bb'].width.to_f * grupos[chave]['bb'].depth.to_f
+        end
+        grupos.map do |(grupo, mat, esp), x|
+          desc = cfgm[mat.name].to_s.strip
+          desc = mat.display_name if desc.empty?
+          t = "#{grupo} em #{desc}"
+          t += " #{esp}mm" if esp && desc !~ /mm/i
+          bb = x['bb']
+          pt = Geom::Point3d.new((bb.min.x + bb.max.x) / 2.0, bb.min.y, (bb.min.z + bb.max.z) / 2.0).transform(tw)
+          [t, pt]
+        end
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Chamadas: #{e.message}"
+        []
+      end
+
+      # Textos à esquerda da perspectiva, com linha até a peça
+      def self.desenhar_chamadas(v, lista, x, y, h)
+        alvos = lista.map do |t, p3|
+          p2 = v.model_to_paper_point(p3) rescue nil
+          p2 ? [t, p2] : nil
+        end.compact.sort_by { |_, p2| p2.y }
+        n = alvos.size
+        return if n.zero?
+        alt = [[h / n, 12.0].min, 6.0].max
+        topo = y + (h - alt * n) / 2.0
+        alvos.each_with_index do |(t, p2), i|
+          b = Geom::Bounds2d.new(x * MM, (topo + i * alt) * MM, CHAMADA * MM, (alt - 1) * MM)
+          lb = Layout::Label.new(t, Layout::Label::LEADER_LINE_TYPE_SINGLE_SEGMENT, p2, b)
+          add(lb)
+          estilo(lb) do |st|
+            st.font_size = 6.5
+            st.stroke_width = 0.25
+          end
+        rescue StandardError => e
+          puts "[MAVIC Executivo] Chamada '#{t}': #{e.message}"
+        end
       end
 
       def self.viewport(path, cena, x, y, w, h, escala)
@@ -143,17 +224,19 @@ module MAVIC
       # ---------- tamanhos e empacotamento ----------
       def self.vistas(ext, s)
         larg, prof, alt = ext
-        mc = 350.0 / s # espaço das cotas, no papel (mm)
+        mc = 300.0 / s # espaço das cotas, no papel (mm)
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
         tam = {
           'planta'  => pl,
           'frontal' => fr,
           'sem'     => fr,
-          'corte'   => [prof / s + 2 * mc, alt / s + 2 * mc],
-          'persp'   => [[fr[0], 90.0].max, [pl[1], 80.0].max]
+          'corte'   => [prof / s + 2 * mc, alt / s + 2 * mc]
         }
-        ORDEM_VISTAS.map { |k, cena, num, nome| { 'k' => k, 'cena' => cena, 'num' => num, 'nome' => nome, 'w' => tam[k][0], 'h' => tam[k][1] } }
+        # largura mínima para o título da vista caber embaixo dela
+        ORDEM_VISTAS.map do |k, cena, num, nome|
+          { 'k' => k, 'cena' => cena, 'num' => num, 'nome' => nome, 'w' => [tam[k][0], nome.size * 1.9 + 4].max, 'h' => tam[k][1] }
+        end
       end
 
       # Distribui as vistas em linhas e folhas. nil se alguma vista não cabe.
@@ -187,13 +270,14 @@ module MAVIC
         folhas
       end
 
-      # Prioriza desenho grande: 1:10 ou 1:20 numa folha só; senão 1:20/1:25 em mais folhas.
+      # Prioriza 1:20 ou 1:25 com todas as vistas juntas (como nas pranchas A3 de marcenaria);
+      # se não couber, escalas menores ou mais de uma parte.
       def self.escolher(ext, aw, ah, fixa)
         if fixa
           pk = empacotar(vistas(ext, fixa), aw, ah)
           return [fixa, pk] if pk
         end
-        [10, 20].each do |s|
+        [20, 25, 50].each do |s|
           pk = empacotar(vistas(ext, s), aw, ah)
           return [s, pk] if pk && pk.size == 1
         end
@@ -286,9 +370,76 @@ module MAVIC
         [bb.width.to_f * 25.4, bb.height.to_f * 25.4]
       end
 
+      # largura e altura úteis entre o cabeçalho e o carimbo
       def self.area(cfg)
         fw, fh = FOLHAS[cfg['folha']] || FOLHAS['A3']
-        [fw, fh, fw - 2 * MARGEM - CARIMBO - GAP - 8, fh - 2 * MARGEM - 8]
+        [fw, fh, fw - 2 * MARGEM - 8, fh - 2 * MARGEM - CABECALHO - RODAPE - 6]
+      end
+
+      # Um bloco por móvel: perspectiva (com chamadas) à esquerda, vistas à direita
+      def self.secoes_moveis(moveis, nomes, aw, ah, fixa)
+        pw = (aw * 0.30).round(1)
+        rw = aw - pw - GAP
+        secs = []
+        moveis.each_with_index do |mv, i|
+          ext = extensao(mv)
+          # se o móvel couber em meia folha em 1:20 ou 1:25, fica assim (dá para juntar dois por folha)
+          meia = (ah - SEP) / 2.0 - TT
+          s = nil
+          pacote = nil
+          unless fixa
+            [20, 25].each do |e|
+              pk = empacotar(vistas(ext, e), rw, meia)
+              next unless pk && pk.size == 1
+              s = e
+              pacote = pk
+              break
+            end
+          end
+          s, pacote = escolher(ext, rw, ah - TT, fixa) unless pacote
+          cod = moveis.size > 1 ? "M#{i + 1}" : nil
+          pacote.each_with_index do |itens, k|
+            parte = pacote.size > 1 ? " (#{k + 1}/#{pacote.size})" : ''
+            alt = itens.map { |v| v['y'] + v['h'] + TITULO }.max
+            vs = itens.map do |v|
+              v.merge('x' => v['x'] + pw + GAP, 'y' => v['y'] + TT, 'cena' => "#{nomes[i]} - #{v['cena']}", 'escala' => s)
+            end
+            if k.zero?
+              alt = [alt, 80.0].max
+              hp = [[alt - TITULO, (pw - CHAMADA - 4) * 1.15].min, 70.0].max
+              vs.unshift('x' => 0.0, 'y' => TT, 'w' => pw, 'h' => hp, 'num' => 'P', 'nome' => 'PERSPECTIVA',
+                         'cena' => "#{nomes[i]} - Perspectiva caderno", 'escala' => nil, 'persp' => true, 'movel' => i)
+            end
+            secs << { 'nome' => [cod, nomes[i].to_s.upcase].compact.join(' - ') + parte, 'altura' => TT + alt,
+                      'vistas' => vs, 'escala' => s, 'curto' => nomes[i] }
+          end
+        end
+        secs
+      end
+
+      # Junta os blocos nas folhas, um embaixo do outro enquanto couberem
+      def self.folhas_moveis(secs, ah)
+        folhas = []
+        folha = nil
+        usado = 0.0
+        secs.each do |sc|
+          if folha && usado + SEP + sc['altura'] <= ah
+            folha['separadores'] << usado + SEP / 2.0
+            off = usado + SEP
+          else
+            folha = { 'titulo' => '', 'cabecalho' => 'EXECUTIVO DE MARCENARIA', 'secoes' => [], 'separadores' => [],
+                      'vistas' => [], 'escalas' => [] }
+            folhas << folha
+            off = 0.0
+          end
+          usado = off + sc['altura']
+          folha['secoes'] << { 'nome' => sc['nome'], 'y' => off }
+          folha['vistas'] += sc['vistas'].map { |v| v.merge('y' => v['y'] + off) }
+          folha['escalas'] |= [sc['escala']]
+          folha['titulo'] = [folha['titulo'], sc['curto']].reject(&:empty?).uniq.join(', ')
+        end
+        folhas.each { |f| f['escala_txt'] = f.delete('escalas').map { |e| "1:#{e}" }.join(' / ') }
+        folhas
       end
 
       def self.escala_unica(w, h, aw, ah, escalas)
@@ -296,47 +447,29 @@ module MAVIC
       end
 
       # ---------- plano do caderno (usado na prévia e na geração) ----------
-      def self.planejar(cfg)
+      def self.planejar(cfg, moveis_fixos = nil)
         fw, fh, aw, ah = area(cfg)
         fixa = cfg['escala'].to_s =~ /\A\d+\z/ ? cfg['escala'].to_i : nil
         folhas = []
         ambiente = cfg['ambiente'].to_s.strip
 
         if cfg['marcenaria']
-          moveis = moveis_alvo
+          moveis = moveis_fixos || moveis_alvo
           nomes = moveis.map { |e| Marcenaria.dados_movel(e)['nome'] }
           ambiente = (moveis.size == 1 ? nomes[0] : 'Ambiente') if ambiente.empty? && !moveis.empty?
           if moveis.size > 1
             eg = ext_moveis(moveis)
-            sg = escala_unica(eg[0] + 400, eg[1] + 400, aw, ah, [20, 25, 50, 75, 100, 125, 150, 200, 250])
+            sg = escala_unica(eg[0] + 400, eg[1] + 400, aw, ah - TT, [20, 25, 50, 75, 100, 125, 150, 200, 250])
             folhas << {
-              'titulo' => 'Planta geral', 'cabecalho' => 'PROJETO EXECUTIVO DE MARCENARIA',
-              'item_rot' => 'MÓVEL', 'item' => 'Identificação dos móveis', 'escala_txt' => "1:#{sg}",
-              'lista_titulo' => 'MÓVEIS', 'lista' => nomes.each_with_index.map { |n, i| "M#{i + 1} - #{n}" },
-              'vistas' => [{ 'x' => 0, 'y' => 0, 'w' => (eg[0] + 400) / sg + 20, 'h' => (eg[1] + 400) / sg + 20,
-                             'num' => '01', 'nome' => 'PLANTA GERAL - IDENTIFICAÇÃO DOS MÓVEIS',
+              'titulo' => 'Planta geral', 'cabecalho' => 'EXECUTIVO DE MARCENARIA', 'escala_txt' => "1:#{sg}",
+              'secoes' => [{ 'nome' => 'IDENTIFICAÇÃO DOS MÓVEIS', 'y' => 0.0 }], 'separadores' => [],
+              'lista' => nomes.each_with_index.map { |n, i| "M#{i + 1} - #{n}" },
+              'vistas' => [{ 'x' => 0, 'y' => TT, 'w' => (eg[0] + 400) / sg + 20, 'h' => (eg[1] + 400) / sg + 20,
+                             'num' => '01', 'nome' => 'PLANTA GERAL',
                              'cena' => "#{ambiente} - Planta geral", 'escala' => sg }]
             }
           end
-          moveis.each_with_index do |mv, i|
-            s, pacote = escolher(extensao(mv), aw, ah, fixa)
-            cod = moveis.size > 1 ? "M#{i + 1}" : nil
-            mats = (Marcenaria.lista_materiais(mv) || []).map do |mt|
-              esp = mt['esps'].empty? ? '' : " - #{mt['esps'].join(' / ')} mm"
-              "#{mt['desc']}#{esp}"
-            end
-            pacote.each_with_index do |itens, k|
-              parte = pacote.size > 1 ? "parte #{k + 1}/#{pacote.size}" : nil
-              folhas << {
-                'titulo' => [cod, nomes[i], parte].compact.join(' - '), 'cabecalho' => 'PROJETO EXECUTIVO DE MARCENARIA',
-                'item_rot' => 'MÓVEL', 'item' => [cod, nomes[i]].compact.join(' - '),
-                'escala_txt' => "1:#{s} (indicada)", 'lista_titulo' => 'MATERIAIS', 'lista' => mats,
-                'vistas' => itens.map do |v|
-                  v.merge('cena' => "#{nomes[i]} - #{v['cena']}", 'escala' => v['k'] == 'persp' ? nil : s)
-                end
-              }
-            end
-          end
+          folhas.concat(folhas_moveis(secoes_moveis(moveis, nomes, aw, ah, fixa), ah))
         end
 
         %w[eletrica hidraulica].each do |cat|
@@ -349,12 +482,12 @@ module MAVIC
           resumo = PontosCenas.resumo(cat)
           lw = pl['larg'] * 25.4
           lp = pl['prof'] * 25.4
-          sp = escala_unica(lw, lp, aw, ah, [25, 50, 75, 100, 125, 150, 200])
-          base = { 'cabecalho' => "PROJETO EXECUTIVO - #{disc}", 'item_rot' => 'DISCIPLINA', 'item' => rotulo,
-                   'lista_titulo' => 'QUANTITATIVO', 'lista' => resumo }
+          sp = escala_unica(lw, lp, aw, ah - TT, [25, 50, 75, 100, 125, 150, 200])
+          base = { 'cabecalho' => "EXECUTIVO - #{disc}", 'lista' => resumo, 'separadores' => [],
+                   'secoes' => [{ 'nome' => disc, 'y' => 0.0 }] }
           folhas << base.merge(
             'titulo' => "#{rotulo} - Planta", 'escala_txt' => "1:#{sp}",
-            'vistas' => [{ 'x' => 0, 'y' => 0, 'w' => lw / sp + 10, 'h' => lp / sp + 10, 'num' => "#{letra}1",
+            'vistas' => [{ 'x' => 0, 'y' => TT, 'w' => lw / sp + 10, 'h' => lp / sp + 10, 'num' => "#{letra}1",
                            'nome' => "PLANTA DE #{disc}", 'cena' => PontosCenas.nome_cena(cat, 'Planta de pontos'),
                            'escala' => sp }]
           )
@@ -368,19 +501,21 @@ module MAVIC
               { 'w' => w['larg'] * 25.4 / s + 10, 'h' => w['alt'] * 25.4 / s + 10, 'num' => "#{letra}#{i + 2}",
                 'nome' => "VISTA - #{w['nome'].upcase}", 'cena' => PontosCenas.nome_cena(cat, w['nome']), 'escala' => s }
             end
-            pacote = empacotar(vs, aw, ah)
+            pacote = empacotar(vs, aw, ah - TT)
             sv = s
             break if pacote
           end
           next unless pacote
           pacote.each_with_index do |itens, k|
             parte = pacote.size > 1 ? " #{k + 1}/#{pacote.size}" : ''
-            folhas << base.merge('titulo' => "#{rotulo} - Vistas#{parte}", 'escala_txt' => "1:#{sv}", 'vistas' => itens)
+            folhas << base.merge('titulo' => "#{rotulo} - Vistas#{parte}", 'escala_txt' => "1:#{sv}",
+                                 'vistas' => itens.map { |v| v.merge('y' => v['y'] + TT) })
           end
         end
 
         ambiente = 'Ambiente' if ambiente.empty?
-        { 'fw' => fw, 'fh' => fh, 'margem' => MARGEM, 'carimbo' => CARIMBO, 'ambiente' => ambiente, 'folhas' => folhas }
+        { 'fw' => fw, 'fh' => fh, 'margem' => MARGEM, 'cabecalho' => CABECALHO, 'rodape' => RODAPE, 'tt' => TT,
+          'ambiente' => ambiente, 'folhas' => folhas }
       end
 
       def self.previa(opts)
@@ -413,6 +548,7 @@ module MAVIC
           return
         end
 
+        moveis = []
         if cfg['marcenaria']
           moveis = moveis_alvo
           nomes = moveis.map { |e| Marcenaria.dados_movel(e)['nome'] }
@@ -423,7 +559,8 @@ module MAVIC
           end
           moveis.each do |mv|
             cenas = JSON.parse(mv.get_attribute(Marcenaria::DICT_MOVEL, 'cenas') || '[]') rescue []
-            next if cenas.size >= 5 && cenas.all? { |n| m.pages[n] }
+            nome_mv = Marcenaria.dados_movel(mv)['nome']
+            next if Marcenaria::CENAS.all? { |c| cenas.include?("#{nome_mv} - #{c}") && m.pages["#{nome_mv} - #{c}"] }
             Marcenaria.gerar({ 'cenas' => true, 'cotas' => true, 'simbologia' => true,
                                'legendas' => true, 'silencioso' => true }, mv)
           end
@@ -455,7 +592,7 @@ module MAVIC
         end
         m.save
 
-        plano = planejar(cfg)
+        plano = planejar(cfg, moveis)
         folhas = plano['folhas']
         if folhas.empty?
           UI.messagebox('Nada para colocar no caderno: defina móveis ou insira pontos.')
@@ -473,19 +610,39 @@ module MAVIC
         path = m.path
         total = folhas.size
         x0 = MARGEM + 4
-        y0 = MARGEM + 4
+        y0 = MARGEM + CABECALHO + 2
+        moveis_cad = moveis
+        chamadas_cache = {}
 
         folhas.each_with_index do |f, idx|
-          @pagina = idx.zero? ? @doc.pages.first : @doc.pages.add(f['titulo'])
-          @pagina.name = f['titulo']
+          @pagina = idx.zero? ? @doc.pages.first : @doc.pages.add(f['titulo'].to_s.empty? ? "Folha #{idx + 1}" : f['titulo'])
+          @pagina.name = f['titulo'] unless f['titulo'].to_s.empty?
           retangulo(MARGEM, MARGEM, fw - 2 * MARGEM, fh - 2 * MARGEM, 0.7)
+          cabecalho_folha(fw, ambiente, f)
+          (f['secoes'] || []).each { |sc| texto_cor(sc['nome'], x0, y0 + sc['y'], 9, true, VERMELHO) }
+          lista = f['lista'] || []
+          unless lista.empty? || (f['secoes'] || []).empty?
+            caixa_texto(lista.join('   ·   '), x0 + 80, y0 + f['secoes'][0]['y'] + 0.5, fw - 2 * MARGEM - 90, 6, 6.5)
+          end
+          (f['separadores'] || []).each { |ys| linha_tracejada(MARGEM, fw - MARGEM, y0 + ys) }
           f['vistas'].each do |v|
             x = x0 + v['x']
             y = y0 + v['y']
-            viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
-            titulo(v['num'], v['nome'], v['escala'] ? "ESCALA 1:#{v['escala']}" : 'SEM ESCALA', x, y + v['h'] + 2)
+            if v['persp']
+              vx = x + CHAMADA + 4
+              vp = viewport(path, v['cena'], vx, y, v['w'] - CHAMADA - 4, v['h'], nil)
+              mv = moveis_cad[v['movel'].to_i]
+              if mv
+                chamadas_cache[mv] ||= chamadas(mv)
+                desenhar_chamadas(vp, chamadas_cache[mv], x, y, v['h'])
+              end
+              titulo_vista(v['nome'], nil, vx, y + v['h'] + 1)
+            else
+              viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
+              titulo_vista(v['nome'], v['escala'], x, y + v['h'] + 1)
+            end
           end
-          carimbo(fw, fh, ambiente, f, cfg, format('%02d/%02d', idx + 1, total))
+          rodape(fw, fh, ambiente, f, cfg, format('%02d/%02d', idx + 1, total))
         end
 
         destino = File.join(File.dirname(path), "#{ambiente} - Executivo.layout")
@@ -497,59 +654,43 @@ module MAVIC
         puts e.backtrace.first(6).join("\n")
       end
 
-      def self.carimbo(fw, fh, ambiente, f, cfg, folha)
-        lista = f['lista'] || []
-        titulo_lista = f['lista_titulo']
-        cx = fw - MARGEM - CARIMBO
-        cy = MARGEM
-        ch = fh - 2 * MARGEM
-        x = cx + 4
-        w = CARIMBO - 8
-        linha(cx, cy, cx, cy + ch, 0.7)
+      # Faixa de cima: notas à esquerda e o ambiente numa caixa cinza à direita
+      def self.cabecalho_folha(fw, ambiente, f)
+        x = MARGEM + 4
+        y = MARGEM + 3
+        texto('CONFERIR MEDIDAS NO LOCAL', x, y, 7)
+        texto('QUALQUER DÚVIDA, CONTATAR O RESPONSÁVEL TÉCNICO', x, y + 4, 7)
+        bw = 120.0
+        bx = fw - MARGEM - bw
+        retangulo_cheio(bx, MARGEM, bw, CABECALHO - 2, [217, 217, 217])
+        texto(ambiente.to_s.upcase, bx + bw / 2.0, MARGEM + (CABECALHO - 2) / 2.0, 10, false,
+              Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+        texto(f['cabecalho'].to_s, bx - 4, MARGEM + 3, 6.5, true, Layout::FormattedText::ANCHOR_TYPE_TOP_RIGHT)
+      end
 
-        y = cy + 6
-        texto('MAVIC', x, y, 18, true)
-        texto('ARQUITETURA E ENGENHARIA', x, y + 9, 7)
-        linha(cx, y + 16, cx + CARIMBO, y + 16)
-
-        y += 21
-        estilo(caixa_texto(f['cabecalho'], x, y, w, 9, 8)) { |st| st.text_bold = true }
-        campos = [
-          ['AMBIENTE', ambiente],
-          [f['item_rot'], f['item']],
-          ['CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente']],
-          ['RESPONSÁVEL', cfg['responsavel']],
-          ['ESCALA', f['escala_txt']],
-          ['DATA', Time.now.strftime('%d/%m/%Y')],
-          ['FOLHA', folha]
+      # Carimbo em faixa no rodapé
+      def self.rodape(fw, fh, ambiente, f, cfg, folha)
+        y = fh - MARGEM - RODAPE
+        x0 = MARGEM
+        w = fw - 2 * MARGEM
+        retangulo_cheio(x0, y, w, RODAPE, [235, 235, 232])
+        linha(x0, y, x0 + w, y, 0.5)
+        celulas = [
+          [0.27, 'MAVIC ARQUITETURA E ENGENHARIA', cfg['responsavel'].to_s],
+          [0.20, 'CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente']],
+          [0.20, 'AMBIENTE', ambiente],
+          [0.12, 'ESCALA', f['escala_txt']],
+          [0.11, 'DATA', Time.now.strftime('%d/%m/%Y')],
+          [0.10, 'PRANCHA', folha]
         ]
-        y += 10
-        campos.each do |rot, val|
-          texto(rot, x, y, 6)
-          texto(val.to_s, x, y + 3.5, 8, true)
-          linha(cx, y + 10, cx + CARIMBO, y + 10, 0.25)
-          y += 12
+        x = x0
+        celulas.each_with_index do |(fr, rot, val), i|
+          cw = w * fr
+          linha(x, y, x, y + RODAPE, 0.3) if i > 0
+          texto(rot, x + 3, y + 2.5, 5.5, i.zero?)
+          texto(val.to_s, x + 3, y + 7, 7.5, !i.zero?)
+          x += cw
         end
-
-        unless lista.empty?
-          y += 2
-          texto(titulo_lista, x, y, 7, true)
-          altura = [lista.size * 4.5 + 4, 60].min
-          caixa_texto(lista.map { |s| "- #{s}" }.join("\n"), x, y + 5, w, altura, 7)
-          y += altura + 8
-        end
-
-        y += 2
-        texto('SIMBOLOGIA', x, y, 7, true)
-        caixa_texto("Porta de abrir: o vértice do V tracejado indica o lado da dobradiça.\n" \
-                    "Basculante: vértice para cima.\nPorta de correr: seta dupla.",
-                    x, y + 5, w, 24, 6.5)
-        y += 32
-
-        texto('NOTAS', x, y, 7, true)
-        caixa_texto("1. Medidas em milímetros.\n2. Conferir todas as medidas no local antes da produção.\n" \
-                    "3. Conferir pontos hidráulicos e elétricos com o projeto de instalações.",
-                    x, y + 5, w, 28, 6.5)
       end
     end
   end

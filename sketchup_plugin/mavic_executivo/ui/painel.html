@@ -769,23 +769,34 @@ function lerCaderno(){
 function receberPrevia(p){ S.previa = p; if (S.aba === 'caderno') render(); }
 
 function miniatura(f, i, p){
-  const cx = p.fw - p.margem - p.carimbo, x0 = p.margem + 4, y0 = p.margem + 4;
-  const caixas = f.vistas.map(v => `
+  const m = p.margem, x0 = m + 4, y0 = m + (p.cabecalho || 16) + 2, rod = p.rodape || 15, fw = p.fw, fh = p.fh;
+  const caixas = f.vistas.map(v => {
+    const x = x0 + v.x, y = y0 + v.y;
+    const ch = v.persp ? `<rect x="${x}" y="${y}" width="36" height="${v.h}" fill="#fff" stroke="#c9c9c2" stroke-width="0.5" stroke-dasharray="2 2"/>
+      <text x="${x + 18}" y="${y + v.h / 2}" font-size="5.5" text-anchor="middle" fill="#76766f">chamadas</text>` : '';
+    const vx = v.persp ? x + 40 : x, vw = v.persp ? v.w - 40 : v.w;
+    return `
     <g class="vista" data-cena="${esc(v.cena)}" onclick="sketchup.irCena(this.dataset.cena)">
-      <title>${esc(v.nome)} - clique para abrir a cena</title>
-      <rect x="${x0 + v.x}" y="${y0 + v.y}" width="${v.w}" height="${v.h}" fill="#e8edf4" stroke="#1f3a5f" stroke-width="0.8"/>
-      <text x="${x0 + v.x + v.w / 2}" y="${y0 + v.y + v.h / 2}" font-size="${Math.min(14, Math.max(7, v.w / 9))}" text-anchor="middle" dominant-baseline="middle" fill="#1f3a5f" font-weight="600">${esc(v.num)}</text>
-      <text x="${x0 + v.x}" y="${y0 + v.y + v.h + 8}" font-size="6.5" fill="#1d1d1b">${esc(v.nome)}${v.escala ? ' 1:' + v.escala : ''}</text>
-    </g>`).join('');
+      <title>${esc(v.nome)} - clique para abrir a cena</title>${ch}
+      <rect x="${vx}" y="${y}" width="${vw}" height="${v.h}" fill="${v.persp ? '#f1efe9' : '#e8edf4'}" stroke="#1f3a5f" stroke-width="0.6"/>
+      <text x="${vx + vw / 2}" y="${y + v.h / 2}" font-size="${Math.min(10, Math.max(5.5, vw / 12))}" text-anchor="middle" dominant-baseline="middle" fill="#1f3a5f">${v.persp ? '3D' : ''}</text>
+      <text x="${vx}" y="${y + v.h + 6}" font-size="6" font-weight="700" fill="#1d1d1b">${esc(v.nome)}</text>
+    </g>`;
+  }).join('');
+  const secoes = (f.secoes || []).map(sc => `<text x="${x0}" y="${y0 + sc.y + 5}" font-size="7.5" font-weight="700" fill="#c81e1e">${esc(sc.nome)}</text>`).join('');
+  const seps = (f.separadores || []).map(ys => `<line x1="${m}" x2="${fw - m}" y1="${y0 + ys}" y2="${y0 + ys}" stroke="#1d1d1b" stroke-width="0.6" stroke-dasharray="3 2"/>`).join('');
   return `
     <div class="card">
-      <div class="pcab"><h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4><span class="sub">${esc(f.escala_txt)}</span></div>
-      <svg viewBox="0 0 ${p.fw} ${p.fh}" style="width:100%;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:4px">
-        <rect x="${p.margem}" y="${p.margem}" width="${p.fw - 2 * p.margem}" height="${p.fh - 2 * p.margem}" fill="none" stroke="#1d1d1b" stroke-width="1"/>
-        <rect x="${cx}" y="${p.margem}" width="${p.carimbo}" height="${p.fh - 2 * p.margem}" fill="#f1f1ee" stroke="#1d1d1b" stroke-width="1"/>
-        <text x="${cx + 5}" y="${p.margem + 16}" font-size="12" font-weight="700" fill="#1d1d1b">MAVIC</text>
-        <text x="${cx + 5}" y="${p.margem + 26}" font-size="5.5" fill="#76766f">${esc(f.item_rot)}: ${esc(f.item)}</text>
-        ${caixas}
+      <div class="pcab"><h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4><span class="sub">${esc(f.escala_txt || '')}</span></div>
+      <svg viewBox="0 0 ${fw} ${fh}" style="width:100%;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:4px">
+        <rect x="${m}" y="${m}" width="${fw - 2 * m}" height="${fh - 2 * m}" fill="none" stroke="#1d1d1b" stroke-width="1"/>
+        <text x="${m + 4}" y="${m + 6}" font-size="5" fill="#1d1d1b">CONFERIR MEDIDAS NO LOCAL</text>
+        <rect x="${fw - m - 120}" y="${m}" width="120" height="${(p.cabecalho || 16) - 2}" fill="#d9d9d9"/>
+        <text x="${fw - m - 60}" y="${m + 9}" font-size="7" text-anchor="middle" fill="#1d1d1b">${esc(String(p.ambiente || '').toUpperCase())}</text>
+        <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="${rod}" fill="#ebebe8" stroke="#1d1d1b" stroke-width="0.5"/>
+        <text x="${m + 3}" y="${fh - m - rod + 9}" font-size="5.5" font-weight="700" fill="#1d1d1b">MAVIC</text>
+        <text x="${fw - m - 3}" y="${fh - m - rod + 9}" font-size="5.5" text-anchor="end" fill="#1d1d1b">PRANCHA ${String(i + 1).padStart(2, '0')}</text>
+        ${seps}${secoes}${caixas}
       </svg>
     </div>`;
 }

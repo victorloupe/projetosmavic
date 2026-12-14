@@ -89,14 +89,14 @@ module MAVIC
         ancora ||= Layout::FormattedText::ANCHOR_TYPE_TOP_LEFT
         t = add(Layout::FormattedText.new(str.to_s, Geom::Point2d.new(x * MM, y * MM), ancora))
         estilo(t) do |st|
-          st.text_size = tam
+          st.font_size = tam
           st.text_bold = negrito
         end
       end
 
       def self.caixa_texto(str, x, y, w, h, tam = 7)
         t = add(Layout::FormattedText.new(str.to_s, Geom::Bounds2d.new(x * MM, y * MM, w * MM, h * MM)))
-        estilo(t) { |st| st.text_size = tam }
+        estilo(t) { |st| st.font_size = tam }
       end
 
       def self.retangulo(x, y, w, h, traco = 0.5)

@@ -1,8 +1,8 @@
 {
-    "version": "0.7.0",
+    "version": "0.7.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "4410d789cdbeb72a82303a0ee82656d69693ab8fc20ff04ca446726184871070",
-    "changelog": "Painel mais visual e didático: vista da parede mostrando a altura de cada ponto, ícones, legenda de símbolos, pontos agrupados por ambiente, dicas de uso em cada aba e etapas guiadas na marcenaria.",
-    "mandatory": false,
+    "sha256": "66bf3e49a29b18d792d7283f303573ebaa2d7746029d86b83099fafde7c6025e",
+    "changelog": "Corrige o erro ao gerar o caderno no LayOut (tamanho do texto).",
+    "mandatory": true,
     "published_at": "2026-12-14"
 }

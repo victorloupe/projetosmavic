@@ -13,6 +13,7 @@ module MAVIC
     require File.join(PASTA, 'marcenaria')
     require File.join(PASTA, 'pontos_cenas')
     require File.join(PASTA, 'prancha')
+    require File.join(PASTA, 'bolinhas')
     require File.join(PASTA, 'painel')
     require File.join(PASTA, 'login')
     require File.join(PASTA, 'atualizador')
@@ -43,6 +44,7 @@ module MAVIC
       tb.add_item(cmd)
       tb.restore
 
+      Bolinhas.aplicar(Sketchup.active_model)
       Atualizador.iniciar
 
       file_loaded(__FILE__)

@@ -5,6 +5,7 @@ module MAVIC
   module Executivo
     module Painel
       def self.abrir
+        Bolinhas.aplicar(Sketchup.active_model)
         unless Sessao.logado?
           Login.abrir { Painel.abrir }
           return
@@ -45,8 +46,13 @@ module MAVIC
         @observados[m.guid] = true
       end
 
+      def self.dados_selecao
+        Marcenaria.info_selecao.merge('alvo' => Prancha.info_alvo,
+                                      'contagem' => Bolinhas.contagem(Marcenaria.movel_da_selecao))
+      end
+
       def self.enviar_selecao
-        enviar('receberSelecao', Marcenaria.info_selecao.merge('alvo' => Prancha.info_alvo))
+        enviar('receberSelecao', dados_selecao)
       end
 
       def self.visivel?
@@ -69,7 +75,9 @@ module MAVIC
                'pontos' => Pontos.lista,
                'tags' => tags,
                'funcoes' => Marcenaria::FUNCOES,
-               'selecao' => Marcenaria.info_selecao.merge('alvo' => Prancha.info_alvo),
+               'selecao' => dados_selecao,
+               'bolinhas' => Bolinhas.cfg,
+               'bolinhasOk' => Bolinhas.disponivel?,
                'prancha' => Prancha.config,
                'layout' => Prancha.disponivel?,
                'versao' => VERSION,
@@ -137,6 +145,13 @@ module MAVIC
 
         dlg.add_action_callback('verificarAtualizacao') { |_c| Atualizador.verificar_manual }
         dlg.add_action_callback('sair') { |_c| Login.sair }
+
+        dlg.add_action_callback('bolinhasCfg') { |_c, txt| Bolinhas.salvar_cfg(json(txt)) }
+
+        dlg.add_action_callback('selecionarFuncao') do |_c, funcao|
+          Bolinhas.selecionar(funcao.to_s)
+          enviar_selecao
+        end
 
         dlg.add_action_callback('localizar') { |_c, pid| Pontos.localizar(pid) }
 

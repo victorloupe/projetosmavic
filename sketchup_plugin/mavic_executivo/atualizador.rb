@@ -161,7 +161,7 @@ module MAVIC
           MAVIC::Executivo.send(:remove_const, :VERSION) rescue nil
           load nucleo
         end
-        %w[sessao biblioteca pontos ferramenta marcenaria pontos_cenas prancha painel login atualizador].each do |n|
+        %w[sessao biblioteca pontos ferramenta marcenaria pontos_cenas prancha bolinhas painel login atualizador].each do |n|
           arq = File.join(PASTA, "#{n}.rb")
           load arq if File.exist?(arq)
         end

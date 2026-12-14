@@ -139,6 +139,26 @@
   .fn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
   .fn:disabled{opacity:.45;cursor:default}
   .fn.limpar{grid-column:1 / -1;justify-content:center;color:var(--muted)}
+  .fn .bol{margin-left:auto}
+  .bol{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;color:#fff;font-size:9.5px;font-weight:700;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:none}
+  .bol.vazia{background:#fff !important;border:1.5px solid #96968c;box-shadow:none;min-width:12px;height:12px;padding:0}
+  .leg{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+  .leg-it{display:flex;align-items:center;gap:8px;padding:4px 4px;border-radius:6px}
+  .leg-it:hover{background:#fafaf8}
+  .leg-it .nm{flex:1;font-size:11.5px}
+  .leg-it .bol{min-width:24px}
+  .leg-it .qt{font-size:11px;color:var(--muted);min-width:44px;text-align:right}
+  .leg-it.zero{opacity:.45}
+  .leg-it .btn{padding:3px 7px;font-size:11px}
+  .chave{display:flex;align-items:center;gap:10px;cursor:pointer}
+  .chave input{display:none}
+  .chave .trilho2{width:32px;height:18px;border-radius:9px;background:#d4d4cd;position:relative;transition:background .15s;flex:none}
+  .chave .trilho2:after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+  .chave input:checked + .trilho2{background:var(--accent)}
+  .chave input:checked + .trilho2:after{left:16px}
+  .subops{display:flex;gap:14px;margin:6px 0 0 42px}
+  .subops label{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer}
+  .subops input{width:auto}
   .frente{display:flex;gap:10px;align-items:center;margin-top:6px}
   .mat{display:flex;align-items:center;gap:7px;margin-top:7px}
   .sw{width:22px;height:22px;border-radius:5px;border:1px solid var(--line);flex:none}
@@ -594,9 +614,46 @@ const DICA_FN = {
   fundo:'Painel do fundo do móvel',
   tamponamento:'Peça de acabamento que fecha as laterais ou o topo'
 };
+// Cor e letra de cada marcação: as mesmas das bolinhas desenhadas no modelo (bolinhas.rb)
+const FN_BOL = {caixaria:['120,113,100','C'], porta_esq:['37,99,235','P'], porta_dir:['124,58,237','P'], basculante:['13,148,136','B'],
+  correr:['22,163,74','CR'], gaveta:['234,88,12','G'], gavetao:['180,83,9','GV'], prateleira:['202,138,4','PR'], fundo:['100,116,139','F'], tamponamento:['190,24,93','T']};
+const bol = k => k ? `<span class="bol" style="background:rgb(${FN_BOL[k][0]})">${FN_BOL[k][1]}</span>` : '<span class="bol vazia"></span>';
 const FRENTES = [['-y','Frente para -Y (padrão SketchUp)'],['+y','Frente para +Y'],['-x','Frente para -X'],['+x','Frente para +X']];
 
 function receberSelecao(s){ S.selecao = s; if (S.aba === 'marcenaria') render(); }
+
+// Bolinhas no modelo: legenda, contagem e seleção por tipo
+function cartaoBolinhas(s, mv){
+  if (S.bolinhasOk === false) return `<div class="card"><div class="aviso" style="margin:0">${ico('info', 13)}<span>As bolinhas no modelo precisam do SketchUp 2023 ou mais novo.</span></div></div>`;
+  const b = S.bolinhas || {ligado:true, nomes:true, sem_marca:true};
+  const c = s.contagem || {};
+  const total = Object.values(c).reduce((a, n) => a + n, 0);
+  const marcadas = total - (c[''] || 0);
+  const linha = (k, nome) => {
+    const n = c[k || ''] || 0;
+    return `<div class="leg-it ${n ? '' : 'zero'}">${bol(k)}<span class="nm">${nome}</span><span class="qt">${n} peça${n === 1 ? '' : 's'}</span>
+      ${n && mv ? `<button class="btn" title="Selecionar estas peças no modelo" onclick="sketchup.selecionarFuncao('${k || ''}')">Selecionar</button>` : '<span style="width:70px"></span>'}</div>`;
+  };
+  const ck = (k, t) => `<label><input type="checkbox" ${b[k] ? 'checked' : ''} onchange="mudarBolinhas('${k}', this.checked)">${t}</label>`;
+  return `
+    <div class="card">
+      <label class="chave"><input type="checkbox" ${b.ligado ? 'checked' : ''} onchange="mudarBolinhas('ligado', this.checked)"><span class="trilho2"></span>
+        <span><b style="font-weight:600">Bolinhas no modelo</b><small class="sub" style="display:block">Mostra em cada peça o que ela é e o lado das dobradiças</small></span></label>
+      ${b.ligado ? `<div class="subops">${ck('nomes', 'Nomes ao lado')}${ck('sem_marca', 'Peças sem marcação')}</div>` : ''}
+      <div class="sec" style="margin:12px 2px 2px">${mv ? 'Peças deste móvel' : 'Peças de todos os móveis'}<span class="cont">${total ? `${marcadas} de ${total} marcadas` : ''}</span></div>
+      ${total ? `<div style="height:5px;background:var(--line2);border-radius:3px;overflow:hidden;margin:4px 2px 2px"><div style="height:100%;width:${Math.round(marcadas / total * 100)}%;background:var(--ok)"></div></div>` : ''}
+      <div class="leg">
+        ${Object.keys(ROT_FN).map(k => linha(k, ROT_FN[k])).join('')}
+        ${linha('', 'Sem marcação')}
+      </div>
+      <div class="aviso">${ico('info', 13)}<span>Nas portas, a <b>linha grossa</b> mostra a borda das dobradiças (lado que fica preso). No basculante ela fica em cima; na porta de correr aparecem setas para os dois lados.${mv ? '' : ' Selecione um móvel para poder selecionar as peças por tipo.'}</span></div>
+    </div>`;
+}
+function mudarBolinhas(k, v){
+  S.bolinhas = Object.assign({ligado:true, nomes:true, sem_marca:true}, S.bolinhas, {[k]: v});
+  sketchup.bolinhasCfg(JSON.stringify(S.bolinhas));
+  render();
+}
 function receberMateriais(l){ S.mats = l; if (S.aba === 'marcenaria') render(); }
 
 // Vista de cima do móvel com a seta da frente
@@ -643,7 +700,7 @@ function telaMarcenaria(){
 
   const temSel = s.n > 0;
   const botoes = Object.keys(ROT_FN).map(k => `
-    <button class="fn ${s.funcoes.includes(k) ? 'on' : ''}" title="${esc(DICA_FN[k])}" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('${k}')">${fnIco(k)}${ROT_FN[k]}</button>`).join('')
+    <button class="fn ${s.funcoes.includes(k) ? 'on' : ''}" title="${esc(DICA_FN[k])}" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('${k}')">${fnIco(k)}${ROT_FN[k]}${bol(k)}</button>`).join('')
     + `<button class="fn limpar" title="Tira a marcação das peças selecionadas" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('limpar')">${fnIco('limpar')}Limpar marcação</button>`;
 
   let mats = '';
@@ -657,6 +714,7 @@ function telaMarcenaria(){
 
   const chk = (k, t, d) => `<label class="chk"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked"><span>${t}<small>${d}</small></span></label>`;
   const e1 = mv ? 'feita' : 'atual', e2 = mv ? 'atual' : '';
+  const bolinhas = cartaoBolinhas(s, mv);
 
   return `
     ${guia('marcenaria', 'Como gerar o executivo de um móvel', [['armario', '1. Defina', 'o grupo do móvel'], ['click', '2. Marque', 'portas, gavetas e peças'], ['folhas', '3. Gere', 'vistas, cotas e legendas']])}
@@ -666,7 +724,8 @@ function telaMarcenaria(){
         <div class="status ${temSel ? 'ok' : ''}">${ico(temSel ? 'check' : 'click', 13)}${temSel ? `${s.n} peça(s) selecionada(s): escolha abaixo` : 'Nenhuma peça selecionada'}</div>
         <div class="grade">${botoes}</div>
         <div class="aviso">${ico('info', 13)}<span>Dobradiça esquerda/direita é sempre olhando o móvel de frente. Portas e frentes vão para a tag “MAVIC - Portas e frentes”.</span></div>
-      </div>`)}
+      </div>
+      ${bolinhas}`)}
     ${etapa(3, '', 'Descrever os materiais', 'Os nomes que você escrever aqui viram as legendas do executivo.', `
       <div class="card">
         <button class="btn" onclick="sketchup.lerMateriais()">${ico('refresh')}Ler materiais do móvel</button>

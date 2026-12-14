@@ -5,7 +5,14 @@ module MAVIC
   module Executivo
     module Painel
       def self.abrir
-        Bolinhas.aplicar(Sketchup.active_model)
+        abrir_painel
+      rescue StandardError, ScriptError => e
+        puts "[MAVIC Executivo] Erro ao abrir o painel: #{e.class}: #{e.message}\n#{(e.backtrace || []).first(5).join("\n")}"
+        UI.messagebox("Não foi possível abrir o MAVIC Executivo:\n#{e.message}\n\nFeche e abra o SketchUp. Se continuar, mande um print desta mensagem.")
+      end
+
+      def self.abrir_painel
+        Bolinhas.aplicar(Sketchup.active_model) if defined?(Bolinhas)
         unless Sessao.logado?
           Login.abrir { Painel.abrir }
           return
@@ -48,7 +55,7 @@ module MAVIC
 
       def self.dados_selecao
         Marcenaria.info_selecao.merge('alvo' => Prancha.info_alvo,
-                                      'contagem' => Bolinhas.contagem(Marcenaria.movel_da_selecao))
+                                      'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(Marcenaria.movel_da_selecao) : {})
       end
 
       def self.enviar_selecao
@@ -76,8 +83,8 @@ module MAVIC
                'tags' => tags,
                'funcoes' => Marcenaria::FUNCOES,
                'selecao' => dados_selecao,
-               'bolinhas' => Bolinhas.cfg,
-               'bolinhasOk' => Bolinhas.disponivel?,
+               'bolinhas' => defined?(Bolinhas) ? Bolinhas.cfg : {},
+               'bolinhasOk' => defined?(Bolinhas) ? Bolinhas.disponivel? : false,
                'prancha' => Prancha.config,
                'layout' => Prancha.disponivel?,
                'versao' => VERSION,

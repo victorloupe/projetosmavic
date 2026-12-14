@@ -1,8 +1,8 @@
 {
-    "version": "0.8.0",
+    "version": "0.8.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "a91de8c4fc3b2f6056d9177d5db0af3f6a8e17f1261e9a23e06eeccea4d1659c",
-    "changelog": "Bolinhas no modelo: cada peça do móvel mostra o que foi marcada (gaveta, porta, basculante...) e a borda das dobradiças. Contagem por tipo e botão para selecionar as peças de cada tipo.",
+    "sha256": "0d446a55366bf2d9b24737fd2ec3522675bde8741999c01bbb88459027b1b754",
+    "changelog": "Botão Atualizar no topo do painel. Corrige o painel que não abria depois da atualização automática.",
     "mandatory": false,
     "published_at": "2026-12-14"
 }

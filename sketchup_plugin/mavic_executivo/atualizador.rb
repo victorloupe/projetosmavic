@@ -146,6 +146,7 @@ module MAVIC
           @nova_versao = nil
           Painel.avisar_versao if defined?(Painel) && Painel.respond_to?(:avisar_versao)
           msg = "MAVIC Executivo atualizado para v#{st[:versao]}."
+          msg += "\n\nFeche e abra o SketchUp para terminar a atualização." if @recarregar_falhou
           msg += "\n\nNovidades:\n#{st[:novidades]}" unless st[:novidades].empty?
           UI.messagebox(msg)
         else
@@ -155,15 +156,25 @@ module MAVIC
 
       # Recarrega os arquivos já carregados para a versão nova valer sem reiniciar
       def self.recarregar
+        @recarregar_falhou = false
         raiz = File.dirname(PASTA)
         nucleo = File.join(raiz, 'mavic_executivo.rb')
         if File.exist?(nucleo)
           MAVIC::Executivo.send(:remove_const, :VERSION) rescue nil
           load nucleo
         end
-        %w[sessao biblioteca pontos ferramenta marcenaria pontos_cenas prancha bolinhas painel login atualizador].each do |n|
+        # Todos os arquivos do plugin, inclusive os que a versão nova acrescentou
+        # (o main.rb fica de fora: ele só cria menu e barra, que já existem).
+        arquivos = Dir.glob(File.join(PASTA, '*.rb')).map { |f| File.basename(f, '.rb') } - %w[main atualizador]
+        primeiro = %w[sessao biblioteca]
+        (primeiro + (arquivos - primeiro).sort + %w[atualizador]).each do |n|
           arq = File.join(PASTA, "#{n}.rb")
-          load arq if File.exist?(arq)
+          begin
+            load arq if File.exist?(arq)
+          rescue StandardError, ScriptError => e
+            puts "[MAVIC Executivo] Erro ao recarregar #{n}.rb: #{e.message}"
+            @recarregar_falhou = true
+          end
         end
         Painel.recarregar_html if defined?(Painel) && Painel.respond_to?(:recarregar_html)
       rescue => e

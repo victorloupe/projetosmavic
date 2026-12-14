@@ -13,13 +13,17 @@
   body{margin:0;font:12.5px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--txt);background:var(--bg)}
   header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 12px 0;border-bottom:1px solid var(--line)}
   .marca{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
-  .marca b{font-size:14px;letter-spacing:.06em}
+  .marca b{font-size:14px;letter-spacing:.06em;white-space:nowrap}
   .marca span{color:var(--muted);font-size:11px}
-  .nova-versao{display:none;margin-left:auto;border:1px solid currentColor;background:none;color:var(--warn);font:inherit;font-size:11px;padding:2px 8px;border-radius:10px;cursor:pointer}
-  .nova-versao.on{display:inline-block}
-  .conta{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
-  .conta:hover{color:var(--txt);text-decoration:underline}
-  .nova-versao.on + .conta{margin-left:8px}
+  .marca{align-items:center}
+  .atualizar{margin-left:auto;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;color:var(--txt);font:inherit;font-size:11px;padding:3px 9px;border-radius:12px;cursor:pointer;white-space:nowrap}
+  .atualizar:hover{border-color:var(--accent);color:var(--accent)}
+  .atualizar.nova{background:var(--warn);border-color:var(--warn);color:#fff;font-weight:600}
+  .atualizar.nova:hover{opacity:.9;color:#fff}
+  .atualizar.girando svg{animation:girar 1s linear infinite}
+  @keyframes girar{to{transform:rotate(360deg)}}
+  .conta{border:0;background:none;color:var(--muted);font:inherit;cursor:pointer;padding:3px;border-radius:50%;display:grid;place-items:center}
+  .conta:hover{color:var(--accent);background:var(--accent-soft)}
   nav{display:flex;gap:2px}
   nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:6px 2px 7px;font:inherit;font-size:11px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;min-width:0}
   nav button svg{opacity:.8}
@@ -179,7 +183,7 @@
 </head>
 <body>
 <header>
-  <div class="marca"><b>MAVIC EXECUTIVO</b><span id="versao"></span><button type="button" id="novaVersao" class="nova-versao" onclick="sketchup.verificarAtualizacao()"></button><button type="button" id="conta" class="conta" onclick="sketchup.sair()" title="Sair da conta"></button></div>
+  <div class="marca"><b>MAVIC EXECUTIVO</b><span id="versao"></span><button type="button" id="btnAtualizar" class="atualizar" onclick="verificarAtualizacao()" title="Procurar versão nova do plugin"></button><button type="button" id="conta" class="conta" onclick="sketchup.sair()" title="Sair da conta"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></div>
   <nav id="abas"></nav>
 </header>
 <div class="banner" id="banner">
@@ -317,11 +321,19 @@ function elevacao(itens){
 // ================= mensagens do SketchUp =================
 function receberVersao(d){
   document.getElementById('versao').textContent = d.versao ? 'v' + d.versao : '';
-  const b = document.getElementById('novaVersao');
-  b.classList.toggle('on', !!d.novaVersao);
-  b.textContent = d.novaVersao ? 'Atualizar para v' + d.novaVersao : '';
-  b.title = 'Baixar e instalar a versão nova';
-  if (d.email !== undefined) document.getElementById('conta').textContent = d.email ? d.email + ' · sair' : '';
+  const b = document.getElementById('btnAtualizar');
+  b.classList.remove('girando');
+  b.classList.toggle('nova', !!d.novaVersao);
+  b.innerHTML = ico('refresh', 12) + (d.novaVersao ? 'Instalar v' + d.novaVersao : 'Atualizar');
+  b.title = d.novaVersao ? 'Baixar e instalar a versão nova' : 'Procurar versão nova do plugin';
+  if (d.email !== undefined) document.getElementById('conta').title = d.email ? `${d.email}: clique para sair da conta` : 'Sair da conta';
+}
+function verificarAtualizacao(){
+  const b = document.getElementById('btnAtualizar');
+  b.classList.add('girando');
+  b.innerHTML = ico('refresh', 12) + 'Procurando…';
+  sketchup.verificarAtualizacao();
+  setTimeout(() => { if (b.classList.contains('girando')) { b.classList.remove('girando'); b.innerHTML = ico('refresh', 12) + 'Atualizar'; } }, 15000);
 }
 function receberEstado(d){ Object.assign(S, d); receberVersao(d); render(); }
 function receberPontos(p){ S.pontos = p; if (S.aba === 'projeto') render(); }

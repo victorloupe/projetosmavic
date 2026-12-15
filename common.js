@@ -2652,14 +2652,6 @@ function injectMobileMoreSheet() {
           </div>
         </button>
 
-        <button type="button" class="more-sheet-card" onclick="triggerHaptic('light');closeMobileMoreSheet();openPluginModal()">
-          <div class="more-card-icon" style="color:#8b5e34;background:rgba(139,94,52,0.12)"><i class="bi bi-plugin"></i></div>
-          <div class="more-card-info">
-            <div class="more-card-title">Plugin SketchUp</div>
-            <div class="more-card-desc">MAVIC Executivo</div>
-          </div>
-        </button>
-
         <button type="button" class="more-sheet-card" onclick="triggerHaptic('light');closeMobileMoreSheet();openArchiveModal()">
           <div class="more-card-icon" style="color:#64748b;background:rgba(100,116,139,0.12)"><i class="bi bi-archive"></i></div>
           <div class="more-card-info">

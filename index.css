@@ -3318,6 +3318,7 @@ body:has(.overlay.open) {
   /* Limpa o cabeçalho no mobile: oculta botões redundantes que já estão no menu Mais */
   .nav button[onclick*="openArchiveModal"],
   .nav button[onclick*="openSettings"],
+  .nav #pluginNavBtn,
   .nav .btn-logout {
     display: none !important;
   }

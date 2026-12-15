@@ -25,11 +25,12 @@ module MAVIC
           dialog_title: 'MAVIC Executivo',
           preferences_key: 'MAVIC_Executivo_Painel',
           scrollable: true, resizable: true,
-          width: 380, height: 680, min_width: 320, min_height: 420,
+          width: 400, height: 720, min_width: 340, min_height: 460,
           style: UI::HtmlDialog::STYLE_DIALOG
         )
         @dlg.set_file(File.join(PASTA, 'ui', 'painel.html'))
         registrar(@dlg)
+        observar_app
         observar_selecao
         @dlg.show
       end
@@ -44,18 +45,42 @@ module MAVIC
         end
       end
 
+      class ObservadorApp < Sketchup::AppObserver
+        def onNewModel(_model)
+          Painel.ao_trocar_modelo
+        end
+
+        def onOpenModel(_model)
+          Painel.ao_trocar_modelo
+        end
+      end
+
+      def self.observar_app
+        return if @app_obs
+        @app_obs = ObservadorApp.new
+        Sketchup.add_observer(@app_obs)
+      end
+
+      def self.ao_trocar_modelo
+        observar_selecao
+        UI.start_timer(0.2, false) { enviar_estado if visivel? }
+      end
+
       def self.observar_selecao
         @observados ||= {}
         @obs ||= ObservadorSelecao.new
         m = Sketchup.active_model
+        return unless m
         return if @observados[m.guid]
         m.selection.add_observer(@obs)
         @observados[m.guid] = true
       end
 
       def self.dados_selecao
-        Marcenaria.info_selecao.merge('alvo' => Prancha.info_alvo,
-                                      'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(Marcenaria.movel_da_selecao) : {})
+        Marcenaria.info_selecao.merge(
+          'alvo' => Prancha.info_alvo,
+          'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(Marcenaria.movel_da_selecao) : {}
+        )
       end
 
       def self.enviar_selecao
@@ -72,6 +97,7 @@ module MAVIC
       end
 
       def self.enviar_estado
+        observar_selecao
         tipos = Biblioteca::TIPOS.map do |k, t|
           [k, { 'nome' => t['nome'], 'sigla' => t['sigla'], 'cat' => t['cat'], 'cor' => t['cor'], 'forma' => t['forma'] }]
         end.to_h
@@ -86,6 +112,7 @@ module MAVIC
                'bolinhas' => defined?(Bolinhas) ? Bolinhas.cfg : {},
                'bolinhasOk' => defined?(Bolinhas) ? Bolinhas.disponivel? : false,
                'prancha' => Prancha.config,
+               'limpeza' => defined?(Limpeza) ? Limpeza.resumo : {},
                'layout' => Prancha.disponivel?,
                'versao' => VERSION,
                'email' => Sessao.email,
@@ -108,6 +135,7 @@ module MAVIC
 
       def self.enviar_pontos
         enviar('receberPontos', Pontos.lista)
+        enviar('receberLimpeza', Limpeza.resumo) if defined?(Limpeza)
       end
 
       def self.ferramenta(nome)
@@ -115,9 +143,12 @@ module MAVIC
       end
 
       def self.tags
-        [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ].map do |n|
-          t = Sketchup.active_model.layers[n]
-          { 'nome' => n, 'visivel' => t ? t.visible? : true }
+        m = Sketchup.active_model
+        base = [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ]
+        extras = ([Marcenaria::TAG_FRENTES] + Marcenaria::TAGS_GERADAS).select { |n| m.layers[n] }
+        (base + extras).map do |n|
+          t = m.layers[n]
+          { 'nome' => n, 'visivel' => t ? t.visible? : true, 'grupo' => base.include?(n) ? 'pontos' : 'marcenaria' }
         end
       end
 
@@ -153,10 +184,10 @@ module MAVIC
         dlg.add_action_callback('verificarAtualizacao') { |_c| Atualizador.verificar_manual }
         dlg.add_action_callback('sair') { |_c| Login.sair }
 
-        dlg.add_action_callback('bolinhasCfg') { |_c, txt| Bolinhas.salvar_cfg(json(txt)) }
+        dlg.add_action_callback('bolinhasCfg') { |_c, txt| Bolinhas.salvar_cfg(json(txt)) if defined?(Bolinhas) }
 
         dlg.add_action_callback('selecionarFuncao') do |_c, funcao|
-          Bolinhas.selecionar(funcao.to_s)
+          Bolinhas.selecionar(funcao.to_s) if defined?(Bolinhas)
           enviar_selecao
         end
 
@@ -181,21 +212,29 @@ module MAVIC
 
         dlg.add_action_callback('definirMovel') do |_c, txt|
           Marcenaria.definir_movel(json(txt))
-          enviar_selecao
+          enviar_estado
         end
 
         dlg.add_action_callback('configMovel') do |_c, txt|
           Marcenaria.configurar_movel(json(txt))
+          enviar_estado
+        end
+
+        dlg.add_action_callback('localizarMovel') do |_c, pid|
+          Marcenaria.localizar_movel(pid)
           enviar_selecao
         end
 
         dlg.add_action_callback('marcar') do |_c, funcao|
           Marcenaria.marcar(funcao.to_s)
           enviar_selecao
+          enviar('receberLimpeza', Limpeza.resumo) if defined?(Limpeza)
         end
 
-        dlg.add_action_callback('lerMateriais') do |_c|
-          lista = Marcenaria.lista_materiais
+        dlg.add_action_callback('lerMateriais') do |_c, txt|
+          opts = (txt && !txt.to_s.empty?) ? (json(txt) rescue {}) : {}
+          so_marcadas = opts.key?('so_marcadas') ? (opts['so_marcadas'] ? true : false) : true
+          lista = Marcenaria.lista_materiais(Marcenaria.movel_da_selecao, so_marcadas: so_marcadas)
           if lista
             enviar('receberMateriais', lista)
           else
@@ -209,12 +248,26 @@ module MAVIC
 
         dlg.add_action_callback('gerar') do |_c, txt|
           Marcenaria.gerar(json(txt))
-          enviar_selecao
+          enviar_estado
         end
 
+        # ---- limpeza ----
+        dlg.add_action_callback('limpar') do |_c, modo|
+          Limpeza.executar(modo.to_s)
+          enviar_estado
+        end
+
+        dlg.add_action_callback('limparMovel') do |_c, txt|
+          d = json(txt) rescue {}
+          mv = d['pid'] ? Marcenaria.por_pid(d['pid']) : Marcenaria.movel_da_selecao
+          Limpeza.limpar_movel(mv, desmarcar: d['desmarcar'] ? true : false)
+          enviar_estado
+        end
+
+        # ---- caderno ----
         dlg.add_action_callback('gerarPrancha') do |_c, txt|
           Prancha.gerar(json(txt))
-          enviar_selecao
+          enviar_estado
         end
 
         dlg.add_action_callback('previa') do |_c, txt|

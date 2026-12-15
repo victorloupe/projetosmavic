@@ -88,8 +88,10 @@ module MAVIC
         ents.each do |e|
           next unless inst?(e)
           next if Marcenaria.gerado?(e) || e.hidden?
+          fn = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+          next if fn == 'ignorar'
           t = tr * e.transformation
-          if e.get_attribute(Marcenaria::DICT_PECA, 'funcao') || !Marcenaria.tem_filhos?(e)
+          if fn || !Marcenaria.tem_filhos?(e)
             out << [e, t]
           else
             pecas_mundo(e.definition.entities, e.equal?(ativo) ? Geom::Transformation.new : t, ativo, out, nivel + 1)

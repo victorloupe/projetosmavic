@@ -26,16 +26,17 @@ module MAVIC
       POL_MM = 25.4
 
       FUNCOES = {
-        'caixaria'     => { 'nome' => 'Caixaria',                    'grupo' => 'Caixaria',          'frente' => false, 'texto' => nil },
-        'porta_esq'    => { 'nome' => 'Porta de abrir - dobradiça esq.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA DE ABRIR' },
-        'porta_dir'    => { 'nome' => 'Porta de abrir - dobradiça dir.', 'grupo' => 'Portas',        'frente' => true,  'texto' => 'PORTA DE ABRIR' },
-        'basculante'   => { 'nome' => 'Porta basculante',            'grupo' => 'Portas',            'frente' => true,  'texto' => 'BASCULANTE' },
-        'correr'       => { 'nome' => 'Porta de correr',             'grupo' => 'Portas de correr',  'frente' => true,  'texto' => 'PORTA DE CORRER' },
-        'gaveta'       => { 'nome' => 'Gaveta',                      'grupo' => 'Frentes de gaveta', 'frente' => true,  'texto' => 'GAVETA' },
-        'gavetao'      => { 'nome' => 'Gavetão',                     'grupo' => 'Frentes de gaveta', 'frente' => true,  'texto' => 'GAVETÃO' },
-        'prateleira'   => { 'nome' => 'Prateleira',                  'grupo' => 'Prateleiras',       'frente' => false, 'texto' => nil },
-        'fundo'        => { 'nome' => 'Fundo',                       'grupo' => 'Fundo',             'frente' => false, 'texto' => nil },
-        'tamponamento' => { 'nome' => 'Tamponamento',                'grupo' => 'Tamponamento',      'frente' => false, 'texto' => nil }
+        'caixaria'     => { 'nome' => 'Caixaria',                        'grupo' => 'Caixaria',          'frente' => false, 'texto' => nil },
+        'porta_esq'    => { 'nome' => 'Porta de abrir - dobradiça esq.', 'grupo' => 'Portas',            'frente' => true,  'texto' => 'PORTA DE ABRIR' },
+        'porta_dir'    => { 'nome' => 'Porta de abrir - dobradiça dir.', 'grupo' => 'Portas',            'frente' => true,  'texto' => 'PORTA DE ABRIR' },
+        'basculante'   => { 'nome' => 'Porta basculante',                'grupo' => 'Portas',            'frente' => true,  'texto' => 'BASCULANTE' },
+        'correr'       => { 'nome' => 'Porta de correr',                 'grupo' => 'Portas de correr',  'frente' => true,  'texto' => 'PORTA DE CORRER' },
+        'gaveta'       => { 'nome' => 'Gaveta',                          'grupo' => 'Frentes de gaveta', 'frente' => true,  'texto' => 'GAVETA' },
+        'gavetao'      => { 'nome' => 'Gavetão',                         'grupo' => 'Frentes de gaveta', 'frente' => true,  'texto' => 'GAVETÃO' },
+        'prateleira'   => { 'nome' => 'Prateleira',                      'grupo' => 'Prateleiras',       'frente' => false, 'texto' => nil },
+        'fundo'        => { 'nome' => 'Fundo',                           'grupo' => 'Fundo',             'frente' => false, 'texto' => nil },
+        'tamponamento' => { 'nome' => 'Tamponamento',                    'grupo' => 'Tamponamento',      'frente' => false, 'texto' => nil },
+        'ignorar'      => { 'nome' => 'Ignorar (TV, decoração, etc.)',   'grupo' => 'Ignorar',           'frente' => false, 'texto' => nil }
       }.freeze
 
       # direção "para dentro do móvel", a partir da frente
@@ -84,25 +85,54 @@ module MAVIC
       end
 
       def self.dados_movel(m)
+        cenas = JSON.parse(m.get_attribute(DICT_MOVEL, 'cenas') || '[]') rescue []
+        cenas_exist = cenas.count { |n| model.pages[n] }
+        tem_gerados = defn(m).entities.any? { |e| e.valid? && gerado?(e) }
         {
+          'pid'      => m.persistent_id,
           'nome'     => m.get_attribute(DICT_MOVEL, 'nome').to_s,
           'frente'   => m.get_attribute(DICT_MOVEL, 'frente') || '-y',
-          'inverter' => m.get_attribute(DICT_MOVEL, 'inverter') ? true : false
+          'inverter' => m.get_attribute(DICT_MOVEL, 'inverter') ? true : false,
+          'cenas'    => cenas_exist,
+          'gerados'  => tem_gerados
         }
+      end
+
+      def self.listar_moveis
+        buscar_moveis(model.entities).map { |mv| dados_movel(mv) }
+                                     .sort_by { |d| d['nome'].downcase }
+      rescue StandardError
+        []
+      end
+
+      def self.por_pid(pid)
+        e = model.find_entity_by_persistent_id(pid.to_i)
+        e && e.valid? && inst?(e) ? e : nil
+      end
+
+      def self.localizar_movel(pid)
+        e = por_pid(pid)
+        return unless e
+        m = model
+        20.times { break unless m.active_path; m.close_active }
+        m.selection.clear
+        m.selection.add(e)
+        m.active_view.zoom(e)
       end
 
       def self.info_selecao
         sel = model.selection.to_a.select { |e| inst?(e) }
         movel = movel_da_selecao
         {
-          'n'            => sel.count { |e| !e.get_attribute(DICT_MOVEL, 'nome') },
-          'movel'        => movel ? dados_movel(movel) : nil,
-          'pode_definir' => sel.size == 1 && !sel[0].get_attribute(DICT_MOVEL, 'nome'),
+          'n'             => sel.count { |e| !e.get_attribute(DICT_MOVEL, 'nome') },
+          'movel'         => movel ? dados_movel(movel) : nil,
+          'moveis'        => listar_moveis,
+          'pode_definir'  => sel.size == 1 && !sel[0].get_attribute(DICT_MOVEL, 'nome'),
           'nome_sugerido' => sel.size == 1 ? sel[0].name.to_s : '',
-          'funcoes'      => sel.map { |e| e.get_attribute(DICT_PECA, 'funcao') }.compact.uniq
+          'funcoes'       => sel.map { |e| e.get_attribute(DICT_PECA, 'funcao') }.compact.uniq
         }
       rescue StandardError
-        { 'n' => 0, 'movel' => nil, 'pode_definir' => false, 'funcoes' => [] }
+        { 'n' => 0, 'movel' => nil, 'moveis' => [], 'pode_definir' => false, 'funcoes' => [] }
       end
 
       def self.definir_movel(d)
@@ -112,7 +142,9 @@ module MAVIC
         nome = d['nome'].to_s.strip
         nome = 'Móvel' if nome.empty?
         model.start_operation('MAVIC - Definir móvel', true)
-        m.make_unique if m.is_a?(Sketchup::Group) && m.respond_to?(:make_unique)
+        if m.respond_to?(:make_unique) && (m.is_a?(Sketchup::Group) || m.definition.count_used_instances > 1)
+          m.make_unique
+        end
         m.set_attribute(DICT_MOVEL, 'nome', nome)
         m.set_attribute(DICT_MOVEL, 'frente', FRENTES.key?(d['frente']) ? d['frente'] : '-y')
         m.set_attribute(DICT_MOVEL, 'inverter', d['inverter'] ? true : false)
@@ -175,14 +207,16 @@ module MAVIC
         defn(e).entities.any? { |c| inst?(c) && !gerado?(c) }
       end
 
-      # Peça = instância marcada ou instância sem sub-instâncias
+      # Peça = instância marcada ou instância sem sub-instâncias (pula ignoradas)
       def self.pecas(ents, tr, out = [], nivel = 0)
         return out if nivel > 10
         ents.each do |e|
           next unless inst?(e)
           next if gerado?(e) || e.hidden?
+          fn = e.get_attribute(DICT_PECA, 'funcao')
+          next if fn == 'ignorar'
           t = tr * e.transformation
-          if e.get_attribute(DICT_PECA, 'funcao') || !tem_filhos?(e)
+          if fn || !tem_filhos?(e)
             out << [e, t]
           else
             pecas(defn(e).entities, t, out, nivel + 1)
@@ -203,7 +237,7 @@ module MAVIC
           if x.is_a?(Sketchup::Face)
             mat = x.material || herdado
             areas[mat] += x.area if mat
-          elsif inst?(x) && nivel < 3 && !gerado?(x)
+          elsif inst?(x) && nivel < 3 && !gerado?(x) && x.get_attribute(DICT_PECA, 'funcao') != 'ignorar'
             somar_areas(defn(x).entities, areas, x.material || herdado, nivel + 1)
           end
         end
@@ -218,16 +252,22 @@ module MAVIC
 
       def self.espessura(e, bb)
         return nil if tem_filhos?(e)
-        [bb.width, bb.height, bb.depth].map { |x| x.to_f * POL_MM }.min.round
+        mm = [bb.width, bb.height, bb.depth].map { |x| x.to_f * POL_MM }.min.round
+        mm > 0 ? mm : nil
       end
 
-      def self.ler_pecas(movel)
+      def self.ler_pecas(movel, so_marcadas: false)
         tf = quadro(dados_movel(movel)['frente'])
         inv = tf.inverse
-        pecas(defn(movel).entities, Geom::Transformation.new).map do |e, t|
+        todas = pecas(defn(movel).entities, Geom::Transformation.new).map do |e, t|
           bb = caixa(e, inv * t)
           { 'e' => e, 'bb' => bb, 'f' => e.get_attribute(DICT_PECA, 'funcao') }
         end
+        if so_marcadas
+          marcadas = todas.select { |x| x['f'] && x['f'] != 'ignorar' }
+          return marcadas unless marcadas.empty?
+        end
+        todas
       end
 
       # ---------------- materiais ----------------
@@ -238,29 +278,49 @@ module MAVIC
         {}
       end
 
-      def self.salvar_materiais(h)
-        atual = materiais_cfg.merge(h)
-        model.set_attribute(DICT_CFG, 'materiais', JSON.generate(atual))
+      def self.materiais_ocultos
+        txt = model.get_attribute(DICT_CFG, 'materiais_ocultos')
+        txt ? JSON.parse(txt) : []
+      rescue StandardError
+        []
       end
 
-      def self.lista_materiais(movel = movel_da_selecao)
+      def self.salvar_materiais(d)
+        if d.is_a?(Hash) && (d.key?('desc') || d.key?('ocultos'))
+          desc = d['desc'] || {}
+          ocultos = d['ocultos']
+          atual = materiais_cfg.merge(desc)
+          model.set_attribute(DICT_CFG, 'materiais', JSON.generate(atual))
+          model.set_attribute(DICT_CFG, 'materiais_ocultos', JSON.generate(ocultos)) if ocultos.is_a?(Array)
+        else
+          atual = materiais_cfg.merge(d || {})
+          model.set_attribute(DICT_CFG, 'materiais', JSON.generate(atual))
+        end
+      end
+
+      def self.lista_materiais(movel = movel_da_selecao, so_marcadas: true)
         return nil unless movel
         cfg = materiais_cfg
+        ocultos = materiais_ocultos
         mats = {}
-        ler_pecas(movel).each do |x|
+        ler_pecas(movel, so_marcadas: so_marcadas).each do |x|
           mat = material_de(x['e'])
           next unless mat
           item = mats[mat.name] ||= {
-            'nome' => mat.name, 'exibicao' => mat.display_name,
-            'desc' => cfg[mat.name] || mat.display_name,
-            'cor' => [mat.color.red, mat.color.green, mat.color.blue],
-            'esps' => [], 'qtd' => 0
+            'nome'     => mat.name,
+            'exibicao' => mat.display_name,
+            'desc'     => cfg[mat.name] || mat.display_name,
+            'cor'      => [mat.color.red, mat.color.green, mat.color.blue],
+            'esps'     => [],
+            'qtd'      => 0,
+            'ativo'    => !ocultos.include?(mat.name)
           }
           item['qtd'] += 1
           esp = espessura(x['e'], x['bb'])
-          item['esps'] << esp if esp && !item['esps'].include?(esp)
+          item['esps'] << esp if esp && esp >= 3 && esp <= 120 && !item['esps'].include?(esp)
         end
         mats.values.each { |m| m['esps'].sort! }
+        mats.values.sort_by { |m| [-m['qtd'], m['exibicao'].downcase] }
       end
 
       # ---------------- gerar ----------------
@@ -285,7 +345,7 @@ module MAVIC
         nomes = JSON.parse(movel.get_attribute(DICT_MOVEL, 'cenas') || '[]') rescue []
         nomes.each do |n|
           pg = model.pages[n]
-          model.pages.erase(pg) if pg
+          model.pages.erase(pg) if pg && pg.valid?
         end
       end
 
@@ -306,14 +366,15 @@ module MAVIC
         end
       end
 
-      def self.unicos(vals)
+      def self.unicos(vals, tol = 8.mm)
         out = []
-        vals.map(&:to_f).sort.each { |v| out << v if out.empty? || (v - out.last) > 1.mm.to_f }
+        tol_f = tol.to_f
+        vals.map(&:to_f).sort.each { |v| out << v if out.empty? || (v - out.last) > tol_f }
         out
       end
 
       def self.dim(ents, a, b, off)
-        return if a.distance(b) < 1.mm
+        return if a.distance(b) < 5.mm
         ents.add_dimension_linear(a, b, off)
       end
 
@@ -335,10 +396,11 @@ module MAVIC
         nome = cfg['nome']
         tf = quadro(cfg['frente'])
         ents = defn(movel).entities
+        so_marcadas = opts.key?('so_marcadas') ? (opts['so_marcadas'] ? true : false) : true
 
         m.start_operation('MAVIC - Gerar executivo', true)
         limpar_gerados(movel)
-        lista = ler_pecas(movel)
+        lista = ler_pecas(movel, so_marcadas: so_marcadas)
         if lista.empty?
           m.abort_operation
           UI.messagebox('O móvel não tem peças (grupos ou componentes) dentro dele.')
@@ -362,7 +424,7 @@ module MAVIC
         m.selection.clear
         m.selection.add(movel) if caminho.size == 1
         unless nomes.empty? || opts['silencioso']
-          UI.messagebox("Executivo gerado: #{nome}\n#{nomes.size} cenas criadas.")
+          UI.messagebox("Executivo gerado: #{nome}\n#{nomes.size} cenas criadas.\n\nClique nas abas das cenas no topo do SketchUp para ver cada vista.")
         end
       rescue StandardError => e
         m.abort_operation if m
@@ -417,10 +479,16 @@ module MAVIC
       def self.gerar_cotas(ents, tf, lista, geral, inverter)
         off1 = 120.mm
         off2 = 240.mm
-        frontais = lista.select { |x| x['bb'].min.y <= geral.min.y + 25.mm }
-        frontais = lista if frontais.empty?
-        us = unicos(frontais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] })
-        ws = unicos(frontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] })
+        marcadas_frente = lista.select { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
+        frontais =
+          if !marcadas_frente.empty?
+            marcadas_frente
+          else
+            f = lista.select { |x| x['bb'].min.y <= geral.min.y + 25.mm }
+            f.empty? ? lista : f
+          end
+        us = unicos(frontais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 8.mm)
+        ws = unicos(frontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] }, 8.mm)
         u0 = geral.min.x
         u1 = geral.max.x
         v0 = geral.min.y
@@ -460,8 +528,8 @@ module MAVIC
         lim = 40.mm.to_f
         verticais = internas.select { |x| x['bb'].width.to_f < lim && x['bb'].depth.to_f > 100.mm.to_f }
         horizontais = internas.select { |x| x['bb'].depth.to_f < lim && x['bb'].width.to_f > 100.mm.to_f }
-        ui = unicos(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + [u0, u1])
-        wi = unicos(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + [w0, w1])
+        ui = unicos(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + [u0, u1], 8.mm)
+        wi = unicos(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + [w0, w1], 8.mm)
         if ui.size > 2
           ui.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
         end
@@ -493,29 +561,37 @@ module MAVIC
         sp
       end
 
-      # ---- legendas de material ----
+      # ---- legendas de material (agrupadas e sem lixo) ----
       def self.gerar_legendas(ents, tf, lista, geral)
         cfg = materiais_cfg
+        ocultos = materiais_ocultos
         grupos = {}
         lista.each do |x|
           mat = material_de(x['e'])
           next unless mat
+          next if ocultos.include?(mat.name)
+          desc = (cfg[mat.name] || mat.display_name).to_s.strip
+          next if desc.empty?
           grupo = x['f'] && FUNCOES[x['f']] ? FUNCOES[x['f']]['grupo'] : 'Caixaria'
           esp = espessura(x['e'], x['bb'])
-          chave = [grupo, mat.name, esp]
-          grupos[chave] ||= [x, mat]
+          chave = [grupo, desc]
+          reg = (grupos[chave] ||= { 'x' => x, 'esps' => [] })
+          reg['esps'] << esp if esp && esp >= 3 && esp <= 120 && !reg['esps'].include?(esp)
         end
         return if grupos.empty?
 
         g = grupo_aux(ents, 'Legendas', TAG_LEG)
         e = g.entities
-        grupos.each_with_index do |(chave, (x, mat)), i|
-          desc = cfg[mat.name] || mat.display_name
-          texto = "#{chave[0]} em #{desc}"
-          texto += " #{chave[2]}mm" if chave[2] && desc !~ /mm/i
-          bb = x['bb']
+        passo = [140.mm.to_f, (geral.depth.to_f / [grupos.size, 1].max)].max
+        grupos.each_with_index do |((grupo, desc), reg), i|
+          esps = reg['esps'].sort
+          texto = "#{grupo} em #{desc}"
+          if !esps.empty? && esps.size <= 2 && desc !~ /mm/i
+            texto += " #{esps.join('/')}mm"
+          end
+          bb = reg['x']['bb']
           alvo = p((bb.min.x + bb.max.x) / 2.0, bb.min.y - 1.mm, (bb.min.z + bb.max.z) / 2.0)
-          destino = p(geral.max.x + 350.mm, geral.min.y - 150.mm, geral.max.z - i * 120.mm)
+          destino = p(geral.max.x + 350.mm, geral.min.y - 150.mm, geral.max.z - i * passo)
           e.add_text(texto, alvo, destino - alvo)
         end
         finalizar_aux(g, tf)
@@ -527,69 +603,74 @@ module MAVIC
         view = m.active_view
         c0 = view.camera
         cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
-        cam_orig.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
+        c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
 
         todas_tags = TAGS_GERADAS + [TAG_FRENTES]
         vis_orig = todas_tags.map { |n| [n, tag(n).visible?] }.to_h
-
-        ocultos = ocultar_exceto([caminho])
-        w_tr = caminho.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
-        tw = w_tr * tf
-        cw = geral.center.transform(tw)
-        rw = X_AXIS.transform(tw).normalize
-        fw = Y_AXIS.transform(tw).normalize
-        up = Z_AXIS.transform(tw).normalize
-        larg = geral.width.to_f
-        prof = geral.height.to_f
-        alt  = geral.depth.to_f
-        d = [larg, prof, alt].max * 4 + 2.m.to_f
-        asp = view.vpwidth.to_f / [view.vpheight, 1].max
+        ocultos = []
         ents = defn(movel).entities
         nomes = []
 
-        cena = lambda do |titulo, olho, cima, ext_h, ext_v, tags_on, corte, persp = false|
-          TAGS_GERADAS.each { |n| tag(n).visible = tags_on.include?(n) }
-          tag(TAG_FRENTES).visible = !tags_on.include?(:sem_frentes)
-          if corte && sp
-            sp.activate
-          else
-            ents.active_section_plane = nil if ents.respond_to?(:active_section_plane=)
+        begin
+          ocultos = ocultar_exceto([caminho])
+          w_tr = caminho.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+          tw = w_tr * tf
+          cw = geral.center.transform(tw)
+          rw = X_AXIS.transform(tw).normalize
+          fw = Y_AXIS.transform(tw).normalize
+          up = Z_AXIS.transform(tw).normalize
+          larg = geral.width.to_f
+          prof = geral.height.to_f
+          alt  = geral.depth.to_f
+          d = [larg, prof, alt].max * 4 + 2.m.to_f
+          asp = view.vpwidth.to_f / [view.vpheight, 1].max
+
+          cena = lambda do |titulo, olho, cima, ext_h, ext_v, tags_on, corte, persp = false|
+            TAGS_GERADAS.each { |n| tag(n).visible = tags_on.include?(n) }
+            tag(TAG_FRENTES).visible = !tags_on.include?(:sem_frentes)
+            if corte && sp
+              sp.activate
+            else
+              ents.active_section_plane = nil if ents.respond_to?(:active_section_plane=)
+            end
+            cam = Sketchup::Camera.new(olho, cw, cima)
+            if persp
+              cam.perspective = true
+              cam.fov = 35
+            else
+              cam.perspective = false
+              margem = 0.7.m.to_f
+              cam.height = [ext_v + margem, (ext_h + margem) / asp].max * 1.08
+            end
+            view.camera = cam
+            n = "#{nome} - #{titulo}"
+            pg_ant = m.pages[n]
+            m.pages.erase(pg_ant) if pg_ant && pg_ant.valid?
+            m.pages.add(n)
+            nomes << n
           end
-          cam = Sketchup::Camera.new(olho, cw, cima)
-          if persp
-            cam.perspective = true
-            cam.fov = 35
-          else
-            cam.perspective = false
-            margem = 0.7.m.to_f
-            cam.height = [ext_v + margem, (ext_h + margem) / asp].max * 1.08
-          end
-          view.camera = cam
-          n = "#{nome} - #{titulo}"
-          m.pages.add(n)
-          nomes << n
+
+          cena.call('Planta', cw + escalar(up, d), fw, larg, prof, [TAG_COT_PLANTA], false)
+          cena.call('Vista frontal', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, TAG_SIMB], false)
+          cena.call('Frontal sem portas', cw - escalar(fw, d), up, larg, alt, [TAG_COT_INTERNA, :sem_frentes], false)
+          lado = inverter ? escalar(rw, -d) : escalar(rw, d)
+          cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], true)
+
+          dir = escalar(fw, -1.0) + escalar(rw, 0.8) + escalar(up, 0.7)
+          dir.normalize!
+          raio = geral.diagonal.to_f / 2.0
+          dist = raio / Math.tan((35 / 2.0) * Math::PI / 180.0) * 1.25
+          cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], false, true)
+          # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut
+          cena.call('Perspectiva caderno', cw + escalar(dir, dist), up, 0, 0, [], false, true)
+        ensure
+          ocultos.each { |e| e.hidden = false if e.valid? }
+          ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)
+          vis_orig.each { |n, v| tag(n).visible = v }
+          # Deixa a vista de trabalho limpa (cada cena já tem suas próprias tags ligadas)
+          TAGS_GERADAS.each { |n| tag(n).visible = false }
+          view.camera = cam_orig
         end
-
-        cena.call('Planta', cw + escalar(up, d), fw, larg, prof, [TAG_COT_PLANTA], false)
-        cena.call('Vista frontal', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, TAG_SIMB], false)
-        cena.call('Frontal sem portas', cw - escalar(fw, d), up, larg, alt, [TAG_COT_INTERNA, :sem_frentes], false)
-        lado = inverter ? escalar(rw, -d) : escalar(rw, d)
-        cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], true)
-
-        dir = escalar(fw, -1.0) + escalar(rw, 0.8) + escalar(up, 0.7)
-        dir.normalize!
-        raio = geral.diagonal.to_f / 2.0
-        dist = raio / Math.tan((35 / 2.0) * Math::PI / 180.0) * 1.25
-        cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], false, true)
-        # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut
-        cena.call('Perspectiva caderno', cw + escalar(dir, dist), up, 0, 0, [], false, true)
-
-        # restaura o modelo
-        ocultos.each { |e| e.hidden = false if e.valid? }
-        ents.active_section_plane = nil if ents.respond_to?(:active_section_plane=)
-        vis_orig.each { |n, v| tag(n).visible = v }
-        TAGS_GERADAS.each { |n| tag(n).visible = true }
-        view.camera = cam_orig
         nomes
       end
 

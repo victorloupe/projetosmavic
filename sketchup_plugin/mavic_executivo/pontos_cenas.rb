@@ -45,17 +45,25 @@ module MAVIC
         }
       end
 
-      # Agrupa os pontos por parede (mesma direção e mesmo plano)
+      # Agrupa os pontos por parede (mesma direção e mesmo plano, com tolerância)
       def self.paredes(cat)
-        grupos = {}
+        grupos = []
         pontos(cat).each do |p|
           n = p['n']
           next if n.length.zero?
           dist = p['o'].x.to_f * n.x + p['o'].y.to_f * n.y
-          chave = [(n.x * 10).round, (n.y * 10).round, (dist / 2.0).round]
-          (grupos[chave] ||= []) << p
+          alvo = grupos.find do |g|
+            gn = g['n']
+            (gn % n) > 0.98 && (g['dist'] - dist).abs <= 2.0
+          end
+          if alvo
+            alvo['ps'] << p
+          else
+            grupos << { 'n' => n, 'dist' => dist, 'ps' => [p] }
+          end
         end
-        lista = grupos.values.map do |ps|
+        lista = grupos.map do |g|
+          ps = g['ps']
           n = ps[0]['n']
           ex = Z_AXIS * n
           ex.normalize!
@@ -117,56 +125,58 @@ module MAVIC
         vis = tags.map { |n| [n, Marcenaria.tag(n).visible?] }.to_h
         ro = m.rendering_options
         mostra_cortes = ro['DisplaySectionPlanes']
-
-        Marcenaria.tag(Pontos::TAG_ELET).visible = (cat == 'eletrica')
-        Marcenaria.tag(Pontos::TAG_HID).visible = (cat == 'hidraulica')
-        Marcenaria.tag(Pontos::TAG_ETQ).visible = true
-        Marcenaria.tag(Marcenaria::TAG_FRENTES).visible = true
-        Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = false }
-        ro['DisplaySectionPlanes'] = false
-        asp = view.vpwidth.to_f / [view.vpheight, 1].max
+        ocultos = []
         nomes = []
 
-        # Planta de pontos: corte horizontal acima do ponto mais alto
-        c = pl['centro']
-        zc = pl['zf'] + (pl['hmax'] + 0.15).m.to_f
-        sp = corte(Geom::Point3d.new(c.x, c.y, zc), inverter ? Z_AXIS : Z_AXIS.reverse, cat)
-        sp.activate
-        cam = Sketchup::Camera.new(Geom::Point3d.new(c.x, c.y, zc + 50.m.to_f), Geom::Point3d.new(c.x, c.y, pl['zf']), Y_AXIS)
-        cam.perspective = false
-        cam.height = [pl['prof'], pl['larg'] / asp].max * 1.1
-        view.camera = cam
-        n = nome_cena(cat, 'Planta de pontos')
-        m.pages.add(n)
-        nomes << n
+        begin
+          Marcenaria.tag(Pontos::TAG_ELET).visible = (cat == 'eletrica')
+          Marcenaria.tag(Pontos::TAG_HID).visible = (cat == 'hidraulica')
+          Marcenaria.tag(Pontos::TAG_ETQ).visible = true
+          Marcenaria.tag(Marcenaria::TAG_FRENTES).visible = true
+          Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = false }
+          ro['DisplaySectionPlanes'] = false
+          asp = view.vpwidth.to_f / [view.vpheight, 1].max
 
-        # Vistas das paredes (sem os móveis na frente)
-        if com_vistas
-          ocultos = []
-          Marcenaria.buscar_moveis(m.entities).each do |mv|
-            next if mv.hidden?
-            mv.hidden = true
-            ocultos << mv
+          # Planta de pontos: corte horizontal acima do ponto mais alto
+          c = pl['centro']
+          zc = pl['zf'] + (pl['hmax'] + 0.15).m.to_f
+          sp = corte(Geom::Point3d.new(c.x, c.y, zc), inverter ? Z_AXIS : Z_AXIS.reverse, cat)
+          sp.activate
+          cam = Sketchup::Camera.new(Geom::Point3d.new(c.x, c.y, zc + 50.m.to_f), Geom::Point3d.new(c.x, c.y, pl['zf']), Y_AXIS)
+          cam.perspective = false
+          cam.height = [pl['prof'], pl['larg'] / asp].max * 1.1
+          view.camera = cam
+          n = nome_cena(cat, 'Planta de pontos')
+          m.pages.add(n)
+          nomes << n
+
+          # Vistas das paredes (sem os móveis na frente)
+          if com_vistas
+            Marcenaria.buscar_moveis(m.entities).each do |mv|
+              next if mv.hidden?
+              mv.hidden = true
+              ocultos << mv
+            end
+            paredes(cat).each do |w|
+              nrm = w['n']
+              spw = corte(w['centro'] + escalar(nrm, 0.15.m.to_f), inverter ? nrm : nrm.reverse, cat)
+              spw.activate
+              cam = Sketchup::Camera.new(w['centro'] + escalar(nrm, 30.m.to_f), w['centro'], Z_AXIS)
+              cam.perspective = false
+              cam.height = [w['alt'], w['larg'] / asp].max * 1.1
+              view.camera = cam
+              n = nome_cena(cat, w['nome'])
+              m.pages.add(n)
+              nomes << n
+            end
           end
-          paredes(cat).each do |w|
-            nrm = w['n']
-            spw = corte(w['centro'] + escalar(nrm, 0.15.m.to_f), inverter ? nrm : nrm.reverse, cat)
-            spw.activate
-            cam = Sketchup::Camera.new(w['centro'] + escalar(nrm, 30.m.to_f), w['centro'], Z_AXIS)
-            cam.perspective = false
-            cam.height = [w['alt'], w['larg'] / asp].max * 1.1
-            view.camera = cam
-            n = nome_cena(cat, w['nome'])
-            m.pages.add(n)
-            nomes << n
-          end
+        ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
+          m.entities.active_section_plane = nil
+          ro['DisplaySectionPlanes'] = mostra_cortes
+          vis.each { |k, v| Marcenaria.tag(k).visible = v }
+          view.camera = cam_orig
         end
-
-        m.entities.active_section_plane = nil
-        ro['DisplaySectionPlanes'] = mostra_cortes
-        vis.each { |k, v| Marcenaria.tag(k).visible = v }
-        view.camera = cam_orig
         m.set_attribute(Marcenaria::DICT_CFG, "cenas_#{cat}", JSON.generate(nomes))
         nomes
       end

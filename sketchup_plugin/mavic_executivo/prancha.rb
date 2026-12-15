@@ -158,22 +158,31 @@ module MAVIC
         w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
         tw = w * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
         cfgm = Marcenaria.materiais_cfg
+        ocultos = Marcenaria.materiais_ocultos
         grupos = {}
-        Marcenaria.ler_pecas(mv).each do |x|
+        Marcenaria.ler_pecas(mv, so_marcadas: true).each do |x|
           mat = Marcenaria.material_de(x['e'])
           next unless mat
-          grupo = x['f'] && Marcenaria::FUNCOES[x['f']] ? Marcenaria::FUNCOES[x['f']]['grupo'] : 'Caixaria'
-          esp = Marcenaria.espessura(x['e'], x['bb'])
-          chave = [grupo, mat, esp]
-          vol = x['bb'].width.to_f * x['bb'].depth.to_f
-          grupos[chave] = x if !grupos[chave] || vol > grupos[chave]['bb'].width.to_f * grupos[chave]['bb'].depth.to_f
-        end
-        grupos.map do |(grupo, mat, esp), x|
+          next if ocultos.include?(mat.name)
           desc = cfgm[mat.name].to_s.strip
           desc = mat.display_name if desc.empty?
+          next if desc.empty?
+          grupo = x['f'] && Marcenaria::FUNCOES[x['f']] ? Marcenaria::FUNCOES[x['f']]['grupo'] : 'Caixaria'
+          esp = Marcenaria.espessura(x['e'], x['bb'])
+          chave = [grupo, desc]
+          vol = x['bb'].width.to_f * x['bb'].depth.to_f
+          reg = (grupos[chave] ||= { 'x' => x, 'vol' => vol, 'esps' => [] })
+          if vol > reg['vol']
+            reg['x'] = x
+            reg['vol'] = vol
+          end
+          reg['esps'] << esp if esp && esp >= 3 && esp <= 120 && !reg['esps'].include?(esp)
+        end
+        grupos.map do |(grupo, desc), reg|
+          esps = reg['esps'].sort
           t = "#{grupo} em #{desc}"
-          t += " #{esp}mm" if esp && desc !~ /mm/i
-          bb = x['bb']
+          t += " #{esps.join('/')}mm" if !esps.empty? && esps.size <= 2 && desc !~ /mm/i
+          bb = reg['x']['bb']
           pt = Geom::Point3d.new((bb.min.x + bb.max.x) / 2.0, bb.min.y, (bb.min.z + bb.max.z) / 2.0).transform(tw)
           [t, pt]
         end
@@ -496,7 +505,7 @@ module MAVIC
           next if pws.empty?
           sv = nil
           pacote = nil
-          [20, 25, 50].each do |s|
+          [20, 25, 50, 75, 100].each do |s|
             vs = pws.each_with_index.map do |w, i|
               { 'w' => w['larg'] * 25.4 / s + 10, 'h' => w['alt'] * 25.4 / s + 10, 'num' => "#{letra}#{i + 2}",
                 'nome' => "VISTA - #{w['nome'].upcase}", 'cena' => PontosCenas.nome_cena(cat, w['nome']), 'escala' => s }
@@ -548,6 +557,7 @@ module MAVIC
           return
         end
 
+        op_ativa = false
         moveis = []
         if cfg['marcenaria']
           moveis = moveis_alvo
@@ -569,6 +579,7 @@ module MAVIC
             amb = cfg['ambiente'].to_s.strip
             amb = 'Ambiente' if amb.empty?
             m.start_operation('MAVIC - Planta geral', true)
+            op_ativa = true
             caminhos = moveis.map { |mv| Marcenaria.encontrar_caminho(m.entities, mv) }.compact
             tid = Marcenaria.tag(Marcenaria::TAG_ID)
             moveis.each_with_index do |mv, i|
@@ -581,14 +592,17 @@ module MAVIC
             end
             criar_planta_geral("#{amb} - Planta geral", moveis, caminhos)
             m.commit_operation
+            op_ativa = false
           end
         end
 
         %w[eletrica hidraulica].each do |cat|
           next unless cfg[cat]
           m.start_operation("MAVIC - Cenas #{cat}", true)
+          op_ativa = true
           PontosCenas.criar(cat, cfg['vistas_paredes'], cfg['inverter_cortes'])
           m.commit_operation
+          op_ativa = false
         end
         m.save
 
@@ -645,11 +659,18 @@ module MAVIC
           rodape(fw, fh, ambiente, f, cfg, format('%02d/%02d', idx + 1, total))
         end
 
-        destino = File.join(File.dirname(path), "#{ambiente} - Executivo.layout")
+        arq_seguro = ambiente.gsub(/[\\\/:*?"<>|]/, '-').strip
+        arq_seguro = 'Ambiente' if arq_seguro.empty?
+        destino = File.join(File.dirname(path), "#{arq_seguro} - Executivo.layout")
         @doc.save(destino)
-        UI.openURL('file:///' + destino.tr('\\', '/').gsub(' ', '%20'))
+        if Sketchup.platform == :platform_win
+          UI.openURL(destino)
+        else
+          require 'uri'
+          UI.openURL('file://' + URI::DEFAULT_PARSER.escape(destino.tr('\\', '/')))
+        end
       rescue StandardError => e
-        m.abort_operation if m
+        m.abort_operation if m && op_ativa
         UI.messagebox("Erro ao gerar o caderno:\n#{e.message}\n\nSe o arquivo .layout estiver aberto, feche-o e tente de novo.")
         puts e.backtrace.first(6).join("\n")
       end
@@ -668,17 +689,28 @@ module MAVIC
         texto(f['cabecalho'].to_s, bx - 4, MARGEM + 3, 6.5, true, Layout::FormattedText::ANCHOR_TYPE_TOP_RIGHT)
       end
 
-      # Carimbo em faixa no rodapé
+      # Carimbo em faixa no rodapé com logo MAVIC
       def self.rodape(fw, fh, ambiente, f, cfg, folha)
         y = fh - MARGEM - RODAPE
         x0 = MARGEM
         w = fw - 2 * MARGEM
-        retangulo_cheio(x0, y, w, RODAPE, [235, 235, 232])
+        retangulo_cheio(x0, y, w, RODAPE, [242, 239, 234])
         linha(x0, y, x0 + w, y, 0.5)
+        logo_arq = File.join(PASTA, 'icones', 'logo-mark.png')
+        com_logo = false
+        if File.exist?(logo_arq) && defined?(Layout::Image)
+          begin
+            img = Layout::Image.new(logo_arq, Geom::Bounds2d.new((x0 + 2.5) * MM, (y + 2.0) * MM, 10.0 * MM, 11.0 * MM))
+            add(img)
+            com_logo = true
+          rescue StandardError
+            com_logo = false
+          end
+        end
         celulas = [
-          [0.27, 'MAVIC ARQUITETURA E ENGENHARIA', cfg['responsavel'].to_s],
-          [0.20, 'CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente']],
-          [0.20, 'AMBIENTE', ambiente],
+          [0.29, 'MAVIC ARQUITETURA E ENGENHARIA', cfg['responsavel'].to_s],
+          [0.19, 'CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente']],
+          [0.19, 'AMBIENTE', ambiente],
           [0.12, 'ESCALA', f['escala_txt']],
           [0.11, 'DATA', Time.now.strftime('%d/%m/%Y')],
           [0.10, 'PRANCHA', folha]
@@ -687,8 +719,9 @@ module MAVIC
         celulas.each_with_index do |(fr, rot, val), i|
           cw = w * fr
           linha(x, y, x, y + RODAPE, 0.3) if i > 0
-          texto(rot, x + 3, y + 2.5, 5.5, i.zero?)
-          texto(val.to_s, x + 3, y + 7, 7.5, !i.zero?)
+          tx = (i.zero? && com_logo) ? x + 14.5 : x + 3
+          texto(rot, tx, y + 2.5, 5.5, i.zero?)
+          texto(val.to_s, tx, y + 7, 7.5, !i.zero?)
           x += cw
         end
       end

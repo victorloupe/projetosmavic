@@ -139,16 +139,20 @@ module MAVIC
         view.invalidate
       end
 
-      # Digitar altura: 1,10 ou 1.10 (m) ou 110 (cm). Os demais itens do conjunto acompanham.
+      # Digitar altura: 1,10 ou 1.10 (m), 110 ou 8cm (cm), ou 0 (piso). Os demais itens acompanham.
       def onUserText(texto, view)
-        v = texto.to_s.strip.tr(',', '.').sub(/m\z/i, '').to_f
-        if v <= 0
+        s = texto.to_s.strip.tr(',', '.')
+        em_cm = s =~ /cm\z/i ? true : false
+        em_m  = !em_cm && (s =~ /m\z/i ? true : false)
+        num_txt = s.sub(/(cm|m)\z/i, '').strip
+        unless num_txt =~ /\A\d+(\.\d+)?\z/
           UI.beep
           return
         end
-        v /= 100.0 if v > 10
+        v = num_txt.to_f
+        v /= 100.0 if em_cm || (!em_m && v > 10)
         delta = v - @preset['itens'][0]['h'].to_f
-        @preset['itens'].each { |it| it['h'] = (it['h'].to_f + delta).round(3) }
+        @preset['itens'].each { |it| it['h'] = [(it['h'].to_f + delta).round(3), 0.0].max }
         atualizar_vcb
         view.invalidate
       end

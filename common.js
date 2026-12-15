@@ -3105,7 +3105,7 @@ function openPluginModal(){
         ${MAVIC_PLUGINS.map(p=>`
           <div style="border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
             <div style="display:flex;align-items:center;gap:10px">
-              <div style="width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--surface2);color:var(--accent);font-size:18px;flex:none"><i class="bi bi-rulers"></i></div>
+              <div style="width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--surface2);border:1px solid var(--border);flex:none;overflow:hidden;padding:5px"><img src="brand/logo-mark.png" alt="MAVIC" style="width:100%;height:100%;object-fit:contain"></div>
               <div style="flex:1;min-width:0">
                 <div style="font-weight:700">${esc(p.nome)}</div>
                 <div style="font-size:12px;color:var(--text3)" data-plugin-versao="${esc(p.id)}">Conferindo versão…</div>

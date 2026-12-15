@@ -1,8 +1,8 @@
 {
-    "version": "0.9.0",
+    "version": "0.10.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "0185e4785fdcb809549d8545065117a65d06c306a71e0cf9b2002172c22347bf",
-    "changelog": "Caderno no estilo de prancha A3: nome do móvel em vermelho, perspectiva com chamadas de material, vista frontal, frontal interna (com cotas de prateleiras e divisões), vista superior e corte; vários móveis por folha; carimbo em faixa no rodapé. Portas com texto PORTA DE ABRIR.",
+    "sha256": "27f01e437b2727b4100495e1edc186b5717e497ea17f1825bb03a27d26eba431",
+    "changelog": "Nova opção completa de limpeza (inclusive versões antigas), logo MAVIC dentro e fora do plugin (barra do SketchUp, painel, login e carimbo LayOut), nova interface com identidade MAVIC e correções nas cotas e legendas de marcenaria.",
     "mandatory": false,
-    "published_at": "2026-12-14"
+    "published_at": "2026-12-15"
 }

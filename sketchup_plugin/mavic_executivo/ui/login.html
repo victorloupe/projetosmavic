@@ -4,38 +4,52 @@
 <meta charset="utf-8">
 <title>MAVIC Executivo - Entrar</title>
 <style>
-  :root{--bg:#f6f6f4;--card:#fff;--line:#e3e3df;--txt:#1d1d1b;--muted:#76766f;--acc:#8b5e34;--err:#b42318}
+  :root{
+    --bg:#FAF9F6; --card:#FFFFFF; --surface2:#F5F3EF;
+    --line:rgba(146,98,58,.18); --line2:rgba(146,98,58,.32);
+    --txt:#1C1B19; --muted:#6B655D; --acc:#92623A; --acc2:#754E2E;
+    --err:#B42318; --err-bg:#FEF2F2;
+  }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.4 "Segoe UI",system-ui,sans-serif}
-  body{display:flex;flex-direction:column;justify-content:center;padding:24px}
-  .marca{margin-bottom:4px;font-size:15px;font-weight:700;letter-spacing:.06em}
-  .sub{color:var(--muted);font-size:12px;margin-bottom:20px}
-  label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 5px}
-  input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font:inherit;color:inherit;margin-bottom:14px;outline:none}
-  input:focus{border-color:var(--acc)}
-  button{width:100%;padding:10px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+  body{display:flex;flex-direction:column;justify-content:center;padding:22px}
+  .topo{text-align:center;margin-bottom:18px}
+  .logo{height:44px;width:auto;display:block;margin:0 auto 10px;object-fit:contain}
+  .badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);background:rgba(146,98,58,.1);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 8px 24px rgba(146,98,58,.06)}
+  .sub{color:var(--muted);font-size:12px;margin:0 0 16px;text-align:center}
+  label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px}
+  input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);font:inherit;color:inherit;margin-bottom:13px;outline:none;transition:border-color .18s,background .18s,box-shadow .18s}
+  input:focus{border-color:var(--acc);background:#fff;box-shadow:0 0 0 3px rgba(146,98,58,.12)}
+  button{width:100%;padding:10px 12px;border:0;border-radius:9px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer;transition:background .18s}
+  button:hover{background:var(--acc2)}
   button:disabled{opacity:.6;cursor:default}
-  .erro{min-height:18px;color:var(--err);font-size:12px;margin-bottom:10px}
-  .rodape{margin-top:16px;color:var(--muted);font-size:11px;text-align:center}
+  .erro{min-height:18px;color:var(--err);font-size:12px;margin-bottom:10px;text-align:center}
+  .rodape{margin-top:14px;color:var(--muted);font-size:11px;text-align:center}
 </style>
 </head>
 <body>
-  <div class="marca">MAVIC EXECUTIVO</div>
-  <div class="sub">Entre com a mesma conta do MAVIC Projetos.</div>
-  <form id="f" autocomplete="on">
-    <label for="email">E-mail</label>
-    <input id="email" type="email" autocomplete="username" required>
-    <label for="senha">Senha</label>
-    <input id="senha" type="password" autocomplete="current-password" required>
-    <div class="erro" id="erro"></div>
-    <button id="btn" type="submit">Entrar</button>
-  </form>
+  <div class="topo">
+    <img class="logo" src="../icones/logo-horizontal.png" alt="MAVIC" onerror="this.style.display='none'">
+    <span class="badge">MAVIC Executivo</span>
+  </div>
+  <div class="card">
+    <div class="sub">Entre com a mesma conta do painel MAVIC Projetos.</div>
+    <form id="f" autocomplete="on">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" placeholder="nome@mavic.com.br" required>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" required>
+      <div class="erro" id="erro"></div>
+      <button id="btn" type="submit">Entrar</button>
+    </form>
+  </div>
   <div class="rodape" id="versao"></div>
 <script>
   const $ = id => document.getElementById(id);
   function iniciar(d){
     if (d.email) { $('email').value = d.email; $('senha').focus(); } else { $('email').focus(); }
-    $('versao').textContent = d.versao ? 'v' + d.versao : '';
+    $('versao').textContent = d.versao ? 'MAVIC Executivo · v' + d.versao : '';
   }
   function erro(msg){
     $('erro').textContent = msg || '';

@@ -14,6 +14,7 @@ module MAVIC
     require File.join(PASTA, 'pontos_cenas')
     require File.join(PASTA, 'prancha')
     require File.join(PASTA, 'bolinhas')
+    require File.join(PASTA, 'limpeza')
     require File.join(PASTA, 'painel')
     require File.join(PASTA, 'login')
     require File.join(PASTA, 'atualizador')
@@ -24,6 +25,19 @@ module MAVIC
       menu.add_separator
       menu.add_item('Exportar lista de pontos (CSV)') do
         Sessao.logado? ? Pontos.exportar_csv : Login.abrir { Pontos.exportar_csv }
+      end
+      menu.add_separator
+      menu.add_item('Limpar executivo gerado (cotas, legendas e cenas)') do
+        if UI.messagebox("Remover cotas, legendas, simbologia, cortes e cenas criados pelo MAVIC?\n\nSeus móveis definidos e pontos elétricos/hidráulicos serão mantidos.\n(Você pode desfazer com Ctrl+Z.)", MB_YESNO) == IDYES
+          Limpeza.executar('gerados')
+          Painel.enviar_estado if Painel.visivel?
+        end
+      end
+      menu.add_item('Limpar tudo do MAVIC neste arquivo') do
+        if UI.messagebox("Remover TUDO que o MAVIC Executivo criou neste arquivo (gerados, cenas, marcações, pontos e tags)?\n\nA geometria do seu projeto não será apagada.\n(Você pode desfazer com Ctrl+Z.)", MB_YESNO) == IDYES
+          Limpeza.executar('tudo')
+          Painel.enviar_estado if Painel.visivel?
+        end
       end
       menu.add_separator
       menu.add_item('Verificar atualização') { Atualizador.verificar_manual }
@@ -38,7 +52,7 @@ module MAVIC
       cmd.small_icon = File.join(PASTA, 'icones', icone)
       cmd.large_icon = File.join(PASTA, 'icones', icone)
       cmd.tooltip = 'MAVIC Executivo'
-      cmd.status_bar_text = 'Pontos hidráulicos e elétricos com alturas'
+      cmd.status_bar_text = 'MAVIC Executivo: pontos hidráulicos, elétricos, marcenaria e caderno no LayOut'
 
       tb = UI::Toolbar.new('MAVIC Executivo')
       tb.add_item(cmd)

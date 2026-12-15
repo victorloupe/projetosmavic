@@ -215,8 +215,9 @@ module MAVIC
           UI.messagebox('Nenhum ponto MAVIC neste modelo.')
           return
         end
+        dir_base = model.path.to_s.empty? ? Dir.home : File.dirname(model.path.to_s)
         nome_arq = "Pontos - #{File.basename(model.path.to_s, '.skp')}.csv".sub('Pontos - .csv', 'Pontos.csv')
-        caminho = UI.savepanel('Exportar lista de pontos', File.dirname(model.path.to_s), nome_arq)
+        caminho = UI.savepanel('Exportar lista de pontos', dir_base, nome_arq)
         return unless caminho
         caminho += '.csv' unless caminho.downcase.end_with?('.csv')
 

@@ -15,7 +15,7 @@ module MAVIC
           dialog_title: 'MAVIC Executivo - Entrar',
           preferences_key: 'MAVIC_Executivo_Login',
           scrollable: false, resizable: false,
-          width: 340, height: 400,
+          width: 360, height: 450,
           style: UI::HtmlDialog::STYLE_DIALOG
         )
         @dlg.set_file(File.join(PASTA, 'ui', 'login.html'))

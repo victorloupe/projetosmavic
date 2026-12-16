@@ -580,9 +580,7 @@ module MAVIC
             e.add_line(p(um - a, v, wa), p(um - a + s, v, wa + s * 0.6))
             e.add_line(p(um - a, v, wa), p(um - a + s, v, wa - s * 0.6))
           end
-          texto = FUNCOES[f]['texto']
-          next unless texto
-          texto_centralizado(e, texto, um, v, wm, (u1 - u0).to_f, (w1 - w0).to_f)
+          # Os textos ("GAVETA", "PORTA", etc.) são desenhados com fonte vetorial nítida direto no LayOut
         end
         finalizar_aux(g, tf)
       end
@@ -600,7 +598,7 @@ module MAVIC
 
       # ---- cotas ----
       def self.gerar_cotas(ents, tf, lista, geral, inverter, movel = nil)
-        off1 = 180.mm
+        off1 = 170.mm
         off2 = 360.mm
         u0 = geral.min.x
         u1 = geral.max.x
@@ -640,17 +638,17 @@ module MAVIC
           end
         us_topo = cadeia_limpa(
           paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x,
-          u0, u1, 140.mm
+          u0, u1, 160.mm
         )
-        # Alturas parciais (base, gavetas, nicho/tampo, painel) com passo mínimo legível (110 mm)
+        # Alturas parciais (base, gavetas, nicho/tampo, painel) com passo mínimo legível (130 mm)
         ws = cadeia_limpa(
           base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z,
-          w0, w1, 110.mm
+          w0, w1, 130.mm
         )
-        # Profundidades parciais (ex.: painel atrás + rack na frente)
+        # Profundidades parciais: só subdivide se cada trecho tiver >= 220 mm (evita 0,17m colado em 0,37m)
         vs = cadeia_limpa(
           (marcadas_frente + estruturais).flat_map { |x| [x['bb'].min.y, x['bb'].max.y] },
-          v0, v1, 100.mm
+          v0, v1, 220.mm
         )
 
         # Vista frontal
@@ -767,14 +765,20 @@ module MAVIC
       def self.aplicar_fundo_branco(m)
         ro = m.rendering_options
         branco = Sketchup::Color.new(255, 255, 255)
+        grafite = Sketchup::Color.new(72, 68, 63)
         ro['BackgroundColor'] = branco if ro.key?('BackgroundColor')
         ro['SkyColor'] = branco if ro.key?('SkyColor')
         ro['GroundColor'] = branco if ro.key?('GroundColor')
+        ro['ForegroundColor'] = grafite if ro.key?('ForegroundColor')
         ro['DrawGround'] = false if ro.key?('DrawGround')
         ro['DrawHorizon'] = false if ro.key?('DrawHorizon')
         ro['DisplaySky'] = false if ro.key?('DisplaySky')
         ro['DisplayFog'] = false if ro.key?('DisplayFog')
         ro['DisplaySketchAxes'] = false if ro.key?('DisplaySketchAxes')
+        # Traços mais suaves e elegantes: desliga perfis grossos e afina corte
+        ro['DrawSilhouettes'] = false if ro.key?('DrawSilhouettes')
+        ro['SectionCutWidth'] = 1 if ro.key?('SectionCutWidth')
+        ro['SectionCutDrawEdges'] = true if ro.key?('SectionCutDrawEdges')
         m.styles.update_selected_style if m.styles && m.styles.respond_to?(:update_selected_style)
       rescue StandardError
         nil

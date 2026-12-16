@@ -199,7 +199,15 @@ module MAVIC
         []
       end
 
-      # Textos à esquerda da perspectiva (sempre dentro da margem e pertinho do móvel) + linha com ponto
+      # Quebra texto longo em 2 linhas curtas para ficar elegante à esquerda da chamada
+      def self.quebrar_chamada(t)
+        s = t.to_s.strip
+        return s if s.size <= 26
+        meio = s.rindex(' ', 26) || s.index(' ', 26)
+        meio ? "#{s[0...meio]}\n#{s[(meio + 1)..-1]}" : s
+      end
+
+      # Textos à esquerda da perspectiva (colados à linha, dentro da margem) + pontinho bronze na peça
       def self.desenhar_chamadas(v, lista, x, y, h)
         alvos = lista.map do |t, p3|
           p2 = v.model_to_paper_point(p3) rescue nil
@@ -209,27 +217,26 @@ module MAVIC
         return if n.zero?
 
         min_px = alvos.map { |_, p2| p2.x / MM }.min
-        cw = 44.0
-        # Coloca o bloco de texto pertinho da peça 3D, sempre com folga mínima de 6 mm da margem esquerda
-        bx = [[min_px - cw - 12.0, x + 2.0].max, MARGEM + 6.0].max
-        alt = [[h / n, 13.0].min, 7.5].max
+        # Fim da linha (lado direito do texto) pertinho do móvel, mas garantindo folga para o texto não sair da folha
+        lx = [[min_px - 10.0, x + CHAMADA].max, MARGEM + 44.0].max
+        alt = [[h / n, 14.0].min, 8.5].max
         topo = y + (h - alt * n) / 2.0
-        topo = [topo, y + 2.0].max
+        topo = [topo, y + 3.0].max
 
         alvos.each_with_index do |(t, p2), i|
-          ty = topo + i * alt
-          ft = add(Layout::FormattedText.new(t.to_s, Geom::Bounds2d.new(bx * MM, ty * MM, cw * MM, (alt - 1.0) * MM)))
+          ty = topo + i * alt + alt / 2.0
+          txt = quebrar_chamada(t)
+          ft = add(Layout::FormattedText.new(txt, Geom::Point2d.new((lx - 2.0) * MM, ty * MM),
+                                             Layout::FormattedText::ANCHOR_TYPE_CENTER_RIGHT))
           estilo(ft) do |st|
             st.font_size = 6.8
             st.text_color = cor(PRETO)
             st.text_alignment = Layout::Style::TEXT_ALIGN_RIGHT if defined?(Layout::Style::TEXT_ALIGN_RIGHT) && st.respond_to?(:text_alignment=)
           end
-          # Linha curta ligando a borda direita do texto até o ponto na peça
-          lx = bx + cw + 1.5
-          ly = ty + 2.5
-          l = add(Layout::Path.new(Geom::Point2d.new(lx * MM, ly * MM), p2))
+          # Linha curta saindo exatamente de 2 mm após o texto até a peça
+          l = add(Layout::Path.new(Geom::Point2d.new(lx * MM, ty * MM), p2))
           estilo(l) do |st|
-            st.stroke_width = 0.35
+            st.stroke_width = 0.3
             st.stroke_color = cor(CINZA)
           end
           # Pontinho bronze na peça
@@ -246,6 +253,55 @@ module MAVIC
         end
       end
 
+      # Rótulos das frentes ("GAVETA", "PORTA DE ABRIR", etc.) em texto vetorial nativo do LayOut
+      def self.rotulos_frentes(mv)
+        cam = Marcenaria.encontrar_caminho(model.entities, mv)
+        return [] unless cam
+        w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        tw = w * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
+        out = []
+        Marcenaria.ler_pecas(mv, so_marcadas: false).each do |x|
+          f = x['f']
+          next unless f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente']
+          txt = Marcenaria::FUNCOES[f]['texto']
+          next unless txt
+          bb = x['bb']
+          pt = Geom::Point3d.new((bb.min.x + bb.max.x) / 2.0, bb.min.y, (bb.min.z + bb.max.z) / 2.0).transform(tw)
+          larg_mm = bb.width.to_f * 25.4
+          alt_mm = bb.depth.to_f * 25.4
+          out << [txt, pt, larg_mm, alt_mm]
+        end
+        out
+      rescue StandardError
+        []
+      end
+
+      def self.desenhar_rotulos_frentes(vp, lista, escala)
+        return if lista.empty?
+        s = escala.to_f > 0 ? escala.to_f : 25.0
+        lista.each do |txt, p3, larg_mm, alt_mm|
+          p2 = vp.model_to_paper_point(p3) rescue nil
+          next unless p2
+          # Ajusta a fonte e quebra linha se necessário para caber com folga dentro da frente no papel
+          larg_papel = larg_mm.to_f / s
+          alt_papel = (alt_mm || larg_mm).to_f / s
+          rotulo = txt.to_s
+          if larg_papel < 18.0 && alt_papel >= 8.0 && rotulo.include?(' ')
+            rotulo = rotulo.sub(' ', "\n")
+          end
+          tam = larg_papel < 15.0 || alt_papel < 5.5 ? 4.8 : (larg_papel < 24.0 || alt_papel < 8.5 ? 5.8 : 6.5)
+          ft = add(Layout::FormattedText.new(rotulo, p2, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER))
+          estilo(ft) do |st|
+            st.font_size = tam
+            st.text_bold = true
+            st.text_color = cor(PRETO)
+            st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=)
+          end
+        rescue StandardError
+          nil
+        end
+      end
+
       def self.viewport(path, cena, x, y, w, h, escala)
         v = Layout::SketchUpModel.new(path, Geom::Bounds2d.new(x * MM, y * MM, w * MM, h * MM))
         idx = v.scenes.index(cena)
@@ -256,6 +312,7 @@ module MAVIC
           v.scale = 1.0 / escala
         end
         v.render_mode = Layout::SketchUpModel::HYBRID_RENDER
+        v.line_weight = 0.22 if v.respond_to?(:line_weight=)
         v.display_background = false
         add(v)
         v.render if v.render_needed?
@@ -265,7 +322,7 @@ module MAVIC
       # ---------- tamanhos e empacotamento ----------
       def self.vistas(ext, s)
         larg, prof, alt = ext
-        mc = [480.0 / s, 15.0].max # folga generosa para as duas linhas de cota (off2 = 360mm) nunca cortarem
+        mc = [640.0 / s, 21.0].max # folga ampla para cotas (off2 = 360mm) e textos verticais nunca cortarem
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
         tam = {
@@ -307,7 +364,7 @@ module MAVIC
       def self.compor_folha_unica(ext, aw, uh, nome, idx_mv, fixa)
         escalas = fixa ? [fixa] : [15, 20, 25, 30, 50, 75, 100]
         escalas.each do |s|
-          vs_map = vistas(ext, s).map { |v| [v['k'], v.merge('cena' => "#{nome} - #{v['cena']}", 'escala' => s)] }.to_h
+          vs_map = vistas(ext, s).map { |v| [v['k'], v.merge('cena' => "#{nome} - #{v['cena']}", 'escala' => s, 'movel' => idx_mv)] }.to_h
           fr = vs_map['frontal']
           sem = vs_map['sem']
           co = vs_map['corte']
@@ -560,7 +617,7 @@ module MAVIC
             linhas = itens.group_by { |v| v['y'].round(1) }.sort_by { |y, _| y }
             vs = []
             linhas.each do |y_l, l_vs|
-              l_m = l_vs.map { |v| v.merge('cena' => "#{nomes[i]} - #{v['cena']}", 'escala' => s) }
+              l_m = l_vs.map { |v| v.merge('cena' => "#{nomes[i]} - #{v['cena']}", 'escala' => s, 'movel' => i) }
               vs.concat(distribuir_linha(l_m, pw + GAP, rw, y_l + TT))
             end
             if k.zero?
@@ -679,7 +736,7 @@ module MAVIC
         plano
       end
 
-      LAYOUT_VER = 2
+      LAYOUT_VER = 3
 
       def self.aplicar_custom(plano, custom)
         return unless custom.is_a?(Hash) && !custom.empty?
@@ -911,7 +968,11 @@ module MAVIC
               yt = [y + v['h'] + 0.5, fh - MARGEM - RODAPE - 10.5].min
               titulo_vista(v['nome'], nil, vx, yt)
             else
-              viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
+              vp = viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
+              if v['k'] == 'frontal' && !v['movel'].nil?
+                mv = moveis_cad[v['movel'].to_i]
+                desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if mv
+              end
               yt = [y + v['h'] + 0.5, fh - MARGEM - RODAPE - 10.5].min
               titulo_vista(v['nome'], v['escala'], x, yt)
             end

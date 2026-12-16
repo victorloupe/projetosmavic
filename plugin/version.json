@@ -1,8 +1,8 @@
 {
-    "version": "0.13.3",
+    "version": "0.14.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "86b01db880ed4942767269ab1dfee0b6d6799eb09c50f8cde815b7fffe472107",
-    "changelog": "Remove aviso secundário do cabeçalho, redesenha chamadas da Perspectiva com texto alinhado dentro da margem e linha curta com ponto bronze, e protege o título PERSPECTIVA acima do rodapé.",
+    "sha256": "16ed2151f7f9c55dd12f725f8d1575a14924cec6ca2d2b657b2e07fcbaa963ea",
+    "changelog": "Textos GAVETA/PORTA em fonte vetorial nativa no LayOut, traços mais suaves nos móveis (0,22pt e sem perfis grossos), cotas sem sobreposição nem corte na borda e chamadas da Perspectiva alinhadas à linha.",
     "mandatory": false,
     "published_at": "2026-12-15"
 }

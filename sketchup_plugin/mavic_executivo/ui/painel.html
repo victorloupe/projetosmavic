@@ -607,6 +607,52 @@ function cartaoPreset(p, i){
 
 function selecionarGrupo(g){ S.grupoAtivo = g; render(); }
 
+function cardImovelHtml(cat){
+  const im = (S.selecao && S.selecao.imovel) || {};
+  const def = !!im.definido;
+  const nPts = (S.pontos || []).filter(p => p.cat === cat).length;
+  const corteVal = fmt(im.corte || 1.45);
+  const nomeVal = im.nome || (im.sel_valida ? im.sel_nome : '');
+  const infoDef = def
+    ? `<b>${esc(im.nome || 'Imóvel')}</b> · ${fmt(im.larg)} × ${fmt(im.prof)} m · corte H=${corteVal}m`
+    : (im.sel_valida
+        ? `Selecionado no 3D: <b>${esc(im.sel_nome)}</b>${im.sel_qtd > 1 ? ` (+${im.sel_qtd - 1})` : ''} — clique em Definir`
+        : 'Selecione o grupo do imóvel/ambiente no SketchUp (ou use o modelo todo)');
+  return `
+    <div class="card" style="margin-bottom:10px;border-color:${def ? 'rgba(31,138,77,.28)' : 'var(--line2)'};background:${def ? 'linear-gradient(180deg,#fff,#FAFBF9)' : '#fff'}">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span class="pico" style="background:${def ? 'var(--ok-soft)' : 'var(--accent-soft)'};color:${def ? 'var(--ok)' : 'var(--accent)'}">${ico(def ? 'check' : 'wall', 14, 2)}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:12px;color:var(--txt)">1. Imóvel / Ambiente da planta</div>
+          <div class="sub" style="margin:0">${infoDef}</div>
+        </div>
+        ${def ? `<button class="btn sm" title="Selecionar e focar o imóvel" onclick="sketchup.localizarImovel()">${ico('target', 12)}Ver</button>` : ''}
+      </div>
+      <div class="linha" style="margin:0 0 6px">
+        <div class="campo" style="flex:1.7"><span class="sub">Nome do imóvel / ambiente</span><input id="imNome" value="${esc(nomeVal)}" placeholder="Ex.: Apartamento, Banheiro Suíte"></div>
+        <div class="campo" style="flex:.85"><span class="sub">Corte planta (m)</span><input id="imCorte" value="${corteVal}" title="Altura do corte horizontal da planta baixa"></div>
+      </div>
+      <div class="linha" style="margin:0;flex-wrap:wrap">
+        <button class="btn ${im.sel_valida ? 'prim' : ''} sm" style="flex:1.3" onclick="definirImovel(false)">${ico('check', 12)}${def ? 'Atualizar seleção' : 'Definir imóvel selecionado'}</button>
+        <button class="btn sm ${im.corte_ativo ? 'prim' : ''}" title="Ativa/desativa um corte horizontal temporário para ver por dentro e clicar nas paredes" onclick="sketchup.alternarCorteTrabalho()">${ico('wall', 12)}${im.corte_ativo ? 'Tirar corte 3D' : 'Corte 3D'}</button>
+        ${def ? `<button class="btn sm" title="Salvar apenas nome e altura do corte" onclick="definirImovel(false, true)">${ico('save', 12)}</button><button class="btn sm" title="Voltar a usar o modelo inteiro" onclick="definirImovel(true)">Tudo</button>` : ''}
+        ${nPts > 0 ? `<button class="btn sm" title="Criar e abrir a cena limpa da planta de pontos no SketchUp" onclick="sketchup.gerarCenaPlanta('${cat}')">${ico('folhas', 12)}Ver planta</button>` : ''}
+      </div>
+    </div>`;
+}
+
+function definirImovel(usarTudo, somenteConfig){
+  const nome = (document.getElementById('imNome') || {}).value || '';
+  const cVal = num((document.getElementById('imCorte') || {}).value);
+  sketchup.definirImovel(JSON.stringify({
+    usar_tudo: !!usarTudo,
+    somente_config: !!somenteConfig,
+    nome: nome.trim(),
+    corte: cVal !== null && cVal > 0.2 ? cVal : 1.45
+  }));
+  toast(usarTudo ? 'Usando modelo inteiro' : (somenteConfig ? 'Configuração do imóvel salva!' : 'Imóvel definido!'));
+}
+
 function telaBiblioteca(cat){
   const tiposCat = Object.entries(S.tipos).filter(([, t]) => t.cat === cat);
   const grupos = {};
@@ -620,7 +666,8 @@ function telaBiblioteca(cat){
   const persItens = [{tipo: (tiposCat[0] || [''])[0], h: cat === 'eletrica' ? 1.1 : 0.6, dx: 0}];
 
   return `
-    ${guia('pontos', 'Como inserir pontos', [['click', '1. Escolha', 'o ponto na lista'], ['ruler', '2. Ajuste', 'a altura, se precisar'], ['wall', '3. Clique', 'na parede do modelo']])}
+    ${guia('pontos', 'Como montar a planta de pontos', [['wall', '1. Imóvel', 'selecione o grupo e defina'], ['click', '2. Pontos', 'escolha e clique nas paredes'], ['folhas', '3. Caderno', 'gere planta com cotas e legenda']])}
+    <div id="cardImovel">${cardImovelHtml(cat)}</div>
     <div class="barra"><div class="busca">${ico('search')}<input id="busca" placeholder="Buscar (ex.: pia, tomada, TUE)"></div></div>
     <div class="chips">
       <button class="chip ${S.grupoAtivo === 'todos' ? 'on' : ''}" onclick="selecionarGrupo('todos')">Todos</button>
@@ -859,6 +906,10 @@ function receberSelecao(s){
   renderAbas();
   if (S.aba === 'marcenaria') render();
   else if (S.aba === 'caderno') atualizarAlvoCaderno();
+  else if (S.aba === 'eletrica' || S.aba === 'hidraulica'){
+    const el = document.getElementById('cardImovel');
+    if (el) el.innerHTML = cardImovelHtml(S.aba);
+  }
 }
 function receberMateriais(l){ S.mats = l; if (S.aba === 'marcenaria') render(); }
 
@@ -1050,7 +1101,7 @@ function salvarMateriais(btn){
 }
 
 // ================= caderno =================
-const LAYOUT_VER = 3;
+const LAYOUT_VER = 4;
 function layoutCustom(){
   S.prancha = S.prancha || {};
   if (!S.prancha.layout_custom || typeof S.prancha.layout_custom !== 'object' || S.prancha.layout_custom._v !== LAYOUT_VER){
@@ -1339,6 +1390,7 @@ function miniatura(f, i, p){
         <rect x="${fw - m - 32}" y="${fh - m - rod}" width="32" height="${rod}" fill="#92623A"/>
         <text x="${fw - m - 16}" y="${fh - m - rod + 6}" font-size="4" font-weight="700" text-anchor="middle" fill="#fff">PRANCHA</text>
         <text x="${fw - m - 16}" y="${fh - m - rod + 12.5}" font-size="6.8" font-weight="700" text-anchor="middle" fill="#fff">${String(i + 1).padStart(2, '0')}/${String(p.folhas.length).padStart(2, '0')}</text>
+        ${f.legenda_cat ? `<rect x="${fw - m - 66}" y="${m + cab + 4}" width="64" height="${fh - 2*m - cab - rod - 8}" fill="#FAF9F6" stroke="#D4C8BA" stroke-width=".5"/><rect x="${fw - m - 66}" y="${m + cab + 4}" width="64" height="7.5" fill="#F3EFE9"/><rect x="${fw - m - 66}" y="${m + cab + 4}" width="2" height="7.5" fill="#92623A"/><text x="${fw - m - 61.5}" y="${m + cab + 9.2}" font-size="4.6" font-weight="700" fill="#1C1B19">LEGENDA · ${f.legenda_cat === 'eletrica' ? 'ELÉTRICA' : 'HIDRÁULICA'}</text>` : ''}
         ${seps}${secoes}${caixas}
       </svg>
       </div>

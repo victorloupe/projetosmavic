@@ -24,7 +24,10 @@ module MAVIC
         Pontos.coletar.map do |g, tr|
           d = JSON.parse(g.get_attribute(Pontos::DICT, 'dados')) rescue nil
           next unless d && d['cat'] == cat
-          { 'g' => g, 'o' => tr.origin, 'n' => horizontal(tr.zaxis), 'd' => d }
+          ex = horizontal(tr.xaxis)
+          n = horizontal(tr.zaxis)
+          ex = (Z_AXIS * n).normalize if ex.length.zero? && !n.length.zero?
+          { 'g' => g, 'o' => tr.origin, 'n' => n, 'ex' => ex, 'd' => d }
         end.compact
       end
 
@@ -32,16 +35,37 @@ module MAVIC
         ps.flat_map { |p| p['d']['itens'].map { |it| it['h'].to_f } }.max || 0.0
       end
 
-      # Extensão da planta (em polegadas) com folga de 1,5 m em volta
-      def self.planta(cat)
+      # Extensão da planta (em polegadas): usa o imóvel/ambiente inteiro quando definido
+      def self.planta(cat, permitir_vazio: false)
         ps = pontos(cat)
-        return nil if ps.empty?
+        return nil if ps.empty? && !permitir_vazio
+
+        bb_im = Pontos.limites_imovel
+        cfg_im = Pontos.imovel_cfg
+        corte_h = cfg_im['corte'].to_f
+        corte_h = 1.45 if corte_h <= 0.2
+
         bb = Geom::BoundingBox.new
-        ps.each { |p| bb.add(p['o']) }
-        folga = 1.5.m.to_f
+        if bb_im
+          8.times { |i| bb.add(bb_im.corner(i)) }
+          ps.each { |p| bb.add(p['o']) }
+          folga = 0.55.m.to_f
+          zf = bb_im.min.z.to_f
+        else
+          return nil if ps.empty?
+          ps.each { |p| bb.add(p['o']) }
+          folga = 1.5.m.to_f
+          zf = ps.map { |p| p['o'].z.to_f }.min
+        end
         {
-          'centro' => bb.center, 'larg' => bb.width.to_f + 2 * folga, 'prof' => bb.height.to_f + 2 * folga,
-          'zf' => ps.map { |p| p['o'].z.to_f }.min, 'hmax' => hmax(ps), 'qtd' => ps.size
+          'centro' => bb.center,
+          'larg' => bb.width.to_f + 2 * folga,
+          'prof' => bb.height.to_f + 2 * folga,
+          'zf' => zf,
+          'corte' => corte_h,
+          'hmax' => hmax(ps),
+          'qtd' => ps.size,
+          'imovel' => !bb_im.nil?
         }
       end
 
@@ -122,37 +146,54 @@ module MAVIC
         c0 = view.camera
         cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
         c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
-        tags = [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ, Marcenaria::TAG_FRENTES] + Marcenaria::TAGS_GERADAS
+        tags = [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ, Marcenaria::TAG_FRENTES, Marcenaria::TAG_IGNORAR] + Marcenaria::TAGS_GERADAS
         vis = tags.map { |n| [n, Marcenaria.tag(n).visible?] }.to_h
         ro = m.rendering_options
         mostra_cortes = ro['DisplaySectionPlanes']
+        fill_orig = ro.key?('SectionCutFilled') ? ro['SectionCutFilled'] : nil
+        fill_cor_orig = ro.key?('SectionCutFillColor') ? ro['SectionCutFillColor'] : nil
+        ocultos_imovel = []
         ocultos = []
         nomes = []
 
         begin
-          Marcenaria.tag(Pontos::TAG_ELET).visible = (cat == 'eletrica')
-          Marcenaria.tag(Pontos::TAG_HID).visible = (cat == 'hidraulica')
-          Marcenaria.tag(Pontos::TAG_ETQ).visible = true
+          # Isola o imóvel/ambiente selecionado (mantendo também os pontos desta disciplina)
+          cams_im = Pontos.caminhos_imovel
+          if !cams_im.empty?
+            cams_pts = pontos(cat).map { |p| Marcenaria.encontrar_caminho(m.entities, p['g']) }.compact
+            ocultos_imovel = Marcenaria.ocultar_exceto(cams_im + cams_pts)
+          end
+
+          # Na planta baixa, oculta caixas 3D e textos 3D dos pontos pois o LayOut desenha os símbolos vetoriais limpos
+          Marcenaria.tag(Pontos::TAG_ELET).visible = false
+          Marcenaria.tag(Pontos::TAG_HID).visible = false
+          Marcenaria.tag(Pontos::TAG_ETQ).visible = false
           Marcenaria.tag(Marcenaria::TAG_FRENTES).visible = true
+          Marcenaria.tag(Marcenaria::TAG_IGNORAR).visible = true
           Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = false }
           ro['DisplaySectionPlanes'] = false
+          ro['SectionCutFilled'] = true if ro.key?('SectionCutFilled')
+          ro['SectionCutFillColor'] = Sketchup::Color.new(72, 70, 68) if ro.key?('SectionCutFillColor')
           asp = view.vpwidth.to_f / [view.vpheight, 1].max
 
-          # Planta de pontos: corte horizontal acima do ponto mais alto
+          # Planta de pontos: corte horizontal arquitetônico (padrão 1,45 m acima do piso do imóvel)
           c = pl['centro']
-          zc = pl['zf'] + (pl['hmax'] + 0.15).m.to_f
+          zc = pl['zf'] + pl['corte'].to_f.m.to_f
           sp = corte(Geom::Point3d.new(c.x, c.y, zc), inverter ? Z_AXIS : Z_AXIS.reverse, cat)
           sp.activate
           cam = Sketchup::Camera.new(Geom::Point3d.new(c.x, c.y, zc + 50.m.to_f), Geom::Point3d.new(c.x, c.y, pl['zf']), Y_AXIS)
           cam.perspective = false
-          cam.height = [pl['prof'], pl['larg'] / asp].max * 1.1
+          cam.height = [pl['prof'], pl['larg'] / asp].max * 1.08
           view.camera = cam
           n = nome_cena(cat, 'Planta de pontos')
           m.pages.add(n)
           nomes << n
 
-          # Vistas das paredes (sem os móveis na frente)
+          # Vistas das paredes (aqui mantém os símbolos 3D visíveis para ver as alturas na parede)
           if com_vistas
+            Marcenaria.tag(Pontos::TAG_ELET).visible = (cat == 'eletrica')
+            Marcenaria.tag(Pontos::TAG_HID).visible = (cat == 'hidraulica')
+            Marcenaria.tag(Pontos::TAG_ETQ).visible = true
             Marcenaria.buscar_moveis(m.entities).each do |mv|
               next if mv.hidden?
               mv.hidden = true
@@ -173,8 +214,11 @@ module MAVIC
           end
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
+          ocultos_imovel.each { |e| e.hidden = false if e.valid? }
           m.entities.active_section_plane = nil
           ro['DisplaySectionPlanes'] = mostra_cortes
+          ro['SectionCutFilled'] = fill_orig unless fill_orig.nil?
+          ro['SectionCutFillColor'] = fill_cor_orig unless fill_cor_orig.nil?
           vis.each { |k, v| Marcenaria.tag(k).visible = v }
           view.camera = cam_orig
         end

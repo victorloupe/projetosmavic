@@ -13,11 +13,11 @@ module MAVIC
         'luz'   => { 'nome' => 'Ponto de luz (parede)',    'sigla' => 'PL',   'cat' => 'eletrica',   'cor' => [230, 175, 30],  'forma' => 'circulo' },
         'tv'    => { 'nome' => 'Ponto de TV',              'sigla' => 'TV',   'cat' => 'eletrica',   'cor' => [60, 90, 160],   'forma' => 'placa' },
         'dados' => { 'nome' => 'Ponto de rede/dados',      'sigla' => 'RJ45', 'cat' => 'eletrica',   'cor' => [30, 140, 140],  'forma' => 'placa' },
-        'af'    => { 'nome' => 'Água fria',                'sigla' => 'AF',   'cat' => 'hidraulica', 'cor' => [30, 110, 220],  'forma' => 'circulo' },
-        'aq'    => { 'nome' => 'Água quente',              'sigla' => 'AQ',   'cat' => 'hidraulica', 'cor' => [220, 70, 40],   'forma' => 'circulo' },
-        'esg'   => { 'nome' => 'Esgoto',                   'sigla' => 'ESG',  'cat' => 'hidraulica', 'cor' => [120, 80, 50],   'forma' => 'circulo_grande' },
-        'reg'   => { 'nome' => 'Registro',                 'sigla' => 'REG',  'cat' => 'hidraulica', 'cor' => [70, 70, 70],    'forma' => 'quadrado' },
-        'gas'   => { 'nome' => 'Gás',                      'sigla' => 'GÁS',  'cat' => 'hidraulica', 'cor' => [230, 190, 0],   'forma' => 'circulo' }
+        'af'    => { 'nome' => 'Água fria',                'sigla' => 'AF',   'cat' => 'hidraulica', 'cor' => [26, 140, 216],  'forma' => 'circulo' },
+        'aq'    => { 'nome' => 'Água quente',              'sigla' => 'AQ',   'cat' => 'hidraulica', 'cor' => [214, 58, 47],   'forma' => 'circulo' },
+        'esg'   => { 'nome' => 'Esgoto',                   'sigla' => 'EG',   'cat' => 'hidraulica', 'cor' => [217, 130, 35],  'forma' => 'circulo_grande' },
+        'reg'   => { 'nome' => 'Registro',                 'sigla' => 'R',    'cat' => 'hidraulica', 'cor' => [184, 46, 168],  'forma' => 'quadrado' },
+        'gas'   => { 'nome' => 'Gás',                      'sigla' => 'G',    'cat' => 'hidraulica', 'cor' => [212, 160, 23],  'forma' => 'circulo' }
       }.freeze
 
       def self.item(tipo, h, dx = 0.0, obs = nil)

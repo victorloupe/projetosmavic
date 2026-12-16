@@ -19,6 +19,7 @@ module MAVIC
       TT      = 8.0    # nome do móvel (vermelho) em cima da seção
       SEP     = 7.0    # espaço da linha tracejada entre móveis
       CHAMADA = 40.0   # largura dos textos das chamadas da perspectiva
+      LEG_W   = 66.0   # coluna da legenda gráfica nas plantas de elétrica e hidráulica
       VERMELHO = [180, 35, 24].freeze
       BRONZE   = [146, 98, 58].freeze
       BRONZE2  = [117, 78, 46].freeze
@@ -157,6 +158,486 @@ module MAVIC
           linha(x, y, [x + 2.5, x2].min, y, 0.3)
           x += 4.0
         end
+      end
+
+      def self.linha_cor(x1, y1, x2, y2, rgb, esp = 0.35)
+        l = add(Layout::Path.new(Geom::Point2d.new(x1 * MM, y1 * MM), Geom::Point2d.new(x2 * MM, y2 * MM)))
+        estilo(l) do |st|
+          st.stroke_width = esp
+          st.stroke_color = cor(rgb)
+        end
+        l
+      end
+
+      def self.poligono(pts_mm, fill_rgb, stroke_rgb, esp = 0.45)
+        return nil if pts_mm.size < 3
+        p = Layout::Path.new(Geom::Point2d.new(pts_mm[0][0] * MM, pts_mm[0][1] * MM),
+                             Geom::Point2d.new(pts_mm[1][0] * MM, pts_mm[1][1] * MM))
+        pts_mm[2..-1].each { |px, py| p.append_point(Geom::Point2d.new(px * MM, py * MM)) }
+        p.close
+        add(p)
+        estilo(p) do |st|
+          st.solid_filled = !fill_rgb.nil?
+          st.fill_color = cor(fill_rgb) if fill_rgb
+          st.stroke_width = esp
+          st.stroke_color = cor(stroke_rgb) if stroke_rgb
+        end
+        p
+      end
+
+      def self.circulo_vet(cx, cy, r_mm, fill_rgb, stroke_rgb, esp = 0.55)
+        el = add(Layout::Ellipse.new(Geom::Bounds2d.new((cx - r_mm) * MM, (cy - r_mm) * MM, (2 * r_mm) * MM, (2 * r_mm) * MM)))
+        estilo(el) do |st|
+          st.solid_filled = !fill_rgb.nil?
+          st.fill_color = cor(fill_rgb) if fill_rgb
+          st.stroke_width = esp
+          st.stroke_color = cor(stroke_rgb) if stroke_rgb
+        end
+        el
+      end
+
+      # ---------- planta elétrica (NBR 5444) e hidráulica vetorial no LayOut ----------
+      COR_TUE = [204, 34, 34].freeze
+      COR_COTA_PL = [138, 108, 86].freeze
+      COR_CHAM_PL = [130, 114, 98].freeze
+
+      def self.tipo_elet_chave(it)
+        tp = it['tipo'].to_s
+        h = it['h'].to_f
+        return 'tue' if tp == 'tue'
+        return 'int' if tp == 'int'
+        return 'luz' if tp == 'luz'
+        return 'tv' if tp == 'tv'
+        return 'dados' if tp == 'dados'
+        return 'tug_baixa' if h <= 0.50
+        return 'tug_alta' if h >= 1.70
+        'tug_media'
+      end
+
+      # Desenha um símbolo elétrico NBR 5444 na planta (em mm no papel) saindo de (px, py) na direção (nx, ny)
+      def self.desenhar_simbolo_eletrico(px, py, nx, ny, it, idx = 0)
+        tx = -ny
+        ty = nx
+        chave = tipo_elet_chave(it)
+
+        if chave == 'int'
+          d = 2.0 + idx * 3.4
+          linha_cor(px, py, px + nx * d, py + ny * d, PRETO, 0.5) if idx.zero?
+          texto_cor('S', px + nx * (d + 1.5), py + ny * (d + 1.5), 6.2, true, PRETO,
+                    Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+          return d + 2.8
+        end
+
+        if chave == 'luz'
+          d = 3.2 + idx * 3.8
+          cx = px + nx * d
+          cy = py + ny * d
+          linha_cor(px, py, px + nx * (d - 1.5), py + ny * (d - 1.5), PRETO, 0.45) if idx.zero?
+          circulo_vet(cx, cy, 1.5, [245, 200, 50], PRETO, 0.45)
+          linha_cor(cx - 1.0, cy - 1.0, cx + 1.0, cy + 1.0, PRETO, 0.3)
+          linha_cor(cx - 1.0, cy + 1.0, cx + 1.0, cy - 1.0, PRETO, 0.3)
+          return d + 1.8
+        end
+
+        # Triângulos NBR: base na parede + ponta apontando para fora
+        d0 = 1.5 + idx * 3.1
+        d1 = d0 + 2.7
+        hb = 1.6
+        bx = px + nx * d0
+        by = py + ny * d0
+        b1 = [bx - tx * hb, by - ty * hb]
+        b2 = [bx + tx * hb, by + ty * hb]
+        ap = [px + nx * d1, py + ny * d1]
+
+        linha_cor(px, py, bx, by, chave == 'tue' ? COR_TUE : PRETO, 0.45) if idx.zero?
+
+        case chave
+        when 'tug_baixa'
+          poligono([b1, b2, ap], BRANCO, PRETO, 0.45)
+        when 'tug_media'
+          poligono([b1, b2, ap], BRANCO, PRETO, 0.45)
+          poligono([b1, [bx, by], ap], PRETO, PRETO, 0.15)
+        when 'tug_alta'
+          poligono([b1, b2, ap], PRETO, PRETO, 0.45)
+        when 'tue'
+          poligono([b1, b2, ap], COR_TUE, COR_TUE, 0.45)
+        when 'tv', 'dados'
+          rgb = Biblioteca::TIPOS[chave] ? Biblioteca::TIPOS[chave]['cor'] : [60, 90, 160]
+          poligono([b1, b2, ap], BRANCO, rgb, 0.5)
+          texto_cor(chave == 'tv' ? 'TV' : 'RJ', px + nx * (d1 + 1.8), py + ny * (d1 + 1.8), 4.2, true, rgb,
+                    Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+          return d1 + 3.0
+        end
+        d1
+      end
+
+      # Desenha um símbolo hidráulico na planta (estilo técnico: haste colorida + círculo branco c/ sigla)
+      def self.desenhar_simbolo_hidraulico(px, py, nx, ny, it, idx = 0)
+        tp = it['tipo'].to_s
+        info = Biblioteca::TIPOS[tp] || Biblioteca::TIPOS['af']
+        rgb = info['cor'] || [26, 140, 216]
+        sig = info['sigla'].to_s
+        r = 2.0
+        dc = 3.8 + idx * 4.4
+        cx = px + nx * dc
+        cy = py + ny * dc
+        linha_cor(px, py, px + nx * (dc - r), py + ny * (dc - r), rgb, 0.55) if idx.zero?
+        circulo_vet(cx, cy, r, BRANCO, rgb, 0.6)
+        texto_cor(sig, cx, cy, 4.3, true, rgb, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+        dc + r
+      end
+
+      # Evita sobreposição de posições 1D (em mm) garantindo espaçamento mínimo
+      def self.separar_posicoes(vals, min_gap)
+        return [] if vals.empty?
+        ord = vals.each_with_index.sort_by { |v, _| v }
+        pos = ord.map { |v, _| v.to_f }
+        1.upto(pos.size - 1) do |i|
+          pos[i] = pos[i - 1] + min_gap if pos[i] - pos[i - 1] < min_gap
+        end
+        # Centraliza de volta em torno da média original
+        media_orig = vals.sum / vals.size.to_f
+        media_nova = pos.sum / pos.size.to_f
+        delta = media_orig - media_nova
+        out = Array.new(vals.size)
+        ord.each_with_index { |(_, orig_i), k| out[orig_i] = pos[k] + delta }
+        out
+      end
+
+      def self.fmt_cm(metros)
+        cm = (metros.to_f * 100.0).round(1)
+        (cm - cm.round).abs < 0.05 ? cm.round.to_s : format('%.1f', cm).tr('.', ',')
+      end
+
+      # Cotas sequenciais em cm ao longo de cada parede com pontos
+      def self.desenhar_cotas_parede(vp, cat, paredes_grp, zf)
+        off_mm = cat == 'hidraulica' ? 8.6 : 7.6
+        paredes_grp.each do |grp|
+          ps = grp['ps']
+          n = grp['n']
+          ex = (Z_AXIS * n).normalize
+          base = ps[0]['o']
+          base_z = Geom::Point3d.new(base.x, base.y, zf)
+
+          # Coleta posições dos itens ao longo da parede (em metros) e cantos salvos da face
+          ss = []
+          s_inis = []
+          s_fims = []
+          ps.each do |p|
+            s0 = ((p['o'] - base) % ex) * Pontos::POL_M
+            p['d']['itens'].each { |it| ss << (s0 + it['dx'].to_f) }
+            if p['d']['p_s0'] && p['d']['p_s1']
+              ci = s0 + p['d']['p_s0'].to_f
+              cf = s0 + p['d']['p_s1'].to_f
+              s_inis << ci if ci < s0 - 0.04 && (s0 - ci) <= 8.0
+              s_fims << cf if cf > s0 + 0.04 && (cf - s0) <= 8.0
+            end
+          end
+          ss.sort!
+          stops = []
+          stops << s_inis.max if !s_inis.empty? && (ss.first - s_inis.max) >= 0.04
+          ss.each { |s| stops << s if stops.empty? || (s - stops.last).abs >= 0.03 }
+          stops << s_fims.min if !s_fims.empty? && (s_fims.min - stops.last) >= 0.04
+          next if stops.size < 2
+
+          # Projeta eixo e normal no papel
+          p0_3 = base_z + Geom::Vector3d.new(ex.x * stops.first.m, ex.y * stops.first.m, 0)
+          p1_3 = base_z + Geom::Vector3d.new(ex.x * stops.last.m, ex.y * stops.last.m, 0)
+          pn_3 = p0_3 + Geom::Vector3d.new(n.x * 0.2.m, n.y * 0.2.m, 0)
+          q0 = vp.model_to_paper_point(p0_3) rescue nil
+          q1 = vp.model_to_paper_point(p1_3) rescue nil
+          qn = vp.model_to_paper_point(pn_3) rescue nil
+          next unless q0 && q1 && qn
+
+          vnx = (qn.x - q0.x) / MM
+          vny = (qn.y - q0.y) / MM
+          nlen = Math.hypot(vnx, vny)
+          next if nlen < 1e-4
+          nx = vnx / nlen
+          ny = vny / nlen
+
+          pts_p = stops.map do |s|
+            p3 = base_z + Geom::Vector3d.new(ex.x * s.m, ex.y * s.m, 0)
+            q = vp.model_to_paper_point(p3) rescue nil
+            q ? [q.x / MM + nx * off_mm, q.y / MM + ny * off_mm, s] : nil
+          end.compact
+          next if pts_p.size < 2
+
+          # Linha principal da cadeia de cotas
+          linha_cor(pts_p.first[0], pts_p.first[1], pts_p.last[0], pts_p.last[1], COR_COTA_PL, 0.25)
+
+          # Vetor direção ao longo da linha de cota no papel
+          dx_l = pts_p.last[0] - pts_p.first[0]
+          dy_l = pts_p.last[1] - pts_p.first[1]
+          llen = Math.hypot(dx_l, dy_l)
+          next if llen < 1e-3
+          tx = dx_l / llen
+          ty = dy_l / llen
+
+          # Tiques + traço diagonal 45° em cada parada
+          pts_p.each do |cx, cy, _|
+            linha_cor(cx - nx * 1.1, cy - ny * 1.1, cx + nx * 1.1, cy + ny * 1.1, COR_COTA_PL, 0.22)
+            sl = 0.85
+            linha_cor(cx - (tx + nx) * sl, cy - (ty + ny) * sl, cx + (tx + nx) * sl, cy + (ty + ny) * sl, COR_COTA_PL, 0.35)
+          end
+
+          # Números em cm centrados em cada trecho
+          (0...(pts_p.size - 1)).each do |i|
+            ax, ay, sa = pts_p[i]
+            bx, by, sb = pts_p[i + 1]
+            seg_m = (sb - sa).abs
+            seg_mm = Math.hypot(bx - ax, by - ay)
+            next if seg_m < 0.04 || seg_mm < 2.2
+            mx = (ax + bx) / 2.0 + nx * 2.1
+            my = (ay + by) / 2.0 + ny * 2.1
+            texto_cor(fmt_cm(seg_m), mx, my, seg_mm < 5.0 ? 4.4 : 5.0, false, COR_COTA_PL,
+                      Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+          end
+        rescue StandardError => e
+          puts "[MAVIC Executivo] Cota parede: #{e.message}"
+        end
+      end
+
+      # Desenha símbolos, cotas de parede e chamadas vetoriais sem sobreposição sobre a planta de pontos
+      def self.desenhar_planta_pontos(vp, cat)
+        ps = PontosCenas.pontos(cat)
+        return if ps.empty?
+        pl = PontosCenas.planta(cat)
+        zf = pl ? pl['zf'] : ps.map { |p| p['o'].z.to_f }.min
+
+        # Agrupa pontos por parede (mesma normal e plano)
+        paredes_grp = []
+        ps.each do |p|
+          n = p['n']
+          next if n.length.zero?
+          dist = p['o'].x.to_f * n.x + p['o'].y.to_f * n.y
+          alvo = paredes_grp.find { |g| (g['n'] % n) > 0.98 && (g['dist'] - dist).abs <= 2.5 }
+          if alvo
+            alvo['ps'] << p
+          else
+            paredes_grp << { 'n' => n, 'dist' => dist, 'ps' => [p] }
+          end
+        end
+
+        # 1) Símbolos vetoriais agrupados por posição na parede + coleta de chamadas
+        paredes_grp.each do |grp|
+          n = grp['n']
+          ex = (Z_AXIS * n).normalize
+          base = grp['ps'][0]['o']
+          base_z = Geom::Point3d.new(base.x, base.y, zf)
+
+          # Achata todos os itens desta parede preservando rótulo do ponto pai
+          itens_p = []
+          grp['ps'].each do |p|
+            s0 = ((p['o'] - base) % ex) * Pontos::POL_M
+            rot = (p['d']['rotulo'] || p['d']['nome'] || '').to_s.strip.upcase
+            p['d']['itens'].each do |it|
+              itens_p << { 's' => s0 + it['dx'].to_f, 'it' => it, 'rot' => rot }
+            end
+          end
+          itens_p.sort_by! { |x| [x['s'], x['it']['h'].to_f] }
+
+          # Agrupa itens na mesma vertical (dentro de 6 cm) para empilhar os símbolos lado a lado
+          pilhas = []
+          itens_p.each do |x|
+            if pilhas.empty? || (x['s'] - pilhas.last['s']).abs > 0.06
+              pilhas << { 's' => x['s'], 'itens' => [x] }
+            else
+              pilhas.last['itens'] << x
+            end
+          end
+
+          chamadas_p = []
+          pilhas.each do |pilha|
+            s_med = pilha['itens'].map { |x| x['s'] }.sum / pilha['itens'].size.to_f
+            p3 = base_z + Geom::Vector3d.new(ex.x * s_med.m, ex.y * s_med.m, 0)
+            pn = p3 + Geom::Vector3d.new(n.x * 0.2.m, n.y * 0.2.m, 0)
+            q = vp.model_to_paper_point(p3) rescue nil
+            qn = vp.model_to_paper_point(pn) rescue nil
+            next unless q && qn
+            px = q.x / MM
+            py = q.y / MM
+            vnx = qn.x / MM - px
+            vny = qn.y / MM - py
+            nlen = Math.hypot(vnx, vny)
+            next if nlen < 1e-4
+            nx = vnx / nlen
+            ny = vny / nlen
+
+            max_d = 0.0
+            pilha['itens'].each_with_index do |x, idx|
+              d_ext =
+                if cat == 'eletrica'
+                  desenhar_simbolo_eletrico(px, py, nx, ny, x['it'], idx)
+                else
+                  desenhar_simbolo_hidraulico(px, py, nx, ny, x['it'], idx)
+                end
+              max_d = [max_d, d_ext].max
+            end
+
+            # Monta texto limpo da chamada (pula interruptor simples "S" pois já é autoexplicativo)
+            linhas = []
+            pilha['itens'].each do |x|
+              it = x['it']
+              next if cat == 'eletrica' && it['tipo'] == 'int' && x['rot'] =~ /\AINTERRUPTOR\z/i
+              h_txt = "h=#{Biblioteca.fmt(it['h'])}m"
+              if cat == 'hidraulica'
+                sig = Biblioteca::TIPOS[it['tipo']] ? Biblioteca::TIPOS[it['tipo']]['sigla'] : it['tipo'].to_s.upcase
+                rot_limpo = x['rot'].empty? ? sig : x['rot']
+                linhas << "#{rot_limpo} (#{sig}) | #{h_txt}"
+              else
+                rot_limpo = x['rot'].empty? || x['rot'] == 'TOMADA' ? '' : "#{x['rot']} "
+                linhas << "#{rot_limpo}H=#{Biblioteca.fmt(it['h'])}m".strip
+              end
+            end
+            linhas.uniq!
+            next if linhas.empty?
+
+            chamadas_p << {
+              'px' => px, 'py' => py, 'nx' => nx, 'ny' => ny, 'max_d' => max_d,
+              'txt' => linhas.join("\n")
+            }
+          end
+
+          # 2) Distribui chamadas desta parede sem sobreposição
+          next if chamadas_p.empty?
+          nx0 = chamadas_p[0]['nx']
+          ny0 = chamadas_p[0]['ny']
+          off_ch = cat == 'hidraulica' ? 14.5 : 13.0
+          if nx0.abs >= ny0.abs
+            ys_sep = separar_posicoes(chamadas_p.map { |c| c['py'] }, 6.8)
+            anc = nx0 >= 0 ? Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT : Layout::FormattedText::ANCHOR_TYPE_CENTER_RIGHT
+            alinh = nx0 >= 0 ? :left : :right
+            chamadas_p.each_with_index do |c, i|
+              lx = c['px'] + c['nx'] * [off_ch, c['max_d'] + 4.5].max
+              ly = ys_sep[i]
+              sx = c['px'] + c['nx'] * (c['max_d'] + 0.6)
+              sy = c['py'] + c['ny'] * (c['max_d'] + 0.6)
+              mx = (sx + lx) / 2.0
+              linha_cor(sx, sy, mx, sy, COR_CHAM_PL, 0.25)
+              linha_cor(mx, sy, mx, ly, COR_CHAM_PL, 0.25)
+              linha_cor(mx, ly, lx, ly, COR_CHAM_PL, 0.25)
+              tx_x = nx0 >= 0 ? lx + 1.2 : lx - 1.2
+              ft = texto_cor(c['txt'], tx_x, ly, 5.4, false, PRETO, anc)
+              estilo(ft) do |st|
+                if alinh == :right && defined?(Layout::Style::TEXT_ALIGN_RIGHT) && st.respond_to?(:text_alignment=)
+                  st.text_alignment = Layout::Style::TEXT_ALIGN_RIGHT
+                end
+              end
+            end
+          else
+            xs_sep = separar_posicoes(chamadas_p.map { |c| c['px'] }, 20.0)
+            anc = ny0 >= 0 ? Layout::FormattedText::ANCHOR_TYPE_TOP_CENTER : Layout::FormattedText::ANCHOR_TYPE_BOTTOM_CENTER
+            chamadas_p.each_with_index do |c, i|
+              lx = xs_sep[i]
+              ly = c['py'] + c['ny'] * [off_ch, c['max_d'] + 4.5].max
+              sx = c['px'] + c['nx'] * (c['max_d'] + 0.6)
+              sy = c['py'] + c['ny'] * (c['max_d'] + 0.6)
+              my = (sy + ly) / 2.0
+              linha_cor(sx, sy, sx, my, COR_CHAM_PL, 0.25)
+              linha_cor(sx, my, lx, my, COR_CHAM_PL, 0.25)
+              linha_cor(lx, my, lx, ly, COR_CHAM_PL, 0.25)
+              tx_y = ny0 >= 0 ? ly + 1.0 : ly - 1.0
+              ft = texto_cor(c['txt'], lx, tx_y, 5.4, false, PRETO, anc)
+              estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
+            end
+          end
+        end
+
+        # 3) Cotas em cm ao longo de cada parede
+        desenhar_cotas_parede(vp, cat, paredes_grp, zf)
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Planta pontos #{cat}: #{e.message}"
+      end
+
+      # Painel lateral de Legenda Gráfica + Resumo Quantitativo para Elétrica e Hidráulica
+      def self.desenhar_legenda_pontos(fw, fh, cat)
+        lw = LEG_W - 2.0
+        lx = fw - MARGEM - lw - 2.0
+        ly = MARGEM + CABECALHO + 4.0
+        max_h = fh - MARGEM - RODAPE - ly - 4.0
+        ps = PontosCenas.pontos(cat)
+        cont_chave = Hash.new(0)
+        ps.each do |p|
+          p['d']['itens'].each do |it|
+            k = cat == 'eletrica' ? tipo_elet_chave(it) : it['tipo'].to_s
+            cont_chave[k] += 1
+          end
+        end
+
+        chaves_elet = [
+          ['tug_baixa', 'Tomada baixa (H≤0,50m)', { 'tipo' => 'tug', 'h' => 0.30 }],
+          ['tug_media', 'Tomada média (0,51–1,69m)', { 'tipo' => 'tug', 'h' => 1.10 }],
+          ['tug_alta',  'Tomada alta (H≥1,70m)',  { 'tipo' => 'tug', 'h' => 2.00 }],
+          ['tue',       'Tomada específica (TUE)', { 'tipo' => 'tue', 'h' => 0.60 }],
+          ['int',       'Interruptor (S)',         { 'tipo' => 'int', 'h' => 1.10 }],
+          ['luz',       'Ponto de luz (parede)',   { 'tipo' => 'luz', 'h' => 1.80 }],
+          ['tv',        'Ponto de TV / antena',    { 'tipo' => 'tv',  'h' => 1.20 }],
+          ['dados',     'Ponto de rede (RJ45)',    { 'tipo' => 'dados', 'h' => 0.30 }]
+        ]
+        chaves_hid = [
+          ['af',  'Água fria | h=informada',   { 'tipo' => 'af',  'h' => 0.60 }],
+          ['aq',  'Água quente | h=informada', { 'tipo' => 'aq',  'h' => 0.60 }],
+          ['esg', 'Esgoto | h=informada',      { 'tipo' => 'esg', 'h' => 0.50 }],
+          ['reg', 'Registro | h=informada',    { 'tipo' => 'reg', 'h' => 1.80 }],
+          ['gas', 'Gás | h=informada',         { 'tipo' => 'gas', 'h' => 0.60 }]
+        ]
+
+        itens_leg = (cat == 'eletrica' ? chaves_elet : chaves_hid).select { |k, _, _| cont_chave[k] > 0 }
+        # Se tiver menos de 3 tipos usados, exibe os 4 principais da disciplina para a prancha ficar completa
+        if itens_leg.size < 3
+          base_vis = cat == 'eletrica' ? chaves_elet.first(5) : chaves_hid.first(4)
+          base_vis.each { |row| itens_leg << row unless itens_leg.any? { |x| x[0] == row[0] } }
+        end
+
+        resumo = PontosCenas.resumo(cat)
+        alt_leg = 10.0 + itens_leg.size * 7.8 + (resumo.empty? ? 4.0 : 10.0 + [resumo.size, 14].min * 4.6)
+        alt_leg = [alt_leg, max_h].min
+
+        # Cartão de fundo Alabastro com borda sutil
+        retangulo_cheio(lx, ly, lw, alt_leg, ALABASTRO)
+        borda = retangulo(lx, ly, lw, alt_leg, 0.3)
+        estilo(borda) { |st| st.stroke_color = cor([212, 200, 186]) }
+
+        # Cabeçalho da legenda
+        retangulo_cheio(lx, ly, lw, 7.5, AREIA)
+        retangulo_cheio(lx, ly, 2.0, 7.5, BRONZE)
+        titulo_leg = cat == 'eletrica' ? 'LEGENDA · ELÉTRICA' : 'LEGENDA · HIDRÁULICA'
+        texto_cor(titulo_leg, lx + 4.5, ly + 3.75, 6.8, true, PRETO,
+                  Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT)
+
+        cy = ly + 11.5
+        itens_leg.each do |k, desc, ex_it|
+          break if cy > ly + alt_leg - 6.0
+          if cat == 'eletrica'
+            desenhar_simbolo_eletrico(lx + 4.2, cy, 1.0, 0.0, ex_it, 0)
+          else
+            desenhar_simbolo_hidraulico(lx + 3.8, cy, 1.0, 0.0, ex_it, 0)
+          end
+          texto_cor(desc, lx + 12.2, cy, 5.8, false, PRETO, Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT)
+          qtd = cont_chave[k]
+          if qtd > 0
+            texto_cor("#{qtd} un", lx + lw - 2.5, cy, 5.6, true, BRONZE2,
+                      Layout::FormattedText::ANCHOR_TYPE_CENTER_RIGHT)
+          end
+          cy += 7.8
+        end
+
+        if !resumo.empty? && cy < ly + alt_leg - 12.0
+          cy += 1.5
+          linha_cor(lx + 3.0, cy, lx + lw - 3.0, cy, [212, 200, 186], 0.3)
+          cy += 4.2
+          texto_cor('QUANTITATIVO POR ALTURA', lx + 3.5, cy, 5.4, true, BRONZE,
+                    Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT)
+          cy += 4.8
+          resumo.first(14).each do |lin|
+            break if cy > ly + alt_leg - 3.5
+            texto_cor(lin, lx + 3.5, cy, 5.4, false, PRETO, Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT)
+            cy += 4.5
+          end
+        end
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Legenda #{cat}: #{e.message}"
       end
 
       # ---------- chamadas de material na perspectiva ----------
@@ -692,20 +1173,30 @@ module MAVIC
           next unless cfg[cat]
           pl = PontosCenas.planta(cat)
           next unless pl
+          if ambiente.empty?
+            nm_im = Pontos.imovel_cfg['nome'].to_s.strip
+            ambiente = nm_im unless nm_im.empty?
+          end
           rotulo = PontosCenas::NOMES[cat]
           letra = cat == 'eletrica' ? 'E' : 'H'
           disc = cat == 'eletrica' ? 'PONTOS ELÉTRICOS' : 'PONTOS HIDRÁULICOS'
           resumo = PontosCenas.resumo(cat)
           lw = pl['larg'] * 25.4
           lp = pl['prof'] * 25.4
-          sp = escala_unica(lw, lp, aw, ah - TT, [25, 50, 75, 100, 125, 150, 200])
+          aw_pl = aw - LEG_W - 6.0
+          ah_pl = ah - TT
+          sp = escala_unica(lw, lp, aw_pl, ah_pl, [15, 20, 25, 30, 50, 75, 100, 125, 150, 200])
+          vw = [lw / sp + 16.0, aw_pl].min
+          vh = [lp / sp + 16.0, ah_pl - TITULO].min
+          vx = [(aw_pl - vw) / 2.0, 0.0].max.round(1)
+          vy = (TT + [(ah_pl - TITULO - vh) / 2.0, 0.0].max).round(1)
           base = { 'cabecalho' => "EXECUTIVO - #{disc}", 'lista' => resumo, 'separadores' => [],
                    'secoes' => [{ 'nome' => disc, 'y' => 0.0 }] }
           folhas << base.merge(
-            'titulo' => "#{rotulo} - Planta", 'escala_txt' => "1:#{sp}",
-            'vistas' => [{ 'x' => 0, 'y' => TT, 'w' => lw / sp + 10, 'h' => lp / sp + 10, 'num' => "#{letra}1",
+            'titulo' => "#{rotulo} - Planta", 'escala_txt' => "1:#{sp}", 'legenda_cat' => cat,
+            'vistas' => [{ 'x' => vx, 'y' => vy, 'w' => vw.round(1), 'h' => vh.round(1), 'num' => "#{letra}1",
                            'nome' => "PLANTA DE #{disc}", 'cena' => PontosCenas.nome_cena(cat, 'Planta de pontos'),
-                           'escala' => sp }]
+                           'escala' => sp, 'planta_pontos' => cat }]
           )
           next unless cfg['vistas_paredes']
           pws = PontosCenas.paredes(cat)
@@ -736,7 +1227,7 @@ module MAVIC
         plano
       end
 
-      LAYOUT_VER = 3
+      LAYOUT_VER = 4
 
       def self.aplicar_custom(plano, custom)
         return unless custom.is_a?(Hash) && !custom.empty?
@@ -949,7 +1440,9 @@ module MAVIC
           cabecalho_folha(fw, ambiente, f)
           (f['secoes'] || []).each { |sc| texto_cor(sc['nome'], x0, y0 + sc['y'], 9, true, VERMELHO) }
           lista = f['lista'] || []
-          unless lista.empty? || (f['secoes'] || []).empty?
+          if f['legenda_cat']
+            desenhar_legenda_pontos(fw, fh, f['legenda_cat'])
+          elsif !lista.empty? && !(f['secoes'] || []).empty?
             caixa_texto(lista.join('   ·   '), x0 + 80, y0 + f['secoes'][0]['y'] + 0.5, fw - 2 * MARGEM - 90, 6, 6.5)
           end
           (f['separadores'] || []).each { |ys| linha_tracejada(MARGEM, fw - MARGEM, y0 + ys) }
@@ -972,6 +1465,8 @@ module MAVIC
               if v['k'] == 'frontal' && !v['movel'].nil?
                 mv = moveis_cad[v['movel'].to_i]
                 desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if mv
+              elsif v['planta_pontos']
+                desenhar_planta_pontos(vp, v['planta_pontos'])
               end
               yt = [y + v['h'] + 0.5, fh - MARGEM - RODAPE - 10.5].min
               titulo_vista(v['nome'], v['escala'], x, yt)

@@ -67,17 +67,27 @@ module MAVIC
         n.reverse! if (view.camera.eye - pos) % n < 0
 
         cfg = Pontos.config
+        face_zmin = face.vertices.map { |v| v.position.transform(tr).z }.min
         zpiso =
           if cfg['ref'] == 'fixo'
             cfg['piso'].to_f.m
           else
-            face.vertices.map { |v| v.position.transform(tr).z }.min
+            bb_im = Pontos.limites_imovel
+            if bb_im && (face_zmin - bb_im.min.z).abs <= 0.35.m
+              bb_im.min.z
+            else
+              face_zmin
+            end
           end
 
         @normal = n
         @eixo_x = Z_AXIS * n
         @eixo_x.normalize!
         @origem = Geom::Point3d.new(pos.x, pos.y, zpiso)
+        # Extensão horizontal da face da parede (cantos esquerdo e direito) para cotagem automática
+        projs = face.vertices.map { |v| ((v.position.transform(tr) - @origem) % @eixo_x) * Pontos::POL_M }
+        @parede_s0 = projs.min
+        @parede_s1 = projs.max
         @valido = true
       end
 
@@ -115,6 +125,15 @@ module MAVIC
                          "#{rotulo}  H=#{Biblioteca.fmt(it['h'])}m",
                          color: Sketchup::Color.new(*t['cor']), size: 11)
         end
+
+        if @parede_s0 && @parede_s1 && (@parede_s1 - @parede_s0) >= 0.3
+          d_esq = (-@parede_s0).abs
+          d_dir = @parede_s1.abs
+          sp0 = view.screen_coords(@origem + vec(Z_AXIS, 12.cm))
+          view.draw_text(Geom::Point3d.new(sp0.x + 12, sp0.y + 8, 0),
+                         "← #{Biblioteca.fmt(d_esq)}m | #{Biblioteca.fmt(d_dir)}m →",
+                         color: Sketchup::Color.new(117, 78, 46), size: 10)
+        end
       end
 
       def getExtents
@@ -134,7 +153,7 @@ module MAVIC
           UI.beep
           return
         end
-        Pontos.inserir(@preset, @origem, @eixo_x, @normal)
+        Pontos.inserir(@preset, @origem, @eixo_x, @normal, @parede_s0, @parede_s1)
         Painel.enviar_pontos
         view.invalidate
       end

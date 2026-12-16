@@ -79,6 +79,7 @@ module MAVIC
       def self.dados_selecao
         Marcenaria.info_selecao.merge(
           'alvo' => Prancha.info_alvo,
+          'imovel' => Pontos.info_imovel,
           'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(Marcenaria.movel_da_selecao) : {}
         )
       end
@@ -206,6 +207,30 @@ module MAVIC
         end
 
         dlg.add_action_callback('exportarCsv') { |_c| Pontos.exportar_csv }
+
+        # ---- imóvel / ambiente para plantas elétrica e hidráulica ----
+        dlg.add_action_callback('definirImovel') do |_c, txt|
+          Pontos.definir_imovel(json(txt))
+          enviar_estado
+        end
+
+        dlg.add_action_callback('localizarImovel') { |_c| Pontos.localizar_imovel }
+
+        dlg.add_action_callback('alternarCorteTrabalho') do |_c|
+          Pontos.alternar_corte_trabalho
+          enviar_selecao
+        end
+
+        dlg.add_action_callback('gerarCenaPlanta') do |_c, cat|
+          m = Sketchup.active_model
+          m.start_operation("MAVIC - Planta #{cat}", true)
+          nomes = PontosCenas.criar(cat.to_s, false, Prancha.config['inverter_cortes'])
+          m.commit_operation
+          if nomes.any? && m.pages[nomes.first]
+            m.pages.selected_page = m.pages[nomes.first]
+          end
+          enviar_estado
+        end
 
         # ---- marcenaria ----
         dlg.add_action_callback('selecao') { |_c| observar_selecao; enviar_selecao }

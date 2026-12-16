@@ -1,8 +1,8 @@
 {
-    "version": "0.14.0",
+    "version": "0.15.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "16ed2151f7f9c55dd12f725f8d1575a14924cec6ca2d2b657b2e07fcbaa963ea",
-    "changelog": "Textos GAVETA/PORTA em fonte vetorial nativa no LayOut, traços mais suaves nos móveis (0,22pt e sem perfis grossos), cotas sem sobreposição nem corte na borda e chamadas da Perspectiva alinhadas à linha.",
+    "sha256": "ee48b30322520852e43e941c379324dc1507e7683c1066f67a4a1c9d2bc1a4f3",
+    "changelog": "Seleção de imóvel/ambiente inteiro para planta elétrica e hidráulica (com corte 3D temporário), captura automática dos cantos das paredes, símbolos NBR 5444 e hidráulicos vetoriais no LayOut, cotas em cm nas paredes, chamadas sem sobreposição e legenda gráfica com quantitativo.",
     "mandatory": false,
     "published_at": "2026-12-15"
 }

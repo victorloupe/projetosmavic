@@ -30,6 +30,152 @@ module MAVIC
         model.set_attribute(DICT_CFG, 'config', JSON.generate(CONFIG_PADRAO.merge(cfg)))
       end
 
+      # ---------- imóvel / ambiente selecionado para plantas de pontos ----------
+      def self.imovel_cfg
+        txt = model.get_attribute(DICT_CFG, 'imovel')
+        h = txt ? JSON.parse(txt) : {}
+        { 'pids' => [], 'nome' => '', 'corte' => 1.45 }.merge(h)
+      rescue StandardError
+        { 'pids' => [], 'nome' => '', 'corte' => 1.45 }
+      end
+
+      def self.salvar_imovel_cfg(h)
+        atual = imovel_cfg.merge(h)
+        model.set_attribute(DICT_CFG, 'imovel', JSON.generate(atual))
+        atual
+      end
+
+      def self.entidades_imovel
+        pids = imovel_cfg['pids'] || []
+        pids.map { |pid| por_pid(pid) }.compact.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
+      end
+
+      def self.caminhos_imovel
+        entidades_imovel.map { |e| Marcenaria.encontrar_caminho(model.entities, e) }.compact
+      end
+
+      def self.limites_imovel
+        caminhos = caminhos_imovel
+        return nil if caminhos.empty?
+        bb = Geom::BoundingBox.new
+        caminhos.each do |cam|
+          w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+          db = cam.last.definition.bounds
+          8.times { |i| bb.add(db.corner(i).transform(w)) }
+        end
+        bb.empty? ? nil : bb
+      end
+
+      def self.definir_imovel(opts = {})
+        m = model
+        if opts['usar_tudo']
+          salvar_imovel_cfg('pids' => [], 'nome' => opts['nome'].to_s.strip, 'corte' => [(opts['corte'] || 1.45).to_f, 0.3].max.round(2))
+          return info_imovel
+        end
+        sel = m.selection.to_a.select { |e| e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance) }
+        # Evita selecionar um ponto MAVIC como se fosse o imóvel
+        sel.reject! { |e| e.is_a?(Sketchup::Group) && e.get_attribute(DICT, 'dados') }
+        if sel.empty?
+          if opts['somente_config'] && !entidades_imovel.empty?
+            salvar_imovel_cfg(
+              'nome' => opts['nome'].to_s.strip,
+              'corte' => [(opts['corte'] || imovel_cfg['corte'] || 1.45).to_f, 0.3].max.round(2)
+            )
+            return info_imovel
+          end
+          UI.messagebox('Selecione no SketchUp o grupo ou componente do imóvel / ambiente (ex.: apartamento, pavimento ou cômodo) antes de clicar em Definir.')
+          return info_imovel
+        end
+        nome = opts['nome'].to_s.strip
+        if nome.empty?
+          primeiro = sel.first
+          nome = primeiro.name.to_s.strip
+          nome = primeiro.definition.name.to_s.strip if nome.empty? && primeiro.respond_to?(:definition)
+          nome = 'Imóvel' if nome.empty? || nome =~ /\AGroup#\d+\z/i
+        end
+        corte_h = (opts['corte'] || imovel_cfg['corte'] || 1.45).to_f
+        corte_h = 1.45 if corte_h <= 0.2
+        salvar_imovel_cfg('pids' => sel.map(&:persistent_id), 'nome' => nome, 'corte' => corte_h.round(2))
+        info_imovel
+      end
+
+      def self.localizar_imovel
+        ents = entidades_imovel
+        return if ents.empty?
+        m = model
+        m.selection.clear
+        ents.each { |e| m.selection.add(e) }
+        m.active_view.zoom(ents)
+      end
+
+      def self.corte_trabalho_ativo?
+        sp = model.entities.active_section_plane
+        sp && sp.valid? && sp.get_attribute(Marcenaria::DICT_GER, 'tipo') == 'Corte trabalho'
+      rescue StandardError
+        false
+      end
+
+      def self.alternar_corte_trabalho
+        m = model
+        m.start_operation('MAVIC - Corte de planta', true)
+        estava = corte_trabalho_ativo?
+        m.entities.to_a.each do |e|
+          next unless e.valid? && e.is_a?(Sketchup::SectionPlane)
+          e.erase! if e.get_attribute(Marcenaria::DICT_GER, 'tipo') == 'Corte trabalho'
+        end
+        unless estava
+          bb = limites_imovel || m.bounds
+          if bb && !bb.empty?
+            cfg = imovel_cfg
+            zc = bb.min.z.to_f + (cfg['corte'].to_f > 0.2 ? cfg['corte'].to_f : 1.45).m.to_f
+            c = bb.center
+            sp = m.entities.add_section_plane([Geom::Point3d.new(c.x, c.y, zc), Z_AXIS.reverse])
+            sp.set_attribute(Marcenaria::DICT_GER, 'tipo', 'Corte trabalho')
+            sp.name = 'MAVIC Corte planta' if sp.respond_to?(:name=)
+            sp.activate
+            m.rendering_options['DisplaySectionPlanes'] = false
+          end
+        end
+        m.commit_operation
+        !estava
+      rescue StandardError
+        m.abort_operation
+        false
+      end
+
+      def self.info_imovel
+        cfg = imovel_cfg
+        ents = entidades_imovel
+        bb = limites_imovel
+        sel = model.selection.to_a.select do |e|
+          (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) &&
+            !(e.is_a?(Sketchup::Group) && e.get_attribute(DICT, 'dados'))
+        end
+        sel_nome = ''
+        if sel.any?
+          p0 = sel.first
+          sel_nome = p0.name.to_s.strip
+          sel_nome = p0.definition.name.to_s.strip if sel_nome.empty? && p0.respond_to?(:definition)
+          sel_nome = 'Grupo selecionado' if sel_nome.empty?
+        end
+        {
+          'definido' => !ents.empty?,
+          'nome' => cfg['nome'].to_s,
+          'qtd' => ents.size,
+          'corte' => (cfg['corte'] || 1.45).to_f.round(2),
+          'larg' => bb ? (bb.width.to_f * POL_M).round(2) : 0.0,
+          'prof' => bb ? (bb.height.to_f * POL_M).round(2) : 0.0,
+          'alt' => bb ? (bb.depth.to_f * POL_M).round(2) : 0.0,
+          'zf' => bb ? (bb.min.z.to_f * POL_M).round(2) : 0.0,
+          'corte_ativo' => corte_trabalho_ativo?,
+          'sel_valida' => !sel.empty?,
+          'sel_qtd' => sel.size,
+          'sel_nome' => sel_nome
+        }
+      rescue StandardError
+        { 'definido' => false, 'nome' => '', 'qtd' => 0, 'corte' => 1.45, 'sel_valida' => false, 'sel_qtd' => 0, 'sel_nome' => '' }
+      end
+
       # ---------- tags e materiais ----------
       def self.tag(nome)
         model.layers[nome] || model.layers.add(nome)
@@ -88,7 +234,7 @@ module MAVIC
       # ---------- inserir / montar / atualizar ----------
       # origem: ponto no piso, na face da parede (coordenadas do mundo)
       # eixo_x: horizontal ao longo da parede; normal: saindo da parede
-      def self.inserir(preset, origem, eixo_x, normal)
+      def self.inserir(preset, origem, eixo_x, normal, parede_s0 = nil, parede_s1 = nil)
         m = model
         m.start_operation('MAVIC - Inserir ponto', true)
         cima = normal * eixo_x
@@ -96,6 +242,10 @@ module MAVIC
         tr_local = m.edit_transform.inverse * tr_mundo
 
         dados = limpar(preset)
+        if !parede_s0.nil? && !parede_s1.nil? && (parede_s1 - parede_s0) >= 0.25
+          dados['p_s0'] = parede_s0.to_f.round(3)
+          dados['p_s1'] = parede_s1.to_f.round(3)
+        end
         g = m.active_entities.add_group
         montar(g, dados)
         g.transformation = tr_local

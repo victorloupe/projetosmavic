@@ -1,13 +1,20 @@
 # encoding: UTF-8
-# Bolinhas no modelo: mostra em cima de cada peça do móvel o que ela foi marcada
-# (gaveta, porta, basculante...). Nas portas destaca a borda das dobradiças,
-# para ver para que lado abre. Peças sem marcação ganham um círculo cinza vazio.
+# Bolinhas no modelo: mostra em cima de cada peça marcada o que ela é
+# (gaveta, porta, basculante...) e destaca a borda das dobradiças.
+# Otimizado para não travar com plantas/decoração do 3D Warehouse.
 # Usa Sketchup::Overlay (SketchUp 2023 ou mais novo).
 module MAVIC
   module Executivo
     module Bolinhas
       PREF = 'MAVIC_Executivo'.freeze
       ID   = 'mavic.executivo.bolinhas'.freeze
+      MAX_SEM_MARCA = 50
+
+      # Círculo unitário pré-calculado (evita Math.cos/sin a cada frame)
+      CIRCULO_UNIT = (0...14).map do |i|
+        a = i * 2.0 * Math::PI / 14.0
+        [Math.cos(a), Math.sin(a)]
+      end.freeze
 
       # cor e letra de cada marcação (as mesmas cores do painel)
       ESTILO = {
@@ -30,16 +37,18 @@ module MAVIC
 
       def self.cfg
         @cfg ||= {
-          'ligado'    => Sketchup.read_default(PREF, 'bol_ligado', true) != false,
-          'nomes'     => Sketchup.read_default(PREF, 'bol_nomes', true) != false,
-          'sem_marca' => Sketchup.read_default(PREF, 'bol_sem_marca', true) != false
+          'ligado'         => Sketchup.read_default(PREF, 'bol_ligado', true) != false,
+          'nomes'          => Sketchup.read_default(PREF, 'bol_nomes', true) != false,
+          'sem_marca'      => Sketchup.read_default(PREF, 'bol_sem_marca_v2', false) == true,
+          'so_selecionado' => Sketchup.read_default(PREF, 'bol_so_sel', false) == true
         }
       end
 
       def self.salvar_cfg(d)
         Sketchup.write_default(PREF, 'bol_ligado', d['ligado'] ? true : false)
         Sketchup.write_default(PREF, 'bol_nomes', d['nomes'] ? true : false)
-        Sketchup.write_default(PREF, 'bol_sem_marca', d['sem_marca'] ? true : false)
+        Sketchup.write_default(PREF, 'bol_sem_marca_v2', d['sem_marca'] ? true : false)
+        Sketchup.write_default(PREF, 'bol_so_sel', d['so_selecionado'] ? true : false) if d.key?('so_selecionado')
         @cfg = nil
         aplicar(Sketchup.active_model)
       end
@@ -49,19 +58,21 @@ module MAVIC
         e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
       end
 
-      # Percorre o modelo achando os móveis. Dentro do grupo que está aberto para edição,
-      # o SketchUp já informa as transformações das peças em coordenadas do mundo:
-      # por isso a transformação acumulada volta a ser a identidade nesse ponto.
+      # Percorre o modelo achando os móveis (com cache de definições sem móvel).
+      # Quando sem_marca está desligado (padrão), só lê peças marcadas — instantâneo
+      # mesmo em modelos pesados com plantas, adegas e decoração.
       def self.coletar(model)
+        c = cfg
         ativo = model.active_path ? model.active_path.last : nil
+        alvo_sel = c['so_selecionado'] ? Marcenaria.movel_da_selecao : nil
         out = []
-        @sem_movel = {} # definições já percorridas sem nenhum móvel dentro (componentes repetidos)
-        andar(model.entities, Geom::Transformation.new, ativo, out, 0)
+        @sem_movel = {}
+        andar(model.entities, Geom::Transformation.new, ativo, alvo_sel, c['sem_marca'], out, 0)
         out
       end
 
-      def self.andar(ents, tr, ativo, out, nivel)
-        return false if nivel > 10
+      def self.andar(ents, tr, ativo, alvo_sel, incluir_sem_marca, out, nivel)
+        return false if nivel > 8
         achou = false
         ents.each do |e|
           next unless inst?(e)
@@ -69,47 +80,73 @@ module MAVIC
           te = tr * e.transformation
           filhos = e.equal?(ativo) ? Geom::Transformation.new : te
           if e.get_attribute(Marcenaria::DICT_MOVEL, 'nome')
-            dados_movel(e, te, filhos, ativo, out)
+            if alvo_sel.nil? || e.equal?(alvo_sel)
+              dados_movel(e, te, filhos, ativo, incluir_sem_marca, out)
+            end
             achou = true
-          elsif !@sem_movel[e.definition]
-            if andar(e.definition.entities, filhos, ativo, out, nivel + 1)
+          else
+            d = e.definition
+            next if d.nil? || @sem_movel[d.object_id]
+            if andar(d.entities, filhos, ativo, alvo_sel, incluir_sem_marca, out, nivel + 1)
               achou = true
             else
-              @sem_movel[e.definition] = true
+              @sem_movel[d.object_id] = true
             end
           end
         end
         achou
       end
 
-      # Peça = instância marcada ou sem sub-instâncias (mesma regra da Marcenaria.pecas),
-      # respeitando o grupo aberto para edição.
-      def self.pecas_mundo(ents, tr, ativo, out = [], nivel = 0)
+      # Coleta peças do móvel respeitando o grupo aberto para edição.
+      # Se incluir_sem_marca == false, pula definições inteiras que não têm nenhuma marcação.
+      def self.pecas_mundo(ents, tr, ativo, incluir_sem_marca, out = [], nivel = 0, sem_marc = nil)
         return out if nivel > 10
+        sem_marc ||= {}
         ents.each do |e|
           next unless inst?(e)
           next if Marcenaria.gerado?(e) || e.hidden?
           fn = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
           next if fn == 'ignorar'
           t = tr * e.transformation
-          if fn || !Marcenaria.tem_filhos?(e)
-            out << [e, t]
+          prox_tr = e.equal?(ativo) ? Geom::Transformation.new : t
+          if !incluir_sem_marca
+            if fn
+              out << [e, t, fn]
+            else
+              d = e.definition
+              next if d.nil? || sem_marc[d.object_id]
+              antes = out.size
+              pecas_mundo(d.entities, prox_tr, ativo, false, out, nivel + 1, sem_marc)
+              sem_marc[d.object_id] = true if out.size == antes
+            end
+          elsif fn
+            out << [e, t, fn]
+          elsif !Marcenaria.tem_filhos?(e)
+            out << [e, t, nil]
+          elsif Marcenaria.bloco_decorativo?(e) && !Marcenaria.contem_marcadas?(e, sem_marc, nivel + 1)
+            # Bloco denso (planta, adega, taças): não explode em centenas de bolinhas
+            next
           else
-            pecas_mundo(e.definition.entities, e.equal?(ativo) ? Geom::Transformation.new : t, ativo, out, nivel + 1)
+            pecas_mundo(e.definition.entities, prox_tr, ativo, true, out, nivel + 1, sem_marc)
           end
         end
         out
       end
 
-      def self.dados_movel(movel, tm, filhos, ativo, out)
+      def self.dados_movel(movel, tm, filhos, ativo, incluir_sem_marca, out)
         frente = movel.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
-        q = tm * Marcenaria.quadro(frente)    # quadro do móvel no mundo (x = direita de quem olha, y = para dentro)
+        q = tm * Marcenaria.quadro(frente)
         qi = q.inverse
-        pecas_mundo(movel.definition.entities, filhos, ativo).each do |e, t|
-          f = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+        sem_marca_n = 0
+        pecas_mundo(movel.definition.entities, filhos, ativo, incluir_sem_marca).each do |e, t, f|
+          if f.nil?
+            next if sem_marca_n >= MAX_SEM_MARCA
+          end
           bb = Marcenaria.caixa(e, qi * t)
-          # Não polui com bolinhas cinzas em mini peças não-marcadas (parafusos, botões de aparelho, etc.)
-          next if f.nil? && bb.diagonal.to_f < 60.mm.to_f
+          if f.nil?
+            next if bb.diagonal.to_f < 100.mm.to_f
+            sem_marca_n += 1
+          end
           x0, x1 = bb.min.x, bb.max.x
           y0 = bb.min.y
           z0, z1 = bb.min.z, bb.max.z
@@ -117,7 +154,8 @@ module MAVIC
           zm = (z0 + z1) / 2.0
           ym = (bb.min.y + bb.max.y) / 2.0
           w = ->(x, y, z) { Geom::Point3d.new(x, y, z).transform(q) }
-          item = { e: e, f: f, centro: w.call(xm, f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente'] ? y0 : ym, zm) }
+          eh_frente = f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente']
+          item = { e: e, f: f, centro: w.call(xm, eh_frente ? y0 : ym, zm) }
           case f
           when 'porta_esq' then item[:borda] = [w.call(x0, y0, z0), w.call(x0, y0, z1)]
           when 'porta_dir' then item[:borda] = [w.call(x1, y0, z0), w.call(x1, y0, z1)]
@@ -129,13 +167,32 @@ module MAVIC
       end
 
       # ---------- painel: contagem e seleção ----------
-      def self.contagem(movel)
-        c = Hash.new(0)
-        moveis = movel ? [movel] : Marcenaria.buscar_moveis(Sketchup.active_model.entities)
-        moveis.each do |m|
-          Marcenaria.pecas(m.definition.entities, Geom::Transformation.new).each do |e, _t|
-            c[e.get_attribute(Marcenaria::DICT_PECA, 'funcao') || ''] += 1
+      # Conta peças marcadas (incluindo ignorados) rapidamente com cache de definições.
+      def self.contar_marcadas(ents, c, sem_marc = {}, nivel = 0)
+        return if nivel > 10
+        ents.each do |e|
+          next unless inst?(e)
+          next if Marcenaria.gerado?(e) || e.hidden?
+          fn = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+          if fn
+            c[fn] += 1
+          else
+            d = e.definition
+            next if d.nil? || sem_marc[d.object_id]
+            antes = c.values.inject(0, :+)
+            contar_marcadas(d.entities, c, sem_marc, nivel + 1)
+            sem_marc[d.object_id] = true if c.values.inject(0, :+) == antes
           end
+        end
+      end
+
+      def self.contagem(movel, moveis_cache = nil)
+        c = Hash.new(0)
+        moveis = movel ? [movel] : (moveis_cache || Marcenaria.buscar_moveis(Sketchup.active_model.entities))
+        sem_marc = {}
+        moveis.each do |m|
+          next unless m && m.valid?
+          contar_marcadas(m.definition.entities, c, sem_marc, 0)
         end
         c
       rescue StandardError
@@ -143,22 +200,35 @@ module MAVIC
       end
 
       # peças do móvel com o caminho de grupos até elas (a partir do móvel)
-      def self.pecas_caminho(ents, caminho, out, nivel = 0)
+      def self.pecas_caminho(ents, caminho, out, nivel = 0, alvo = nil, sem_marc = nil)
         return out if nivel > 10
+        sem_marc ||= {}
         ents.each do |e|
           next unless inst?(e)
           next if Marcenaria.gerado?(e) || e.hidden?
-          if e.get_attribute(Marcenaria::DICT_PECA, 'funcao') || !Marcenaria.tem_filhos?(e)
+          fn = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+          if alvo
+            if fn == alvo
+              out << [e, caminho]
+            elsif fn.nil?
+              d = e.definition
+              next if d.nil? || sem_marc[d.object_id]
+              antes = out.size
+              pecas_caminho(d.entities, caminho + [e], out, nivel + 1, alvo, sem_marc)
+              sem_marc[d.object_id] = true if out.size == antes
+            end
+          elsif fn || !Marcenaria.tem_filhos?(e)
             out << [e, caminho]
+          elsif Marcenaria.bloco_decorativo?(e)
+            next
           else
-            pecas_caminho(e.definition.entities, caminho + [e], out, nivel + 1)
+            pecas_caminho(e.definition.entities, caminho + [e], out, nivel + 1, nil, sem_marc)
           end
         end
         out
       end
 
       # Seleciona no modelo todas as peças de uma marcação ('' = sem marcação).
-      # Se preciso, abre o móvel para edição (seleção só vale no grupo aberto).
       def self.selecionar(funcao)
         model = Sketchup.active_model
         movel = Marcenaria.movel_da_selecao
@@ -167,7 +237,7 @@ module MAVIC
           return
         end
         alvo = funcao.to_s.empty? ? nil : funcao.to_s
-        lista = pecas_caminho(movel.definition.entities, [], []).select { |e, _c| e.get_attribute(Marcenaria::DICT_PECA, 'funcao') == alvo }
+        lista = pecas_caminho(movel.definition.entities, [], [], 0, alvo).select { |e, _c| e.get_attribute(Marcenaria::DICT_PECA, 'funcao') == alvo }
         if lista.empty?
           UI.messagebox('Nenhuma peça com essa marcação neste móvel.')
           return
@@ -212,7 +282,21 @@ module MAVIC
 
       def self.sujar(model)
         ov = (@overlays || {})[model]
-        ov.sujo! if ov && ov.valid?
+        ov.sujo! if ov && ov.valid? && ov.enabled?
+      end
+
+      def self.ao_mudar_selecao(model)
+        return unless model && cfg['so_selecionado']
+        ov = (@overlays || {})[model]
+        return unless ov && ov.valid? && ov.enabled?
+        mv = Marcenaria.movel_da_selecao
+        pid = mv ? mv.persistent_id : nil
+        return if @ultimo_movel_sel == pid
+        @ultimo_movel_sel = pid
+        ov.sujo!
+        model.active_view.invalidate
+      rescue StandardError
+        nil
       end
 
       def self.temporario(model, ativo)
@@ -227,11 +311,16 @@ module MAVIC
 
       if disponivel?
         class Desenho < Sketchup::Overlay
+          COR_BRANCO = Sketchup::Color.new(255, 255, 255)
+          COR_CINZA  = Sketchup::Color.new(150, 146, 138)
+          COR_FUNDO  = Sketchup::Color.new(255, 255, 255, 225)
+
           def initialize
             super(ID, 'MAVIC - Marcações da marcenaria',
-                  description: 'Bolinhas que mostram o que cada peça do móvel é (porta, gaveta...) e o lado das dobradiças.')
+                  description: 'Mostra nas peças marcadas o que cada peça é (porta, gaveta...) e o lado das dobradiças.')
             @sujo = true
             @itens = []
+            @cores = {}
           end
 
           def sujo!
@@ -240,6 +329,10 @@ module MAVIC
 
           def start
             @sujo = true
+          end
+
+          def cor_cache(rgb)
+            @cores[rgb] ||= Sketchup::Color.new(*rgb)
           end
 
           def draw(view)
@@ -251,18 +344,21 @@ module MAVIC
             c = Bolinhas.cfg
             sel = view.model.selection
             cam = view.camera
-            frente = ->(pt) { (pt - cam.eye) % cam.direction > 0 }
+            eye = cam.eye
+            dir = cam.direction
             @itens.each do |it|
               next if it[:f].nil? && !c['sem_marca']
-              next unless it[:e].valid? && frente.call(it[:centro])
-              p = view.screen_coords(it[:centro])
+              next unless it[:e].valid?
+              centro = it[:centro]
+              next unless (centro - eye) % dir > 0
+              p = view.screen_coords(centro)
               if it[:f].nil?
-                circulo(view, p, 5, nil, Sketchup::Color.new(150, 150, 140), 1.5)
+                circulo(view, p, 4.5, nil, COR_CINZA, 1.4)
                 next
               end
               cor_rgb, letra, nome = Bolinhas::ESTILO[it[:f]] || [[80, 80, 80], '?', it[:f]]
-              cor = Sketchup::Color.new(*cor_rgb)
-              if it[:borda] && it[:borda].all?(&frente)
+              cor = cor_cache(cor_rgb)
+              if it[:borda] && (it[:borda][0] - eye) % dir > 0 && (it[:borda][1] - eye) % dir > 0
                 a = view.screen_coords(it[:borda][0])
                 b = view.screen_coords(it[:borda][1])
                 view.line_stipple = '-'
@@ -274,24 +370,26 @@ module MAVIC
                 view.line_width = 5
                 view.draw2d(GL_LINES, [a, b])
               end
-              if it[:seta] && it[:seta].all?(&frente)
+              if it[:seta] && (it[:seta][0] - eye) % dir > 0 && (it[:seta][1] - eye) % dir > 0
                 a = view.screen_coords(it[:seta][0])
                 b = view.screen_coords(it[:seta][1])
                 seta(view, a, b, cor)
                 seta(view, b, a, cor)
               end
-              r = letra.size > 1 ? 12 : 10
-              circulo(view, p, r + 3, Sketchup::Color.new(255, 255, 255), nil, 0) if sel.include?(it[:e])
-              circulo(view, p, r, cor, Sketchup::Color.new(255, 255, 255), 2)
+              r = letra.size > 1 ? 11.5 : 10.0
+              circulo(view, p, r + 3, COR_BRANCO, nil, 0) if sel.include?(it[:e])
+              circulo(view, p, r, cor, COR_BRANCO, 2)
               view.draw_text(Geom::Point3d.new(p.x, p.y - 7, 0), letra,
-                             size: 9, bold: true, color: Sketchup::Color.new(255, 255, 255),
+                             size: 9, bold: true, color: COR_BRANCO,
                              align: TextAlignCenter)
               rotulo(view, p, r, nome, cor) if c['nomes']
             end
           end
 
           def circulo(view, p, r, preench, contorno, larg)
-            pts = (0..20).map { |i| a = i * Math::PI / 10; Geom::Point3d.new(p.x + r * Math.cos(a), p.y + r * Math.sin(a), 0) }
+            px = p.x
+            py = p.y
+            pts = Bolinhas::CIRCULO_UNIT.map { |cx, cy| Geom::Point3d.new(px + r * cx, py + r * cy, 0) }
             if preench
               view.drawing_color = preench
               view.draw2d(GL_POLYGON, pts)
@@ -322,8 +420,13 @@ module MAVIC
             x = p.x + r + 5
             y = p.y - 7
             larg = texto.size * 6.2 + 8
-            fundo = [[x - 3, y - 1], [x + larg, y - 1], [x + larg, y + 15], [x - 3, y + 15]].map { |a, b| Geom::Point3d.new(a, b, 0) }
-            view.drawing_color = Sketchup::Color.new(255, 255, 255, 215)
+            fundo = [
+              Geom::Point3d.new(x - 3, y - 1, 0),
+              Geom::Point3d.new(x + larg, y - 1, 0),
+              Geom::Point3d.new(x + larg, y + 15, 0),
+              Geom::Point3d.new(x - 3, y + 15, 0)
+            ]
+            view.drawing_color = COR_FUNDO
             view.draw2d(GL_QUADS, fundo)
             view.draw_text(Geom::Point3d.new(x + 1, y, 0), texto, size: 9, bold: true, color: cor)
           end

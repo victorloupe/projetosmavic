@@ -25,7 +25,7 @@ module MAVIC
           dialog_title: 'MAVIC Executivo',
           preferences_key: 'MAVIC_Executivo_Painel',
           scrollable: true, resizable: true,
-          width: 400, height: 720, min_width: 340, min_height: 460,
+          width: 424, height: 760, min_width: 350, min_height: 480,
           style: UI::HtmlDialog::STYLE_DIALOG
         )
         @dlg.set_file(File.join(PASTA, 'ui', 'painel.html'))
@@ -37,11 +37,21 @@ module MAVIC
 
       class ObservadorSelecao < Sketchup::SelectionObserver
         def onSelectionBulkChange(_sel)
-          Painel.enviar_selecao
+          Painel.agendar_selecao
         end
 
         def onSelectionCleared(_sel)
-          Painel.enviar_selecao
+          Painel.agendar_selecao
+        end
+      end
+
+      def self.agendar_selecao
+        Bolinhas.ao_mudar_selecao(Sketchup.active_model) if defined?(Bolinhas) && Bolinhas.respond_to?(:ao_mudar_selecao)
+        return unless visivel?
+        @sel_timer_seq = (@sel_timer_seq || 0) + 1
+        seq = @sel_timer_seq
+        UI.start_timer(0.08, false) do
+          enviar_selecao if seq == @sel_timer_seq && visivel?
         end
       end
 
@@ -77,14 +87,18 @@ module MAVIC
       end
 
       def self.dados_selecao
-        Marcenaria.info_selecao.merge(
+        m = Sketchup.active_model
+        moveis = m ? Marcenaria.buscar_moveis(m.entities) : []
+        movel = Marcenaria.movel_da_selecao
+        Marcenaria.info_selecao(moveis).merge(
           'alvo' => Prancha.info_alvo,
           'imovel' => Pontos.info_imovel,
-          'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(Marcenaria.movel_da_selecao) : {}
+          'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(movel, moveis) : {}
         )
       end
 
       def self.enviar_selecao
+        return unless visivel?
         enviar('receberSelecao', dados_selecao)
       end
 
@@ -252,12 +266,16 @@ module MAVIC
 
         dlg.add_action_callback('marcar') do |_c, funcao|
           Marcenaria.marcar(funcao.to_s)
+          Bolinhas.sujar(Sketchup.active_model) if defined?(Bolinhas)
           enviar_selecao
-          enviar('receberLimpeza', Limpeza.resumo) if defined?(Limpeza)
         end
 
         dlg.add_action_callback('pincelMarcar') do |_c, funcao|
-          Sketchup.active_model.select_tool(FerramentaMarcar.new(funcao.to_s, Marcenaria.movel_da_selecao))
+          Sketchup.active_model.select_tool(FerramentaMarcar.new(funcao.to_s))
+        end
+
+        dlg.add_action_callback('pedirLimpeza') do |_c|
+          enviar('receberLimpeza', Limpeza.resumo) if defined?(Limpeza)
         end
 
         dlg.add_action_callback('definirFrente3d') do |_c, pid|

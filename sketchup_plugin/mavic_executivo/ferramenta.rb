@@ -13,6 +13,8 @@ module MAVIC
       end
 
       def activate
+        @cfg = Pontos.config
+        @bb_imovel = Pontos.limites_imovel
         atualizar_vcb
         status
         Painel.ferramenta(@preset['nome'])
@@ -24,6 +26,8 @@ module MAVIC
       end
 
       def resume(view)
+        @cfg = Pontos.config
+        @bb_imovel = Pontos.limites_imovel
         atualizar_vcb
         status
         view.invalidate
@@ -66,13 +70,13 @@ module MAVIC
         pos = @ip.position
         n.reverse! if (view.camera.eye - pos) % n < 0
 
-        cfg = Pontos.config
+        cfg = @cfg || Pontos.config
         face_zmin = face.vertices.map { |v| v.position.transform(tr).z }.min
         zpiso =
           if cfg['ref'] == 'fixo'
             cfg['piso'].to_f.m
           else
-            bb_im = Pontos.limites_imovel
+            bb_im = @bb_imovel
             if bb_im && (face_zmin - bb_im.min.z).abs <= 0.35.m
               bb_im.min.z
             else

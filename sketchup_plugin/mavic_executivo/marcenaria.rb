@@ -100,9 +100,10 @@ module MAVIC
         }
       end
 
-      def self.listar_moveis
-        buscar_moveis(model.entities).map { |mv| dados_movel(mv) }
-                                     .sort_by { |d| d['nome'].downcase }
+      def self.listar_moveis(moveis = nil)
+        lista = moveis || buscar_moveis(model.entities)
+        lista.map { |mv| dados_movel(mv) }
+             .sort_by { |d| d['nome'].downcase }
       rescue StandardError
         []
       end
@@ -122,13 +123,13 @@ module MAVIC
         m.active_view.zoom(e)
       end
 
-      def self.info_selecao
+      def self.info_selecao(moveis_lista = nil)
         sel = model.selection.to_a.select { |e| inst?(e) }
         movel = movel_da_selecao
         {
           'n'             => sel.count { |e| !e.get_attribute(DICT_MOVEL, 'nome') },
           'movel'         => movel ? dados_movel(movel) : nil,
-          'moveis'        => listar_moveis,
+          'moveis'        => listar_moveis(moveis_lista),
           'pode_definir'  => sel.size == 1 && !sel[0].get_attribute(DICT_MOVEL, 'nome'),
           'nome_sugerido' => sel.size == 1 ? sel[0].name.to_s : '',
           'funcoes'       => sel.map { |e| e.get_attribute(DICT_PECA, 'funcao') }.compact.uniq
@@ -212,19 +213,70 @@ module MAVIC
         defn(e).entities.any? { |c| inst?(c) && !gerado?(c) }
       end
 
-      # Peça = instância marcada ou instância sem sub-instâncias (pula ignoradas)
-      def self.pecas(ents, tr, out = [], nivel = 0)
+      # Detecta blocos densos/decorativos (plantas com muitas folhas, adegas com dezenas de garrafas,
+      # bandejas com taças, etc.) para não explodir centenas de subpeças desnecessárias.
+      def self.bloco_decorativo?(e)
+        d = defn(e)
+        return false unless d
+        total = 0
+        por_def = Hash.new(0)
+        d.entities.each do |c|
+          next unless inst?(c) && !gerado?(c)
+          return false if c.get_attribute(DICT_PECA, 'funcao')
+          total += 1
+          return true if total > 40
+          cd = c.definition
+          if cd
+            cnt = (por_def[cd.object_id] += 1)
+            return true if cnt >= 8
+          end
+        end
+        false
+      end
+
+      # Verifica (com memoização por definição) se há alguma peça marcada dentro de e.
+      def self.contem_marcadas?(e, sem_marcadas = {}, nivel = 0)
+        return false if nivel > 10
+        d = defn(e)
+        return false unless d
+        return false if sem_marcadas[d.object_id]
+        d.entities.each do |c|
+          next unless inst?(c) && !gerado?(c) && !c.hidden?
+          fn = c.get_attribute(DICT_PECA, 'funcao')
+          return true if fn && fn != 'ignorar'
+          next if fn == 'ignorar'
+          return true if contem_marcadas?(c, sem_marcadas, nivel + 1)
+        end
+        sem_marcadas[d.object_id] = true
+        false
+      end
+
+      # Peça = instância marcada ou instância sem sub-instâncias (pula ignoradas e não explode decoração).
+      def self.pecas(ents, tr, out = [], nivel = 0, so_marcadas: false, sem_marcadas: nil)
         return out if nivel > 10
+        sem_marcadas ||= {}
         ents.each do |e|
           next unless inst?(e)
           next if gerado?(e) || e.hidden?
           fn = e.get_attribute(DICT_PECA, 'funcao')
           next if fn == 'ignorar'
           t = tr * e.transformation
-          if fn || !tem_filhos?(e)
+          if so_marcadas
+            if fn
+              out << [e, t]
+            else
+              d = defn(e)
+              next if d.nil? || sem_marcadas[d.object_id]
+              antes = out.size
+              pecas(d.entities, t, out, nivel + 1, so_marcadas: true, sem_marcadas: sem_marcadas)
+              sem_marcadas[d.object_id] = true if out.size == antes
+            end
+          elsif fn || !tem_filhos?(e)
+            out << [e, t]
+          elsif bloco_decorativo?(e) && !contem_marcadas?(e, sem_marcadas, nivel + 1)
             out << [e, t]
           else
-            pecas(defn(e).entities, t, out, nivel + 1)
+            pecas(defn(e).entities, t, out, nivel + 1, so_marcadas: false, sem_marcadas: sem_marcadas)
           end
         end
         out
@@ -264,15 +316,16 @@ module MAVIC
       def self.ler_pecas(movel, so_marcadas: false)
         tf = quadro(dados_movel(movel)['frente'])
         inv = tf.inverse
-        todas = pecas(defn(movel).entities, Geom::Transformation.new).map do |e, t|
+        if so_marcadas
+          marcadas = pecas(defn(movel).entities, Geom::Transformation.new, [], 0, so_marcadas: true).map do |e, t|
+            { 'e' => e, 'bb' => caixa(e, inv * t), 'f' => e.get_attribute(DICT_PECA, 'funcao') }
+          end
+          return marcadas unless marcadas.empty?
+        end
+        pecas(defn(movel).entities, Geom::Transformation.new).map do |e, t|
           bb = caixa(e, inv * t)
           { 'e' => e, 'bb' => bb, 'f' => e.get_attribute(DICT_PECA, 'funcao') }
         end
-        if so_marcadas
-          marcadas = todas.select { |x| x['f'] && x['f'] != 'ignorar' }
-          return marcadas unless marcadas.empty?
-        end
-        todas
       end
 
       # Limites reais do móvel inteiro (no quadro local): inclui TODAS as peças
@@ -389,13 +442,17 @@ module MAVIC
       end
 
       # ---------------- gerar ----------------
-      def self.encontrar_caminho(ents, alvo, caminho = [], nivel = 0)
+      def self.encontrar_caminho(ents, alvo, caminho = [], nivel = 0, sem_alvo = nil)
+        sem_alvo ||= {}
         ents.each do |e|
           next unless inst?(e)
           return caminho + [e] if e == alvo
           next if nivel > 10
-          r = encontrar_caminho(defn(e).entities, alvo, caminho + [e], nivel + 1)
+          d = defn(e)
+          next if d.nil? || sem_alvo[d.object_id]
+          r = encontrar_caminho(d.entities, alvo, caminho + [e], nivel + 1, sem_alvo)
           return r if r
+          sem_alvo[d.object_id] = true
         end
         nil
       end
@@ -883,15 +940,24 @@ module MAVIC
         ocultos
       end
 
-      # Todos os móveis dentro de um conjunto de entidades
-      def self.buscar_moveis(ents, out = [], nivel = 0)
+      # Todos os móveis dentro de um conjunto de entidades (com cache de definições vazias)
+      def self.buscar_moveis(ents, out = [], nivel = 0, sem_movel = nil, vistos = nil)
         return out if nivel > 8
+        sem_movel ||= {}
+        vistos ||= {}
         ents.each do |e|
           next unless inst?(e)
           if e.get_attribute(DICT_MOVEL, 'nome')
-            out << e unless out.include?(e)
+            unless vistos[e.object_id]
+              vistos[e.object_id] = true
+              out << e
+            end
           else
-            buscar_moveis(defn(e).entities, out, nivel + 1)
+            d = defn(e)
+            next if d.nil? || sem_movel[d.object_id]
+            antes = out.size
+            buscar_moveis(d.entities, out, nivel + 1, sem_movel, vistos)
+            sem_movel[d.object_id] = true if out.size == antes
           end
         end
         out

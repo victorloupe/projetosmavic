@@ -171,20 +171,54 @@ module MAVIC
         e.erase!
       end
 
+      # Coleta tudo em 1 única varredura no modelo (4x mais rápido que coletar separado)
       def self.resumo
-        gerados = coletar_gerados
-        cenas = coletar_cenas
-        moveis, pecas = coletar_moveis_e_pecas
-        pontos = coletar_pontos
-        tags = tags_mavic
+        m = model
+        gerados = {}
+        moveis = {}
+        pecas = {}
+        pontos = {}
+        percorrer_contextos do |ents|
+          ents.each do |e|
+            next unless e.valid?
+            if gerado_mavic?(e)
+              gerados[e.object_id] = true
+            elsif inst?(e)
+              if e.is_a?(Sketchup::Group) && !e.get_attribute(Pontos::DICT, 'dados').nil?
+                pontos[e.object_id] = true
+              else
+                moveis[e.object_id] = e if e.get_attribute(Marcenaria::DICT_MOVEL, 'nome')
+                pecas[e.object_id] = true if e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+              end
+            end
+          end
+        end
+
+        registradas = []
+        moveis.each_value do |mv|
+          cenas_mv = JSON.parse(mv.get_attribute(Marcenaria::DICT_MOVEL, 'cenas') || '[]') rescue []
+          registradas.concat(cenas_mv)
+        end
+        %w[eletrica hidraulica].each do |cat|
+          cenas_pt = JSON.parse(m.get_attribute(Marcenaria::DICT_CFG, "cenas_#{cat}") || '[]') rescue []
+          registradas.concat(cenas_pt)
+        end
+        registradas.uniq!
+        n_cenas = m.pages.count { |pg| pg.valid? && cena_mavic?(pg, registradas) }
+        n_tags = tags_mavic.size
+
+        ng = gerados.size
+        nm = moveis.size
+        np = pecas.size
+        npt = pontos.size
         {
-          'gerados' => gerados.size,
-          'cenas'   => cenas.size,
-          'moveis'  => moveis.size,
-          'pecas'   => pecas.size,
-          'pontos'  => pontos.size,
-          'tags'    => tags.size,
-          'total'   => gerados.size + cenas.size + moveis.size + pecas.size + pontos.size
+          'gerados' => ng,
+          'cenas'   => n_cenas,
+          'moveis'  => nm,
+          'pecas'   => np,
+          'pontos'  => npt,
+          'tags'    => n_tags,
+          'total'   => ng + n_cenas + nm + np + npt
         }
       rescue StandardError
         { 'gerados' => 0, 'cenas' => 0, 'moveis' => 0, 'pecas' => 0, 'pontos' => 0, 'tags' => 0, 'total' => 0 }

@@ -1,8 +1,8 @@
 {
-    "version": "0.15.0",
-    "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "ee48b30322520852e43e941c379324dc1507e7683c1066f67a4a1c9d2bc1a4f3",
-    "changelog": "Seleção de imóvel/ambiente inteiro para planta elétrica e hidráulica (com corte 3D temporário), captura automática dos cantos das paredes, símbolos NBR 5444 e hidráulicos vetoriais no LayOut, cotas em cm nas paredes, chamadas sem sobreposição e legenda gráfica com quantitativo.",
-    "mandatory": false,
-    "published_at": "2026-12-15"
+    "version":  "0.16.0",
+    "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
+    "sha256":  "7ed5b0fb1cb9495c150a9efa130b92b534d9d754ceff4d1aa8fdd1a95172caf8",
+    "changelog":  "Performance muito mais leve (sem puxar plantas/decoracao/garrafas), novo Pincel 3D inteligente de portas com deteccao automatica de dobradica + preview ao vivo + Tab para nivel de grupo + menu no botao direito, e interface totalmente repaginada com modo claro/escuro.",
+    "mandatory":  false,
+    "published_at":  "2026-12-16"
 }

@@ -5,27 +5,27 @@
 <title>MAVIC Executivo - Entrar</title>
 <style>
   :root{
-    --bg:#FAF9F6; --card:#FFFFFF; --surface2:#F5F3EF;
-    --line:rgba(146,98,58,.18); --line2:rgba(146,98,58,.32);
-    --txt:#1C1B19; --muted:#6B655D; --acc:#92623A; --acc2:#754E2E;
-    --err:#B42318; --err-bg:#FEF2F2;
+    --bg:#FAF9F6; --card:#FFFFFF; --surface2:#F4F1EB;
+    --line:rgba(146,98,58,.15); --line2:rgba(146,98,58,.30);
+    --txt:#1C1B19; --muted:#635D55; --acc:#92623A; --acc2:#754E2E;
+    --err:#C53030; --err-bg:#FDF2F2;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
-  body{display:flex;flex-direction:column;justify-content:center;padding:22px}
-  .topo{text-align:center;margin-bottom:18px}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+  body{display:flex;flex-direction:column;justify-content:center;padding:24px}
+  .topo{text-align:center;margin-bottom:20px}
   .logo{height:44px;width:auto;display:block;margin:0 auto 10px;object-fit:contain}
-  .badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);background:rgba(146,98,58,.1);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 8px 24px rgba(146,98,58,.06)}
-  .sub{color:var(--muted);font-size:12px;margin:0 0 16px;text-align:center}
-  label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px}
-  input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);font:inherit;color:inherit;margin-bottom:13px;outline:none;transition:border-color .18s,background .18s,box-shadow .18s}
-  input:focus{border-color:var(--acc);background:#fff;box-shadow:0 0 0 3px rgba(146,98,58,.12)}
-  button{width:100%;padding:10px 12px;border:0;border-radius:9px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer;transition:background .18s}
-  button:hover{background:var(--acc2)}
+  .badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--acc2);background:rgba(146,98,58,.09);border:1px solid var(--line);border-radius:999px;padding:3.5px 11px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 12px 30px rgba(146,98,58,.08),0 2px 6px rgba(28,27,25,.03)}
+  .sub{color:var(--muted);font-size:12px;margin:0 0 16px;text-align:center;line-height:1.45}
+  label{display:block;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 5px}
+  input{width:100%;padding:9.5px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);font:inherit;color:inherit;margin-bottom:13px;outline:none;transition:border-color .18s,background .18s,box-shadow .18s}
+  input:focus{border-color:var(--acc);background:#fff;box-shadow:0 0 0 3px rgba(146,98,58,.15)}
+  button{width:100%;padding:10.5px 12px;border:0;border-radius:10px;background:linear-gradient(180deg,#9E6B40,#80542E);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(146,98,58,.24);transition:all .18s}
+  button:hover:not(:disabled){background:linear-gradient(180deg,#8D5E36,#6E4625);box-shadow:0 5px 14px rgba(146,98,58,.32)}
   button:disabled{opacity:.6;cursor:default}
-  .erro{min-height:18px;color:var(--err);font-size:12px;margin-bottom:10px;text-align:center}
-  .rodape{margin-top:14px;color:var(--muted);font-size:11px;text-align:center}
+  .erro{min-height:18px;color:var(--err);font-size:11.5px;font-weight:600;margin-bottom:10px;text-align:center}
+  .rodape{margin-top:16px;color:var(--muted);font-size:11px;text-align:center;opacity:.8}
 </style>
 </head>
 <body>
@@ -34,7 +34,7 @@
     <span class="badge">MAVIC Executivo</span>
   </div>
   <div class="card">
-    <div class="sub">Entre com a mesma conta do painel MAVIC Projetos.</div>
+    <div class="sub">Entre com a mesma conta do painel <b>MAVIC Projetos</b>.</div>
     <form id="f" autocomplete="on">
       <label for="email">E-mail</label>
       <input id="email" type="email" autocomplete="username" placeholder="nome@mavic.com.br" required>

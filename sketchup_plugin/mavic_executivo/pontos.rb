@@ -307,15 +307,20 @@ module MAVIC
       end
 
       # ---------- leitura dos pontos do modelo ----------
-      def self.coletar(ents = model.entities, tr = Geom::Transformation.new, saida = [], nivel = 0)
+      def self.coletar(ents = model.entities, tr = Geom::Transformation.new, saida = [], nivel = 0, sem_ponto = nil)
         return saida if nivel > 8
+        sem_ponto ||= {}
         ents.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
           tr_e = tr * e.transformation
           if e.is_a?(Sketchup::Group) && e.get_attribute(DICT, 'dados')
             saida << [e, tr_e]
           else
-            coletar(e.definition.entities, tr_e, saida, nivel + 1)
+            d = e.definition
+            next if d.nil? || sem_ponto[d.object_id]
+            antes = saida.size
+            coletar(d.entities, tr_e, saida, nivel + 1, sem_ponto)
+            sem_ponto[d.object_id] = true if saida.size == antes
           end
         end
         saida

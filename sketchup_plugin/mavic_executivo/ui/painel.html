@@ -5,245 +5,422 @@
 <title>MAVIC Executivo</title>
 <style>
   :root{
-    --bg:#F7F5F0; --card:#FFFFFF; --surface2:#F3F0EA; --track:#ECE8E0;
-    --line:rgba(146,98,58,.14); --line2:rgba(146,98,58,.28);
-    --txt:#1C1B19; --muted:#686259; --muted2:#9A9287;
-    --accent:#92623A; --accent-soft:rgba(146,98,58,.09); --accent-2:#744C2B;
+    --bg:#FAF9F6; --card:#FFFFFF; --surface2:#F4F1EB; --track:#ECE8E0;
+    --line:rgba(146,98,58,.13); --line2:rgba(146,98,58,.26);
+    --txt:#1C1B19; --muted:#635D55; --muted2:#978F84;
+    --accent:#92623A; --accent-2:#754E2E; --accent-soft:rgba(146,98,58,.09); --accent-ring:rgba(146,98,58,.18);
     --danger:#C53030; --danger-soft:#FDF2F2;
     --ok:#1F8A4D; --ok-soft:#EAF7EE;
     --warn:#B7791F; --warn-soft:#FEF9E7;
+    --blue:#2563EB; --blue-soft:rgba(37,99,235,.09);
     --wall:#F5F2EB; --floor:#9B8E7E;
-    --sh:0 2px 8px rgba(146,98,58,.05),0 1px 2px rgba(28,27,25,.03);
-    --sh2:0 8px 22px rgba(146,98,58,.10),0 2px 6px rgba(28,27,25,.04);
-    --r:12px;
+    --header-bg:rgba(250,249,246,.92);
+    --sh:0 2px 10px rgba(146,98,58,.04),0 1px 2px rgba(28,27,25,.03);
+    --sh2:0 10px 26px rgba(146,98,58,.09),0 2px 6px rgba(28,27,25,.04);
+    --r:14px; --r-sm:10px;
+  }
+  [data-theme="dark"]{
+    --bg:#11100F; --card:#1A1816; --surface2:#24211E; --track:#201E1B;
+    --line:rgba(200,152,100,.14); --line2:rgba(200,152,100,.28);
+    --txt:#F5F2EC; --muted:#B0A99E; --muted2:#7D766C;
+    --accent:#C89864; --accent-2:#DBA976; --accent-soft:rgba(200,152,100,.13); --accent-ring:rgba(200,152,100,.22);
+    --danger:#E55353; --danger-soft:rgba(229,83,83,.14);
+    --ok:#2BBD6E; --ok-soft:rgba(43,189,110,.14);
+    --warn:#E3A038; --warn-soft:rgba(227,160,56,.14);
+    --blue:#60A5FA; --blue-soft:rgba(96,165,250,.14);
+    --wall:#24211E; --floor:#6B6258;
+    --header-bg:rgba(17,16,15,.92);
+    --sh:0 2px 10px rgba(0,0,0,.22);
+    --sh2:0 10px 26px rgba(0,0,0,.35);
   }
   *{box-sizing:border-box}
-  ::-webkit-scrollbar{width:7px;height:7px}
+  ::-webkit-scrollbar{width:6px;height:6px}
   ::-webkit-scrollbar-track{background:transparent}
-  ::-webkit-scrollbar-thumb{background:rgba(146,98,58,.22);border-radius:999px}
-  ::-webkit-scrollbar-thumb:hover{background:rgba(146,98,58,.4)}
-  body{margin:0;font:12.5px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--txt);background:var(--bg);-webkit-font-smoothing:antialiased}
+  ::-webkit-scrollbar-thumb{background:rgba(146,98,58,.24);border-radius:999px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(146,98,58,.42)}
+  body{
+    margin:0;
+    font:12.5px/1.45 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+    color:var(--txt); background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+    transition:background .2s,color .2s;
+  }
 
-  /* cabeçalho fixo com marca MAVIC */
-  header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);padding:10px 14px 10px;border-bottom:1px solid var(--line);box-shadow:0 2px 12px rgba(28,27,25,.03)}
-  .marca{display:flex;align-items:center;gap:10px;margin-bottom:9px;max-width:920px;margin-left:auto;margin-right:auto}
+  /* ===== HEADER ===== */
+  header{
+    position:sticky; top:0; z-index:30;
+    background:var(--header-bg);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    padding:10px 14px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  .marca{display:flex;align-items:center;gap:8px;margin-bottom:9px;max-width:920px;margin-left:auto;margin-right:auto}
   .brand-left{display:flex;align-items:center;gap:9px;min-width:0}
-  .logo-box{width:32px;height:32px;border-radius:9px;background:var(--bg);border:1px solid var(--line2);display:grid;place-items:center;padding:4px;flex:none;box-shadow:var(--sh)}
+  .logo-box{
+    width:32px;height:32px;border-radius:10px;
+    background:var(--card);border:1px solid var(--line2);
+    display:grid;place-items:center;padding:4px;flex:none;box-shadow:var(--sh);
+  }
   .logo-box img{width:100%;height:100%;object-fit:contain;display:block}
   .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
-  .brand-txt b{font-size:13.5px;letter-spacing:.08em;color:var(--txt);display:flex;align-items:center;gap:6px}
-  .brand-txt .ver{font-weight:700;font-size:9.5px;color:var(--accent-2);background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:1.5px 7px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+  .brand-txt b{font-size:13.5px;letter-spacing:.08em;color:var(--txt);display:flex;align-items:center;gap:6px;font-weight:800}
+  .brand-txt .ver{
+    font-weight:700;font-size:9.5px;color:var(--accent-2);
+    background:var(--accent-soft);border:1px solid var(--line);
+    border-radius:999px;padding:1.5px 7px;letter-spacing:.02em;font-variant-numeric:tabular-nums;
+  }
   .brand-txt small{font-size:10px;color:var(--muted2);letter-spacing:.04em;text-transform:uppercase;margin-top:1px}
-  .brand-acoes{margin-left:auto;display:flex;align-items:center;gap:6px}
-  .nova-versao{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:all .16s}
-  .nova-versao:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .brand-acoes{margin-left:auto;display:flex;align-items:center;gap:5px}
+
+  .ico-btn{
+    border:1px solid var(--line);background:var(--card);color:var(--muted);
+    font:inherit;cursor:pointer;width:29px;height:29px;border-radius:999px;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:all .16s;position:relative;
+  }
+  .ico-btn:hover{color:var(--accent-2);border-color:var(--accent);background:var(--accent-soft)}
+  .ico-btn.warn-on{border-color:rgba(197,48,48,.35);color:var(--danger);background:var(--danger-soft)}
+  .ico-btn .dot-cnt{
+    position:absolute;top:-3px;right:-3px;min-width:14px;height:14px;padding:0 3.5px;
+    border-radius:999px;background:var(--danger);color:#fff;font-size:8.5px;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .nova-versao{
+    display:inline-flex;align-items:center;gap:4px;
+    border:1px solid var(--line);background:var(--card);color:var(--muted);
+    font:inherit;font-size:10.5px;font-weight:600;padding:4.5px 9px;border-radius:999px;
+    cursor:pointer;white-space:nowrap;transition:all .16s;
+  }
+  .nova-versao:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
   .nova-versao.on{border-color:var(--warn);background:var(--warn);color:#fff;box-shadow:0 2px 8px rgba(183,121,31,.28)}
-  .nova-versao.on:hover{opacity:.92;color:#fff;background:var(--warn)}
   .nova-versao.girando svg{animation:girar 1s linear infinite}
   @keyframes girar{to{transform:rotate(360deg)}}
-  .btn-topo{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-size:11px;font-weight:600;padding:5px 10px;border-radius:999px;cursor:pointer;transition:all .16s}
-  .btn-topo:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
-  .btn-topo.limp-on{border-color:rgba(197,48,48,.32);color:var(--danger);background:var(--danger-soft)}
-  .btn-topo .pill{background:var(--danger);color:#fff;font-size:9.5px;font-weight:700;padding:0 5.5px;border-radius:999px;line-height:1.45;font-variant-numeric:tabular-nums}
-  .conta{border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;cursor:pointer;width:28px;height:28px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;transition:all .16s}
-  .conta:hover{color:var(--txt);border-color:var(--line2);background:#fff}
 
-  /* abas em trilho cápsula */
-  nav{display:flex;gap:3px;background:var(--track);border:1px solid var(--line);border-radius:10px;padding:3px;max-width:920px;margin:0 auto}
-  nav button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;border-radius:7px;padding:6px 4px;font:inherit;font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;min-width:0;transition:all .16s}
-  nav button svg{opacity:.72;transition:opacity .15s,transform .15s}
-  nav button:hover{color:var(--txt);background:rgba(255,255,255,.55)}
-  nav button.ativo{color:var(--accent-2);background:#fff;box-shadow:0 2px 6px rgba(28,27,25,.07),0 1px 1px rgba(146,98,58,.08);font-weight:700}
+  /* ===== NAVEGAÇÃO 5 ABAS ===== */
+  nav{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:3px;
+    background:var(--track);border:1px solid var(--line);border-radius:11px;
+    padding:3px;max-width:920px;margin:0 auto;
+  }
+  nav button{
+    position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;border:0;background:transparent;border-radius:8px;padding:6px 2px;
+    font:inherit;font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;min-width:0;
+    transition:all .16s;
+  }
+  nav button svg{opacity:.72;transition:opacity .15s}
+  nav button:hover{color:var(--txt);background:rgba(255,255,255,.35)}
+  [data-theme="dark"] nav button:hover{background:rgba(255,255,255,.06)}
+  nav button.ativo{
+    color:var(--accent-2);background:var(--card);
+    box-shadow:0 2px 6px rgba(28,27,25,.08);font-weight:700;
+  }
   nav button.ativo svg{opacity:1;color:var(--accent)}
-  nav button .badge-aba{position:absolute;top:2px;right:4px;min-width:14px;height:14px;padding:0 4px;border-radius:999px;background:var(--accent);color:#fff;font-size:8.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-variant-numeric:tabular-nums}
+  nav button .badge-aba{
+    position:absolute;top:2px;right:4px;min-width:14px;height:14px;padding:0 4px;
+    border-radius:999px;background:var(--accent);color:#fff;font-size:8.5px;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;line-height:1;
+    font-variant-numeric:tabular-nums;
+  }
   nav button .badge-aba.warn{background:var(--danger)}
   @media (min-width:560px){
     nav button{flex-direction:row;gap:6px;padding:7px 8px;font-size:11.5px}
     nav button .badge-aba{position:static;margin-left:2px}
   }
-  main{padding:14px;max-width:948px;margin:0 auto}
 
-  /* faixa de inserção ativa */
-  .banner{display:none;margin:10px auto 0;max-width:920px;padding:11px 14px;background:linear-gradient(135deg,#9E6B40,var(--accent-2));color:#fff;border-radius:var(--r);font-size:12px;gap:10px;align-items:flex-start;box-shadow:0 8px 20px rgba(146,98,58,.26)}
+  main{padding:12px 14px 28px;max-width:948px;margin:0 auto}
+
+  /* ===== BANNER FERRAMENTA ATIVA ===== */
+  .banner{
+    display:none;margin:10px 14px 0;max-width:920px;
+    padding:10px 13px;
+    background:linear-gradient(135deg,#9E6B40,#754E2E);
+    color:#fff;border-radius:var(--r);font-size:11.5px;
+    gap:10px;align-items:center;
+    box-shadow:0 8px 22px rgba(146,98,58,.28);
+  }
+  @media (min-width:948px){.banner{margin-left:auto;margin-right:auto}}
   .banner.on{display:flex}
-  .banner b{display:block;font-size:12.5px;margin-bottom:3px}
-  .banner ul{margin:0;padding:0;list-style:none;opacity:.93}
-  .banner li{margin-top:2px;font-size:11.5px}
-  .banner kbd{font:inherit;font-size:10px;border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:0 4px;background:rgba(255,255,255,.14)}
-  .banner .x{margin-left:auto;background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
-  .banner .x:hover{background:rgba(255,255,255,.28);border-color:#fff;color:#fff}
-  .pulso{width:9px;height:9px;border-radius:50%;background:#fff;margin-top:5px;flex:none;animation:pulso 1.5s infinite}
-  @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,255,255,.75)}70%{box-shadow:0 0 0 8px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+  .banner .b-body{flex:1;min-width:0}
+  .banner b{display:block;font-size:12.5px;line-height:1.25}
+  .banner .b-dicas{margin-top:3px;font-size:11px;opacity:.92;line-height:1.45}
+  .banner kbd{
+    font:inherit;font-size:10px;font-weight:700;
+    border:1px solid rgba(255,255,255,.45);border-radius:4px;
+    padding:0 4px;background:rgba(255,255,255,.16);
+  }
+  .banner .btn-parar{
+    flex:none;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.16);
+    color:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:11px;font-weight:700;
+    cursor:pointer;transition:all .15s;
+  }
+  .banner .btn-parar:hover{background:rgba(255,255,255,.3);border-color:#fff}
+  .pulso{width:8px;height:8px;border-radius:50%;background:#fff;flex:none;animation:pulso 1.5s infinite}
+  @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,255,255,.8)}70%{box-shadow:0 0 0 8px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
 
-  /* campos e botões */
-  input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface2);width:100%;transition:border-color .16s,background .16s,box-shadow .16s}
-  input:focus,select:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(146,98,58,.13)}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line2);background:#fff;border-radius:8px;padding:6px 11px;font:inherit;font-weight:600;font-size:12px;cursor:pointer;color:var(--txt);white-space:nowrap;transition:all .16s}
-  .btn:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
+  /* ===== CONTROLES BASE ===== */
+  input,select{
+    font:inherit;color:var(--txt);
+    border:1px solid var(--line);border-radius:9px;
+    padding:7px 10px;background:var(--surface2);width:100%;
+    transition:border-color .16s,background .16s,box-shadow .16s;
+  }
+  input:focus,select:focus{
+    outline:none;border-color:var(--accent);background:var(--card);
+    box-shadow:0 0 0 3px var(--accent-ring);
+  }
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border:1px solid var(--line2);background:var(--card);border-radius:9px;
+    padding:7px 12px;font:inherit;font-weight:600;font-size:12px;
+    cursor:pointer;color:var(--txt);white-space:nowrap;transition:all .16s;
+  }
+  .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
   .btn:active:not(:disabled){transform:scale(.98)}
-  .btn.prim{background:linear-gradient(180deg,#9E6B40,#835630);border-color:#835630;color:#fff;box-shadow:0 2px 6px rgba(146,98,58,.22)}
-  .btn.prim:hover{background:linear-gradient(180deg,#8E5E35,#704826);border-color:#704826;color:#fff;box-shadow:0 4px 12px rgba(146,98,58,.28)}
-  .btn.ico{padding:6px}
-  .btn.sm{padding:4.5px 9px;font-size:11px;border-radius:7px}
+  .btn.prim{
+    background:linear-gradient(180deg,#9E6B40,#80542E);
+    border-color:#754E2E;color:#fff;
+    box-shadow:0 2px 8px rgba(146,98,58,.24);
+  }
+  .btn.prim:hover:not(:disabled){background:linear-gradient(180deg,#8D5E36,#6E4625);border-color:#6E4625;color:#fff;box-shadow:0 4px 12px rgba(146,98,58,.32)}
+  .btn.sm{padding:5px 9px;font-size:11px;border-radius:8px;gap:4px}
+  .btn.xs{padding:3.5px 7.5px;font-size:10.5px;border-radius:7px;gap:4px}
   .btn.perigo{color:var(--danger);border-color:rgba(197,48,48,.3)}
-  .btn.perigo:hover{border-color:var(--danger);color:#fff;background:var(--danger)}
+  .btn.perigo:hover:not(:disabled){border-color:var(--danger);color:#fff;background:var(--danger)}
   .btn.perigo-solido{background:var(--danger);border-color:var(--danger);color:#fff}
-  .btn.perigo-solido:hover{background:#A22323;border-color:#A22323;color:#fff}
+  .btn.perigo-solido:hover:not(:disabled){opacity:.9;color:#fff}
   .btn:disabled{opacity:.42;cursor:default}
-  .btn:disabled:hover{border-color:var(--line2);color:var(--txt);background:#fff;box-shadow:none}
-  .btn.prim:disabled:hover{background:linear-gradient(180deg,#9E6B40,#835630);border-color:#835630;color:#fff}
   .btn.larga{width:100%}
+  svg{flex:none}
 
-  /* blocos e seções */
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:9px;box-shadow:var(--sh);transition:border-color .16s,box-shadow .16s}
-  .card h4{margin:0;font-size:12.5px;font-weight:700;letter-spacing:-.01em}
-  .sec{display:flex;align-items:center;gap:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:14px 2px 7px;font-weight:700}
+  /* ===== CARDS E LAYOUT ===== */
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    padding:13px;margin-bottom:10px;box-shadow:var(--sh);
+  }
+  .card.destaque{border-color:var(--line2);background:linear-gradient(180deg,var(--card),var(--surface2))}
+  .card-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .card-head h4{margin:0;font-size:13px;font-weight:700;letter-spacing:-.01em;flex:1;min-width:0}
+  .sec{
+    display:flex;align-items:center;gap:6px;
+    font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;
+    color:var(--muted);margin:14px 2px 7px;font-weight:700;
+  }
   .sec .cont{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted2);font-variant-numeric:tabular-nums}
-  .sub{font-size:11px;color:var(--muted)}
-  .nota{font-size:11px;color:var(--muted);margin:12px 2px;display:flex;gap:6px;line-height:1.45}
+  .sub{font-size:11px;color:var(--muted);line-height:1.4}
   .linha{display:flex;gap:7px;align-items:center;margin-top:8px}
   .campo{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
   label.chk{display:flex;align-items:flex-start;gap:8px;padding:5px 2px;cursor:pointer}
   label.chk input{width:auto;margin-top:2px;accent-color:var(--accent)}
   label.chk small{display:block;color:var(--muted);font-size:11px;font-weight:400}
-  svg{flex:none}
 
-  /* guia didático compacto */
-  .guia{background:linear-gradient(180deg,rgba(146,98,58,.08),rgba(146,98,58,.04));border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;margin-bottom:10px;position:relative}
-  .guia h5{margin:0 0 6px;font-size:11.5px;color:var(--accent-2);display:flex;align-items:center;gap:5px}
-  .guia .fechar{position:absolute;right:6px;top:6px;border:0;background:none;color:var(--muted);cursor:pointer;padding:3px;border-radius:6px}
-  .guia .fechar:hover{background:rgba(146,98,58,.14);color:var(--accent-2)}
-  .passos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-  .passos div{background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--txt);text-align:left}
-  .passos svg{color:var(--accent);flex:none}
-  .passos b{display:block;font-size:10.5px;color:var(--accent-2);line-height:1.15}
-  .passos span{display:block;color:var(--muted);font-size:10px;line-height:1.2}
-  @media (max-width:460px){
-    .passos div{flex-direction:column;text-align:center;gap:3px;padding:6px 4px}
+  /* ===== STEPPER DIDÁTICO ===== */
+  .passo-card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    margin-bottom:10px;box-shadow:var(--sh);overflow:hidden;
   }
-  .ajuda{border:0;background:none;color:var(--accent);font:inherit;font-size:11px;font-weight:600;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:4px}
-  .ajuda:hover{text-decoration:underline}
+  .passo-card.ativo{border-color:var(--line2)}
+  .passo-topo{
+    display:flex;align-items:center;gap:10px;padding:11px 13px;
+    border-bottom:1px solid var(--line);background:var(--surface2);
+  }
+  .passo-num{
+    width:23px;height:23px;border-radius:50%;flex:none;
+    display:grid;place-items:center;font-size:11px;font-weight:800;
+    background:var(--card);border:2px solid var(--line2);color:var(--muted);
+  }
+  .passo-card.ativo .passo-num{background:var(--accent);border-color:var(--accent);color:#fff}
+  .passo-card.feito .passo-num{background:var(--ok);border-color:var(--ok);color:#fff}
+  .passo-tit{flex:1;min-width:0}
+  .passo-tit b{display:block;font-size:12.5px;line-height:1.2}
+  .passo-tit span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
+  .passo-corpo{padding:12px 13px}
 
-  /* busca + chips + legenda */
+  /* ===== HERO MÓVEL / SELETOR DE MÓVEIS ===== */
+  .moveis-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none;align-items:center}
+  .moveis-bar::-webkit-scrollbar{display:none}
+  .mv-pill{
+    flex:none;display:inline-flex;align-items:center;gap:6px;
+    border:1px solid var(--line2);background:var(--card);color:var(--txt);
+    border-radius:999px;padding:5.5px 11px;font:inherit;font-size:11.5px;font-weight:600;
+    cursor:pointer;transition:all .15s;box-shadow:var(--sh);
+  }
+  .mv-pill:hover{border-color:var(--accent);color:var(--accent-2)}
+  .mv-pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mv-pill .dot-ok{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+  .mv-pill.on .dot-ok{background:#A7F3D0}
+  .mv-pill.add{border-style:dashed;background:transparent;color:var(--accent-2);box-shadow:none}
+  .mv-pill.add:hover{background:var(--accent-soft)}
+
+  .hero-vazio{
+    text-align:center;padding:20px 16px;
+    background:linear-gradient(180deg,var(--card),var(--surface2));
+    border:1px dashed var(--line2);border-radius:var(--r);margin-bottom:10px;
+  }
+  .hero-vazio .h-ico{
+    width:46px;height:46px;border-radius:14px;margin:0 auto 10px;
+    background:var(--accent-soft);color:var(--accent);
+    display:grid;place-items:center;
+  }
+  .hero-vazio h3{margin:0 0 4px;font-size:14px;font-weight:700}
+  .hero-vazio p{margin:0 0 12px;font-size:11.5px;color:var(--muted);line-height:1.45}
+
+  /* ===== PINCEL 3D — BOTÃO HERO PORTA + GRADE LIMPA ===== */
+  .seg{
+    display:grid;grid-template-columns:1fr 1fr;gap:3px;
+    background:var(--track);border:1px solid var(--line);border-radius:9px;
+    padding:3px;margin-bottom:10px;
+  }
+  .seg button{
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    border:0;background:transparent;border-radius:7px;padding:6px;
+    font:inherit;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s;
+  }
+  .seg button.on{background:var(--card);color:var(--accent-2);box-shadow:0 2px 5px rgba(28,27,25,.08);font-weight:700}
+
+  .fn-hero{
+    width:100%;display:flex;align-items:center;gap:10px;text-align:left;
+    border:1.5px solid rgba(37,99,235,.28);background:var(--blue-soft);
+    border-radius:11px;padding:10px 11px;cursor:pointer;color:var(--txt);
+    font:inherit;transition:all .16s;margin-bottom:8px;
+  }
+  .fn-hero:hover:not(:disabled){border-color:var(--blue);transform:translateY(-1px);box-shadow:0 4px 12px rgba(37,99,235,.14)}
+  .fn-hero.ativo{
+    background:linear-gradient(135deg,#2563EB,#4F46E5);border-color:#2563EB;color:#fff;
+    box-shadow:0 6px 16px rgba(37,99,235,.32);
+  }
+  .fn-hero .fh-ico{
+    width:34px;height:34px;border-radius:9px;flex:none;
+    background:rgba(37,99,235,.14);color:var(--blue);display:grid;place-items:center;
+  }
+  .fn-hero.ativo .fh-ico{background:rgba(255,255,255,.2);color:#fff}
+  .fn-hero b{display:block;font-size:12.5px;line-height:1.2}
+  .fn-hero small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+  .fn-hero.ativo small{color:rgba(255,255,255,.88)}
+  .fn-hero:disabled{opacity:.42;cursor:default}
+
+  .grupo-lbl{
+    font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted2);margin:9px 2px 5px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .grade{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  @media (min-width:600px){.grade{grid-template-columns:repeat(3,1fr)}}
+  .fn{
+    display:flex;align-items:center;gap:7px;
+    border:1px solid var(--line);background:var(--card);border-radius:9px;
+    padding:7.5px 9px;font:inherit;font-size:11.5px;font-weight:600;
+    text-align:left;cursor:pointer;color:var(--txt);transition:all .14s;
+  }
+  .fn:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+  .fn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2);font-weight:700}
+  .fn.pincel-ativo{
+    border-color:var(--accent);background:linear-gradient(180deg,#9E6B40,#7C522E);
+    color:#fff;font-weight:700;box-shadow:0 3px 10px rgba(146,98,58,.28);
+  }
+  .fn.pincel-ativo .bol{border-color:rgba(255,255,255,.9)}
+  .fn:disabled{opacity:.42;cursor:default}
+  .fn.ignorar{border-style:dashed;color:var(--warn);border-color:rgba(183,121,31,.35);background:var(--warn-soft)}
+  .fn.ignorar:hover:not(:disabled){border-color:var(--warn);background:rgba(183,121,31,.15)}
+  .fn.ignorar.pincel-ativo{background:var(--warn);border-color:var(--warn);color:#fff;border-style:solid}
+  .fn.limpar{color:var(--muted);background:var(--surface2)}
+  .fn .bol{margin-left:auto}
+
+  .bol{
+    display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 4px;
+    border-radius:999px;color:#fff;font-size:9px;font-weight:700;
+    border:1.5px solid var(--card);box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:none;
+  }
+
+  /* ===== RESUMO ENXUTO DE PEÇAS MARCADAS (CHIPS) ===== */
+  .resumo-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  .r-chip{
+    display:inline-flex;align-items:center;gap:5px;
+    border:1px solid var(--line);background:var(--surface2);color:var(--txt);
+    border-radius:999px;padding:3.5px 9px 3.5px 5px;font:inherit;font-size:11px;font-weight:600;
+    cursor:pointer;transition:all .14s;
+  }
+  .r-chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .r-chip .qt{font-weight:800;color:var(--accent-2);font-variant-numeric:tabular-nums}
+
+  /* ===== BARRA COMPACTA DE BOLINHAS 3D ===== */
+  .bol-box{
+    margin-top:10px;padding:9px 10px;border-radius:10px;
+    background:var(--surface2);border:1px solid var(--line);
+  }
+  .chave{display:flex;align-items:center;gap:9px;cursor:pointer}
+  .chave input{display:none}
+  .chave .trilho2{width:32px;height:18px;border-radius:999px;background:#CFC8BC;position:relative;transition:background .15s;flex:none}
+  [data-theme="dark"] .chave .trilho2{background:#3A3631}
+  .chave .trilho2:after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .chave input:checked + .trilho2{background:var(--accent)}
+  .chave input:checked + .trilho2:after{left:16px}
+  .subops{display:flex;flex-wrap:wrap;gap:6px 12px;margin:7px 0 0 41px}
+  .subops label{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer}
+  .subops input{width:auto;accent-color:var(--accent);margin:0}
+
+  /* ===== CHIPS DE OPÇÕES (GERAR EXECUTIVO) ===== */
+  .opt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+  .opt-chip{
+    display:inline-flex;align-items:center;gap:5px;
+    border:1px solid var(--line2);background:var(--surface2);color:var(--muted);
+    border-radius:999px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer;
+    user-select:none;transition:all .15s;
+  }
+  .opt-chip input{display:none}
+  .opt-chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2)}
+
+  /* ===== MATERIAIS ===== */
+  .mat{display:flex;align-items:center;gap:8px;margin-top:7px;padding:7px 9px;border-radius:9px;background:var(--surface2);border:1px solid var(--line)}
+  .mat.off{opacity:.45}
+  .mat input[type=checkbox]{width:auto;accent-color:var(--accent);flex:none}
+  .sw{width:22px;height:22px;border-radius:6px;border:1px solid var(--line2);flex:none}
+  .frente{display:flex;gap:10px;align-items:center;margin-top:6px}
+
+  /* ===== BIBLIOTECA DE PONTOS (ELÉTRICA / HIDRÁULICA) ===== */
   .barra{display:flex;gap:6px;margin-bottom:8px}
   .busca{position:relative;flex:1}
   .busca svg{position:absolute;left:10px;top:9px;color:var(--muted2)}
-  .busca input{padding-left:32px;background:#fff;box-shadow:var(--sh)}
+  .busca input{padding-left:32px;background:var(--card);box-shadow:var(--sh)}
   .chips{display:flex;gap:5px;overflow-x:auto;padding-bottom:6px;margin-bottom:4px;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
-  .chip{flex:none;border:1px solid var(--line);background:#fff;color:var(--muted);font:inherit;font-size:11px;font-weight:600;padding:4.5px 11px;border-radius:999px;cursor:pointer;transition:all .15s}
-  .chip:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
-  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 2px 6px rgba(146,98,58,.24)}
-  .legenda{display:flex;flex-wrap:wrap;gap:5px 8px;padding:7px 10px;background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
-  .legenda span{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted);background:var(--surface2);padding:2px 7px;border-radius:999px}
-  .legenda b{color:var(--txt);font-weight:700}
-
-  /* grade responsiva de pontos (1 col em estreito, 2 cols em largo) */
-  .grupo-grid{display:grid;grid-template-columns:1fr;gap:8px}
-  @media (min-width:620px){
-    .grupo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chip{
+    flex:none;border:1px solid var(--line);background:var(--card);color:var(--muted);
+    font:inherit;font-size:11px;font-weight:600;padding:4.5px 11px;border-radius:999px;
+    cursor:pointer;transition:all .15s;
   }
+  .chip:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .grupo-grid{display:grid;grid-template-columns:1fr;gap:8px}
+  @media (min-width:620px){.grupo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .grupo-grid .card{margin-bottom:0}
 
-  /* cartão de ponto */
-  .preset{display:flex;gap:10px;align-items:stretch;padding:9px 10px 9px 9px;transition:transform .16s,border-color .16s,box-shadow .16s}
+  .preset{display:flex;gap:10px;align-items:stretch;padding:10px;transition:transform .15s,border-color .15s,box-shadow .15s}
   .preset:hover{border-color:var(--line2);box-shadow:var(--sh2);transform:translateY(-1px)}
-  .elev{flex:none;width:54px;background:linear-gradient(180deg,#FAF8F4,var(--wall));border:1px solid rgba(146,98,58,.12);border-radius:8px;display:flex;align-items:flex-end;overflow:hidden}
+  .elev{flex:none;width:50px;background:var(--wall);border:1px solid var(--line);border-radius:8px;display:flex;align-items:flex-end;overflow:hidden}
   .elev svg{display:block}
   .pcorpo{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
   .pcab{display:flex;align-items:center;gap:7px}
-  .pico{width:27px;height:27px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
-  .pcab h4{flex:1;min-width:0;line-height:1.25}
+  .pico{width:26px;height:26px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+  .pcab h4{flex:1;min-width:0;margin:0;font-size:12.5px;line-height:1.25}
   .pcab h4 small{display:block;font-weight:400;font-size:10.5px;color:var(--muted)}
   .itens{display:flex;flex-wrap:wrap;gap:5px}
   .it{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--line);border-radius:7px;padding:2px 5px 2px 6px}
   .it b{color:var(--txt);font-weight:700;font-size:10.5px}
-  .it input{width:48px;padding:2px 4px;text-align:right;border-color:transparent;background:#fff;border-radius:5px;font-variant-numeric:tabular-nums;font-weight:600}
+  .it input{width:46px;padding:2px 4px;text-align:right;border-color:transparent;background:var(--card);border-radius:5px;font-variant-numeric:tabular-nums;font-weight:600}
   .it input:focus{border-color:var(--accent)}
   .pacoes{display:flex;flex-direction:column;gap:5px;justify-content:center}
 
-  /* ponto personalizado */
-  details.pers{background:#fff;border:1px dashed var(--line2);border-radius:var(--r);margin-bottom:8px;transition:border-color .15s}
-  details.pers:hover{border-color:var(--accent)}
-  details.pers summary{list-style:none;cursor:pointer;padding:9px 11px;display:flex;align-items:center;gap:7px;color:var(--accent-2);font-weight:700;font-size:12px}
+  details.pers{background:var(--card);border:1px dashed var(--line2);border-radius:var(--r);margin-bottom:9px}
+  details.pers summary{list-style:none;cursor:pointer;padding:9px 12px;display:flex;align-items:center;gap:7px;color:var(--accent-2);font-weight:700;font-size:12px}
   details.pers summary::-webkit-details-marker{display:none}
   details.pers[open] summary{border-bottom:1px solid var(--line)}
   details.pers .dentro{padding:11px}
 
-  /* lista / resumo */
-  .resumo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-  .resumo button{text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;font:inherit;color:inherit;transition:all .16s;box-shadow:var(--sh)}
-  .resumo button:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:var(--sh2)}
-  .resumo button.on{border-color:var(--accent);background:var(--accent-soft)}
-  .resumo .rico{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none}
-  .resumo b{display:block;font-size:20px;line-height:1;font-variant-numeric:tabular-nums}
-  .resumo span{font-size:11px;color:var(--muted)}
-  .ponto .pcab{align-items:flex-start}
-  .vazio{text-align:center;color:var(--muted);padding:26px 16px;background:#fff;border:1px dashed var(--line2);border-radius:var(--r)}
+  .vazio{text-align:center;color:var(--muted);padding:24px 16px;background:var(--card);border:1px dashed var(--line2);border-radius:var(--r)}
   .vazio svg{color:var(--muted2);margin-bottom:6px}
   .vazio b{display:block;color:var(--txt);margin-bottom:4px}
 
-  /* marcenaria */
-  .movel-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);margin-top:6px;transition:all .15s}
-  .movel-item.sel{border-color:var(--accent);background:var(--accent-soft)}
-  .movel-item .info{flex:1;min-width:0}
-  .movel-item .info b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .movel-item .info small{font-size:10.5px;color:var(--muted)}
-  .etapa{display:flex;gap:11px;margin-bottom:4px}
-  .etapa .trilho{display:flex;flex-direction:column;align-items:center;flex:none;width:24px}
-  .etapa .num{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid var(--line2);color:var(--muted);font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:var(--sh)}
-  .etapa.atual .num{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
-  .etapa.feita .num{background:var(--ok);border-color:var(--ok);color:#fff}
-  .etapa .fio{flex:1;width:2px;background:var(--line);margin:3px 0}
-  .etapa .conteudo{flex:1;min-width:0;padding-bottom:8px}
-  .etapa .titulo{font-weight:700;font-size:13px;margin:2px 0 1px}
-  .etapa .explica{font-size:11px;color:var(--muted);margin-bottom:7px}
-  .grade{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-  @media (min-width:620px){
-    .grade{grid-template-columns:repeat(3,1fr)}
-  }
-  .fn{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 8px;font:inherit;font-size:11.5px;font-weight:500;text-align:left;cursor:pointer;color:var(--txt);transition:all .14s}
-  .fn:hover{border-color:var(--accent);background:var(--accent-soft)}
-  .fn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2);font-weight:700}
-  .fn:disabled{opacity:.42;cursor:default;background:#fff}
-  .fn.ignorar{grid-column:1 / -1;border-style:dashed;color:var(--muted)}
-  .fn.ignorar.on{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
-  .fn.limpar{grid-column:1 / -1;justify-content:center;color:var(--muted)}
-  .fn .bol{margin-left:auto}
-  .bol{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;color:#fff;font-size:9px;font-weight:700;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:none}
-  .bol.vazia{background:#fff !important;border:1.5px solid #9C958A;box-shadow:none;min-width:12px;height:12px;padding:0}
-  .leg{display:flex;flex-direction:column;gap:2px;margin-top:8px}
-  .leg-it{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:7px}
-  .leg-it:hover{background:var(--surface2)}
-  .leg-it .nm{flex:1;font-size:11.5px}
-  .leg-it .bol{min-width:22px}
-  .leg-it .qt{font-size:11px;color:var(--muted);min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
-  .leg-it.zero{opacity:.42}
-  .chave{display:flex;align-items:center;gap:10px;cursor:pointer}
-  .chave input{display:none}
-  .chave .trilho2{width:34px;height:19px;border-radius:999px;background:#D8D2C8;position:relative;transition:background .15s;flex:none}
-  .chave .trilho2:after{content:'';position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.15)}
-  .chave input:checked + .trilho2{background:var(--accent)}
-  .chave input:checked + .trilho2:after{left:17px}
-  .subops{display:flex;gap:14px;margin:6px 0 0 44px}
-  .subops label{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer}
-  .subops input{width:auto;accent-color:var(--accent)}
-  .frente{display:flex;gap:10px;align-items:center;margin-top:6px}
-  .mat{display:flex;align-items:center;gap:8px;margin-top:7px;padding:6px 8px;border-radius:8px;background:var(--surface2);border:1px solid var(--line)}
-  .mat.off{opacity:.48}
-  .mat input[type=checkbox]{width:auto;accent-color:var(--accent);flex:none}
-  .sw{width:22px;height:22px;border-radius:6px;border:1px solid var(--line2);flex:none}
-  .aviso{display:flex;gap:7px;align-items:flex-start;font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
-  .aviso svg{color:var(--accent);margin-top:1px}
-  .status{display:flex;gap:7px;align-items:center;font-size:11.5px;padding:8px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--line)}
-  .status.ok{background:var(--ok-soft);border-color:rgba(31,138,77,.25);color:var(--ok);font-weight:600}
-
-  /* caderno, ajustes e limpeza */
-  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--track);border:1px solid var(--line);border-radius:9px;padding:3px;margin-bottom:8px}
-  .seg button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;background:transparent;border-radius:7px;padding:6.5px 6px;font:inherit;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s}
-  .seg button.on{background:#fff;color:var(--accent-2);box-shadow:0 2px 5px rgba(28,27,25,.07)}
-  .fn.pincel-ativo{border-color:var(--accent);background:linear-gradient(180deg,#9E6B40,#835630);color:#fff;font-weight:700;box-shadow:0 2px 8px rgba(146,98,58,.25)}
-  .fn.pincel-ativo .bol{border-color:rgba(255,255,255,.9)}
+  /* ===== CADERNO E PRÉVIA ===== */
   .vista{cursor:grab;user-select:none}
   .vista:active{cursor:grabbing}
   .vista:hover rect.vp-box{stroke:var(--accent-2);stroke-width:1.4}
@@ -251,27 +428,45 @@
   .resize-h{cursor:nwse-resize}
   .prev-topo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .prev-topo h4{margin:0;flex:1;min-width:120px}
-  .vista-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;padding:7px 9px;background:var(--accent-soft);border:1px solid var(--line2);border-radius:8px;font-size:11px}
+  .vista-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;padding:7px 9px;background:var(--accent-soft);border:1px solid var(--line2);border-radius:9px;font-size:11px}
   .vista-bar b{color:var(--accent-2);margin-right:auto;font-size:11.5px}
-  .vista-bar select{width:auto;padding:3.5px 7px;font-size:11px;background:#fff}
+  .vista-bar select{width:auto;padding:3.5px 7px;font-size:11px;background:var(--card)}
   .ocultas-bar{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center}
-  .prancheta{margin-top:8px;padding:10px;background:#EAE5DC;border-radius:9px;border:1px solid var(--line)}
-  .folha-svg{width:100%;background:#fff;border-radius:3px;touch-action:none;display:block;box-shadow:0 6px 20px rgba(28,27,25,.13),0 1px 3px rgba(28,27,25,.08)}
-  .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .opcao{border:1px solid var(--line);border-radius:var(--r);padding:10px;cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:11px;transition:all .15s}
-  .opcao input{display:none}
-  .opcao.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2);box-shadow:var(--sh)}
-  .opcao b{font-size:11.5px}
+  .prancheta{margin-top:8px;padding:10px;background:var(--surface2);border-radius:10px;border:1px solid var(--line)}
+  .folha-svg{width:100%;background:#fff;border-radius:3px;touch-action:none;display:block;box-shadow:0 6px 20px rgba(28,27,25,.14)}
 
-  .limp-card{border-color:rgba(197,48,48,.22);background:linear-gradient(180deg,#fff,var(--danger-soft))}
+  /* ===== AJUSTES & LIMPEZA ===== */
+  .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .opcao{border:1px solid var(--line);border-radius:var(--r);padding:10px;cursor:pointer;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:11px;transition:all .15s}
+  .opcao input{display:none}
+  .opcao.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2)}
+  .limp-card{border-color:rgba(197,48,48,.22)}
   .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:9px 0 11px}
-  .stat-box{background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px 4px;text-align:center;box-shadow:var(--sh)}
+  .stat-box{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
   .stat-box b{display:block;font-size:16px;color:var(--txt);line-height:1.1;font-variant-numeric:tabular-nums}
   .stat-box span{font-size:9.5px;color:var(--muted)}
   .limp-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
 
-  /* toast suave */
-  .toast{position:fixed;left:50%;bottom:14px;transform:translate(-50%,16px);background:var(--txt);color:#fff;font-size:11.5px;font-weight:600;padding:7px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(28,27,25,.24);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;white-space:nowrap}
+  .dica-box{
+    display:flex;gap:8px;align-items:flex-start;
+    font-size:11px;color:var(--muted);
+    background:var(--surface2);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;margin-top:8px;line-height:1.45;
+  }
+  .dica-box svg{color:var(--accent);margin-top:1px}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;
+    background:var(--ok-soft);color:var(--ok);
+  }
+
+  .toast{
+    position:fixed;left:50%;bottom:14px;transform:translate(-50%,16px);
+    background:#1C1B19;color:#FAF9F6;font-size:11.5px;font-weight:600;
+    padding:7px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.28);
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;white-space:nowrap;
+  }
+  [data-theme="dark"] .toast{background:#F5F2EC;color:#1C1B19}
   .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
@@ -287,8 +482,9 @@
     </div>
     <div class="brand-acoes">
       <button type="button" id="novaVersao" class="nova-versao" onclick="verificarAtualizacao()" title="Procurar versão nova do plugin"></button>
-      <button type="button" id="btnLimparTopo" class="btn-topo" onclick="abrirLimpeza()" title="Limpar cenas, cotas, legendas ou resetar o arquivo"></button>
-      <button type="button" id="conta" class="conta" onclick="sketchup.sair()" title="Sair da conta"></button>
+      <button type="button" id="btnLimparTopo" class="ico-btn" onclick="abrirLimpeza()" title="Limpeza do arquivo"></button>
+      <button type="button" id="btnTema" class="ico-btn" onclick="alternarTema()" title="Alternar modo claro / escuro"></button>
+      <button type="button" id="conta" class="ico-btn" onclick="sketchup.sair()" title="Sair da conta"></button>
     </div>
   </div>
   <nav id="abas"></nav>
@@ -296,24 +492,18 @@
 
 <div class="banner" id="banner">
   <span class="pulso"></span>
-  <div>
+  <div class="b-body">
     <b id="bannerTxt"></b>
-    <ul id="bannerDicas">
-      <li>1. Clique na face da parede onde vai o ponto</li>
-      <li>2. Altura: digite (ex.: <kbd>1,20</kbd>, <kbd>120</kbd> ou <kbd>8cm</kbd>) e <kbd>Enter</kbd></li>
-      <li>3. <kbd>Esc</kbd> para parar</li>
-    </ul>
+    <div class="b-dicas" id="bannerDicas"></div>
   </div>
-  <button class="btn ico x" onclick="sketchup.sairFerramenta()" title="Parar ferramenta">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-  </button>
+  <button class="btn-parar" onclick="sketchup.sairFerramenta()">Parar</button>
 </div>
 
 <main id="conteudo"></main>
 <div class="toast" id="toast"></div>
 
 <script>
-// ================= ícones (traço minimalista) =================
+// ================= ícones =================
 const I = {
   plus:'<path d="M12 5v14M5 12h14"/>',
   save:'<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
@@ -332,6 +522,9 @@ const I = {
   ruler:'<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
   wall:'<rect x="3" y="4" width="18" height="16"/><path d="M3 9h18M3 14h18M9 4v5M15 9v5M9 14v6"/>',
   list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   // abas
   raio:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   gota:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
@@ -380,16 +573,42 @@ const PRESET = {
 const ORDEM_GRUPOS = ['Meus pontos','Tomadas e comandos','Cozinha','Banheiro','Lavanderia','Banho e clima','Geral'];
 const TIPO_ICO = {tug:'tomada', tue:'tomada', int:'interruptor', luz:'lampada', tv:'tv', dados:'rede', af:'gota', aq:'gota', esg:'cuba', reg:'registro', gas:'chama'};
 
-// ================= estado e utilidades =================
+const guardar = (k, v) => { try { localStorage.setItem('mavicExec.' + k, v); } catch (_e) {} };
+const lerGuardado = k => { try { return localStorage.getItem('mavicExec.' + k); } catch (_e) { return null; } };
+
+// ================= estado =================
 const S = {
   bib:[], tipos:{}, cfg:{}, pontos:[], tags:[],
-  aba:'eletrica', busca:'', grupoAtivo:'todos', filtroLista:'todos',
-  selecao:{n:0, movel:null, moveis:[], pode_definir:false, funcoes:[]},
+  aba: lerGuardado('aba') || 'marcenaria',
+  subPonto: 'catalogo', // 'catalogo' | 'lista'
+  busca:'', grupoAtivo:'todos',
+  selecao:{n:0, movel:null, moveis:[], pode_definir:false, funcoes:[], contagem:{}},
   limpeza:{gerados:0, cenas:0, moveis:0, pecas:0, pontos:0, tags:0, total:0},
+  bolinhas:{ligado:true, nomes:true, sem_marca:false, so_selecionado:false},
   mats:null,
+  editMovel:false,
+  editImovel:false,
+  mostrarLadosManual:false,
+  modoMarcar:'pincel',
+  pincelAtivo:null,
   ger:{cenas:true, cotas:true, simbologia:true, legendas:true, so_marcadas:true},
-  previa:null
+  previa:null,
+  vistaSel:null
 };
+if (!['marcenaria','eletrica','hidraulica','caderno','ajustes'].includes(S.aba)) S.aba = 'marcenaria';
+
+// Tema claro / escuro
+function aplicarTema(t){
+  document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+  const b = document.getElementById('btnTema');
+  if (b) b.innerHTML = ico(t === 'dark' ? 'sun' : 'moon', 13, 1.9);
+}
+function alternarTema(){
+  const novo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  guardar('tema', novo);
+  aplicarTema(novo);
+}
+aplicarTema(lerGuardado('tema') || 'light');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = v => Number(v).toFixed(2).replace('.', ',');
@@ -407,8 +626,6 @@ const num = v => {
 const rgb = t => { const c = (S.tipos[t] || {}).cor || [0,0,0]; return `rgb(${c.join(',')})`; };
 const sigla = it => [((S.tipos[it.tipo] || {}).sigla || it.tipo), it.obs].filter(Boolean).join(' ');
 const clone = o => JSON.parse(JSON.stringify(o));
-const guardar = (k, v) => { try { localStorage.setItem('mavicExec.' + k, v); } catch (_e) {} };
-const lerGuardado = k => { try { return localStorage.getItem('mavicExec.' + k); } catch (_e) { return null; } };
 
 function simbolo(tipo, s = 12){
   const t = S.tipos[tipo] || {}, c = rgb(tipo), h = s / 2;
@@ -422,14 +639,14 @@ function simbolo(tipo, s = 12){
   return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">${d}</svg>`;
 }
 
-const ELEV = {w:52, h:86, topo:2.6, pe:8, cab:6};
+const ELEV = {w:48, h:82, topo:2.6, pe:8, cab:6};
 function elevacao(itens){
   const {w, h, topo, pe, cab} = ELEV, util = h - pe - cab;
   const y = m => h - pe - Math.max(0, Math.min(topo, m)) / topo * util;
-  const grade = [0.5, 1, 1.5, 2, 2.5].map(m => `<line x1="12" x2="${w}" y1="${y(m)}" y2="${y(m)}" stroke="#E6E0D5" stroke-width="0.8"/>`).join('');
-  const marcas = [1, 2].map(m => `<text x="2" y="${y(m) + 3}" font-size="7" fill="#A69D90">${m}m</text>`).join('');
+  const grade = [0.5, 1, 1.5, 2, 2.5].map(m => `<line x1="11" x2="${w}" y1="${y(m)}" y2="${y(m)}" stroke="rgba(146,98,58,.18)" stroke-width="0.8"/>`).join('');
+  const marcas = [1, 2].map(m => `<text x="2" y="${y(m) + 3}" font-size="6.5" fill="#9A9287">${m}m</text>`).join('');
   const pts = itens.map((it, i) => {
-    const cx = 32 + Math.max(-0.2, Math.min(0.2, +it.dx || 0)) * 55;
+    const cx = 30 + Math.max(-0.2, Math.min(0.2, +it.dx || 0)) * 50;
     const cy = y(+it.h || 0), c = rgb(it.tipo), f = (S.tipos[it.tipo] || {}).forma || 'circulo';
     let simb;
     if (f === 'placa') simb = `<rect x="${cx - 5}" y="${cy - 3.5}" width="10" height="7" rx="1.5" fill="${c}"/>`;
@@ -450,8 +667,9 @@ function atualizarTopo(){
   const l = S.limpeza || {};
   const sujeira = (l.gerados || 0) + (l.cenas || 0);
   const btn = document.getElementById('btnLimparTopo');
-  btn.classList.toggle('limp-on', sujeira > 0);
-  btn.innerHTML = ico('broom', 12, 2) + '<span>Limpar</span>' + (sujeira > 0 ? `<span class="pill">${sujeira}</span>` : '');
+  btn.classList.toggle('warn-on', sujeira > 0);
+  btn.innerHTML = ico('broom', 13, 1.9) + (sujeira > 0 ? `<span class="dot-cnt">${sujeira}</span>` : '');
+  btn.title = sujeira > 0 ? `Limpeza (${sujeira} itens gerados/cenas)` : 'Limpeza do arquivo';
 }
 
 let toastTm = null;
@@ -461,7 +679,7 @@ function toast(msg){
   t.textContent = msg;
   t.classList.add('on');
   clearTimeout(toastTm);
-  toastTm = setTimeout(() => t.classList.remove('on'), 2000);
+  toastTm = setTimeout(() => t.classList.remove('on'), 2100);
 }
 
 function receberVersao(d){
@@ -469,12 +687,12 @@ function receberVersao(d){
   const b = document.getElementById('novaVersao');
   b.classList.remove('girando');
   b.classList.toggle('on', !!d.novaVersao);
-  b.innerHTML = ico('refresh', 11) + (d.novaVersao ? 'Instalar v' + d.novaVersao : 'Atualizar');
+  b.innerHTML = ico('refresh', 11) + (d.novaVersao ? 'v' + d.novaVersao : 'Atualizar');
   b.title = d.novaVersao ? 'Baixar e instalar a versão nova' : 'Procurar atualização do plugin';
   if (d.email !== undefined) {
     const c = document.getElementById('conta');
     c.innerHTML = ico('logout', 13, 1.9);
-    c.title = d.email ? `Conectado como ${d.email} — clique para sair` : 'Sair da conta';
+    c.title = d.email ? `Conectado como ${d.email} — sair` : 'Sair da conta';
   }
 }
 function verificarAtualizacao(){
@@ -492,8 +710,9 @@ function receberEstado(d){
   renderAbas();
   render();
 }
-function receberPontos(p){ S.pontos = p; renderAbas(); if (S.aba === 'projeto') render(); }
+function receberPontos(p){ S.pontos = p; renderAbas(); if (S.aba === 'eletrica' || S.aba === 'hidraulica') render(); }
 function receberLimpeza(l){ S.limpeza = l || S.limpeza; atualizarTopo(); renderAbas(); if (S.aba === 'ajustes') render(); }
+
 function ferramenta(nome){
   const b = document.getElementById('banner');
   b.classList.toggle('on', !!nome);
@@ -505,48 +724,54 @@ function ferramenta(nome){
   const dicas = document.getElementById('bannerDicas');
   if (String(nome).startsWith('Marcando:')){
     document.getElementById('bannerTxt').textContent = nome;
-    dicas.innerHTML = '<li>1. Clique direto nas peças do móvel no 3D (sem duplo clique!)</li><li>2. Segure <kbd>Shift</kbd> para alternar peça / bloco inteiro</li><li>3. <kbd>Esc</kbd> para parar o pincel</li>';
+    dicas.innerHTML = 'Aponte e clique na peça · <kbd>Ctrl</kbd> ou <kbd>←→</kbd> inverte dobradiça · <kbd>Tab</kbd> ajusta grupo · <kbd>Botão dir.</kbd> menu';
   } else if (String(nome).startsWith('Clique na face')){
-    document.getElementById('bannerTxt').textContent = nome;
-    dicas.innerHTML = '<li>1. Aponte para a face da frente do móvel no 3D</li><li>2. Clique para definir o móvel e o lado da frente automaticamente</li><li>3. <kbd>Esc</kbd> para cancelar</li>';
+    document.getElementById('bannerTxt').textContent = 'Definir frente do móvel';
+    dicas.innerHTML = 'Clique direto na face frontal do móvel no 3D · <kbd>Esc</kbd> cancela';
   } else {
     document.getElementById('bannerTxt').textContent = `Inserindo: ${nome}`;
-    dicas.innerHTML = '<li>1. Clique na face da parede onde vai o ponto</li><li>2. Altura: digite (ex.: <kbd>1,20</kbd>, <kbd>120</kbd> ou <kbd>8cm</kbd>) e <kbd>Enter</kbd></li><li>3. <kbd>Esc</kbd> para parar de inserir</li>';
+    dicas.innerHTML = 'Clique numa parede · Digite a altura (ex.: <kbd>1,20</kbd>) + <kbd>Enter</kbd> · <kbd>Esc</kbd> para sair';
   }
 }
 
 function abrirLimpeza(){
   S.aba = 'ajustes';
+  guardar('aba', 'ajustes');
+  sketchup.pedirLimpeza();
   render();
   window.scrollTo(0, 0);
 }
 
-// ================= abas =================
+// ================= abas (5 abas limpas) =================
 const ABAS = [
+  ['marcenaria','Marcenaria','armario'],
   ['eletrica','Elétrica','raio'],
   ['hidraulica','Hidráulica','gota'],
-  ['marcenaria','Marcenaria','armario'],
   ['caderno','Caderno','folhas'],
-  ['projeto','Lista','list'],
   ['ajustes','Ajustes','engrenagem']
 ];
 
 function renderAbas(){
-  const nPts = (S.pontos || []).reduce((s, p) => s + (p.itens ? p.itens.length : 0), 0);
+  const nEl = (S.pontos || []).filter(p => p.cat === 'eletrica').reduce((s, p) => s + (p.itens ? p.itens.length : 0), 0);
+  const nHi = (S.pontos || []).filter(p => p.cat !== 'eletrica').reduce((s, p) => s + (p.itens ? p.itens.length : 0), 0);
   const nMov = (S.selecao && S.selecao.moveis ? S.selecao.moveis.length : 0);
   const nLimp = ((S.limpeza && S.limpeza.gerados) || 0) + ((S.limpeza && S.limpeza.cenas) || 0);
   document.getElementById('abas').innerHTML = ABAS.map(([k,t,i]) => {
     let badge = '';
-    if (k === 'projeto' && nPts > 0) badge = `<span class="badge-aba">${nPts}</span>`;
-    else if (k === 'marcenaria' && nMov > 0) badge = `<span class="badge-aba">${nMov}</span>`;
+    if (k === 'marcenaria' && nMov > 0) badge = `<span class="badge-aba">${nMov}</span>`;
+    else if (k === 'eletrica' && nEl > 0) badge = `<span class="badge-aba">${nEl}</span>`;
+    else if (k === 'hidraulica' && nHi > 0) badge = `<span class="badge-aba">${nHi}</span>`;
     else if (k === 'ajustes' && nLimp > 0) badge = `<span class="badge-aba warn">${nLimp}</span>`;
-    return `<button data-aba="${k}" class="${S.aba === k ? 'ativo' : ''}">${ico(i, 15, 1.8)}${t}${badge}</button>`;
+    return `<button data-aba="${k}" class="${S.aba === k ? 'ativo' : ''}">${ico(i, 15, 1.8)}<span>${t}</span>${badge}</button>`;
   }).join('');
 }
 
 document.getElementById('abas').addEventListener('click', e => {
   const a = e.target.closest('button[data-aba]'); if (!a) return;
-  S.aba = a.dataset.aba; S.busca = ''; S.grupoAtivo = 'todos';
+  S.aba = a.dataset.aba;
+  guardar('aba', S.aba);
+  S.busca = ''; S.grupoAtivo = 'todos'; S.subPonto = 'catalogo';
+  if (S.aba === 'ajustes') sketchup.pedirLimpeza();
   renderAbas(); render(); window.scrollTo(0, 0);
 });
 
@@ -554,32 +779,366 @@ function render(){
   renderAbas();
   atualizarTopo();
   const c = document.getElementById('conteudo');
-  if (S.aba === 'projeto') c.innerHTML = telaProjeto();
-  else if (S.aba === 'ajustes') c.innerHTML = telaAjustes();
+  if (S.aba === 'ajustes') c.innerHTML = telaAjustes();
   else if (S.aba === 'marcenaria') c.innerHTML = telaMarcenaria();
   else if (S.aba === 'caderno') c.innerHTML = telaCaderno();
-  else c.innerHTML = telaBiblioteca(S.aba);
+  else c.innerHTML = telaPontos(S.aba);
   const b = document.getElementById('busca');
   if (b){ b.value = S.busca; b.oninput = () => { S.busca = b.value; filtrar(); }; filtrar(); }
 }
 
-function guia(id, titulo, passos){
-  if (lerGuardado('guia.' + id) === 'oculto')
-    return `<div style="margin:-2px 2px 8px;text-align:right"><button class="ajuda" onclick="mostrarGuia('${id}')">${ico('info', 12)}Como usar</button></div>`;
+// ================= MARCENARIA (DIDÁTICA E RÁPIDA) =================
+const FN_ICO = {
+  porta_auto:'<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M19 4L5 12l14 8" stroke-dasharray="2.5 2"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor"/>',
+  caixaria:'<rect x="4" y="4" width="16" height="16"/><path d="M4 12h16M12 4v16"/>',
+  porta_esq:'<rect x="5" y="3" width="14" height="18"/><path d="M19 3L5 12l14 9" stroke-dasharray="2 2"/>',
+  porta_dir:'<rect x="5" y="3" width="14" height="18"/><path d="M5 3l14 9-14 9" stroke-dasharray="2 2"/>',
+  basculante:'<rect x="3" y="6" width="18" height="12"/><path d="M3 18l9-12 9 12" stroke-dasharray="2 2"/>',
+  correr:'<rect x="3" y="5" width="18" height="14"/><path d="M7 12h10M7 12l2.5-2M7 12l2.5 2M17 12l-2.5-2M17 12l-2.5 2"/>',
+  gaveta:'<rect x="3" y="8" width="18" height="8"/><path d="M9 12h6"/>',
+  gavetao:'<rect x="3" y="5" width="18" height="14"/><path d="M9 9h6"/>',
+  prateleira:'<path d="M4 4v16M20 4v16M4 12h16"/>',
+  fundo:'<rect x="4" y="4" width="16" height="16"/><path d="M4 10l6-6M4 16l12-12M8 20l12-12M14 20l6-6"/>',
+  tamponamento:'<rect x="4" y="4" width="16" height="16"/><path d="M7 4v16"/>',
+  painel:'<rect x="3" y="4" width="18" height="16"/><path d="M7 4v16M11 4v16M15 4v16M19 4v16"/>',
+  ignorar:I.eyeoff,
+  limpar:'<path d="M6 6l12 12M18 6L6 18"/>'
+};
+const fnIco = (n, s=16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${FN_ICO[n] || ''}</svg>`;
+
+const ROT_FN = {
+  porta_esq:'Porta esq.', porta_dir:'Porta dir.', basculante:'Basculante', correr:'Correr',
+  gaveta:'Gaveta', gavetao:'Gavetão',
+  caixaria:'Caixaria', prateleira:'Prateleira', painel:'Painel / Ripado', tamponamento:'Tamponamento', fundo:'Fundo'
+};
+const FN_BOL = {
+  caixaria:['120,113,100','C'], porta_esq:['37,99,235','P'], porta_dir:['124,58,237','P'],
+  basculante:['13,148,136','B'], correr:['22,163,74','CR'], gaveta:['234,88,12','G'],
+  gavetao:['180,83,9','GV'], prateleira:['202,138,4','PR'], fundo:['100,116,139','F'],
+  tamponamento:['190,24,93','T'], painel:['146,98,58','PN'], ignorar:['183,121,31','✕']
+};
+const FRENTES = [['-y','Frente para -Y (padrão)'],['+y','Frente para +Y'],['-x','Frente para -X'],['+x','Frente para +X']];
+const bol = k => k && FN_BOL[k] ? `<span class="bol" style="background:rgb(${FN_BOL[k][0]})">${FN_BOL[k][1]}</span>` : '';
+
+function receberSelecao(s){
+  const mudouMovel = (S.selecao.movel && S.selecao.movel.pid) !== (s.movel && s.movel.pid);
+  S.selecao = s;
+  if (mudouMovel){ S.mats = null; S.editMovel = false; }
+  renderAbas();
+  if (S.aba === 'marcenaria') render();
+  else if (S.aba === 'caderno') atualizarAlvoCaderno();
+  else if (S.aba === 'eletrica' || S.aba === 'hidraulica'){
+    const el = document.getElementById('cardImovel');
+    if (el) el.innerHTML = cardImovelHtml(S.aba);
+  }
+}
+function receberMateriais(l){ S.mats = l; if (S.aba === 'marcenaria') render(); }
+
+function setModoMarcar(modo){
+  S.modoMarcar = modo;
+  if (modo !== 'pincel' && S.pincelAtivo){ S.pincelAtivo = null; sketchup.sairFerramenta(); }
+  render();
+}
+
+function clicarFuncao(k){
+  if (S.modoMarcar === 'pincel'){
+    if (S.pincelAtivo === k){
+      S.pincelAtivo = null;
+      sketchup.sairFerramenta();
+    } else {
+      S.pincelAtivo = k;
+      sketchup.pincelMarcar(k);
+    }
+    render();
+  } else {
+    sketchup.marcar(k);
+  }
+}
+
+function mudarBolinhas(k, v){
+  S.bolinhas = Object.assign({ligado:true, nomes:true, sem_marca:false, so_selecionado:false}, S.bolinhas, {[k]: v});
+  sketchup.bolinhasCfg(JSON.stringify(S.bolinhas));
+  render();
+}
+
+function limparMovel(pid, desmarcar){
+  const mv = (S.selecao.moveis || []).find(m => m.pid === pid) || S.selecao.movel;
+  const nome = mv ? mv.nome : 'este móvel';
+  const msg = desmarcar
+    ? `Limpar gerados, cenas e desmarcar o móvel "${nome}"?`
+    : `Limpar cotas, legendas, simbologia, cortes e cenas do móvel "${nome}"?\n\nAs peças marcadas serão mantidas.`;
+  if (!confirm(msg)) return;
+  sketchup.limparMovel(JSON.stringify({pid, desmarcar: !!desmarcar}));
+}
+
+function desenhoFrente(f){
+  const seta = {'-y':[30,44,30,54], '+y':[30,16,30,6], '-x':[18,30,6,30], '+x':[42,30,54,30]}[f] || [30,44,30,54];
+  const [x1,y1,x2,y2] = seta, ang = Math.atan2(y2 - y1, x2 - x1);
+  const p = a => `${x2 - 6 * Math.cos(ang + a)},${y2 - 6 * Math.sin(ang + a)}`;
+  return `<svg width="52" height="52" viewBox="0 0 60 60">
+    <rect x="18" y="16" width="24" height="28" fill="rgba(146,98,58,.12)" stroke="#92623A" stroke-width="1.5" rx="3"/>
+    <text x="30" y="33" font-size="6.5" text-anchor="middle" fill="#92623A" font-weight="700">móvel</text>
+    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#C53030" stroke-width="2.2"/>
+    <polygon points="${x2},${y2} ${p(0.5)} ${p(-0.5)}" fill="#C53030"/>
+  </svg>`;
+}
+function trocarFrente(){ const s = document.getElementById('mvFrente'); const d = document.getElementById('mvFrenteDes'); if (s && d) d.innerHTML = desenhoFrente(s.value); }
+
+function telaMarcenaria(){
+  const s = S.selecao || {}, mv = s.movel, moveis = s.moveis || [];
+  const cnt = s.contagem || {};
+  const marcadasQtd = Object.entries(cnt).reduce((a, [k, n]) => a + (k && k !== 'ignorar' ? n : 0), 0);
+  const modoPincel = S.modoMarcar === 'pincel';
+  const podeMarcar = modoPincel ? (moveis.length > 0) : (s.n > 0);
+  const optsFrente = sel => FRENTES.map(([v,t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
+
+  // Barra superior de móveis definidos
+  const barraMoveis = moveis.length ? `
+    <div class="moveis-bar">
+      ${moveis.map(m => `
+        <button class="mv-pill ${mv && mv.pid === m.pid ? 'on' : ''}" onclick="sketchup.localizarMovel(${m.pid})" title="Selecionar e focar ${esc(m.nome)}">
+          ${m.cenas ? '<span class="dot-ok"></span>' : ''}${esc(m.nome)}
+        </button>`).join('')}
+      <button class="mv-pill add" onclick="sketchup.definirFrente3d('')" title="Definir mais um móvel clicando na frente no 3D">${ico('plus', 12)}Novo móvel</button>
+    </div>` : '';
+
+  // PASSO 1: DEFINIR MÓVEL
+  let passo1Corpo = '';
+  if (!moveis.length && !s.pode_definir){
+    return `
+      <div class="hero-vazio">
+        <div class="h-ico">${ico('armario', 22, 1.8)}</div>
+        <h3>Comece definindo o móvel</h3>
+        <p>Clique no botão abaixo e depois clique na <b>face frontal</b> do armário ou gabinete no SketchUp.</p>
+        <button class="btn prim larga" onclick="sketchup.definirFrente3d('')">${ico('click', 14)}Clicar na frente do móvel (3D)</button>
+      </div>
+      <div class="dica-box">${ico('info', 14)}<span><b>Dica:</b> seu móvel precisa estar agrupado (Grupo ou Componente). Plantas, adegas e decoração que estiverem dentro podem ser ignoradas em 1 clique no passo seguinte.</span></div>`;
+  }
+
+  if (mv){
+    const editForm = S.editMovel ? `
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+        <div class="campo"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(mv.nome)}"></div>
+        <div class="frente">
+          <span id="mvFrenteDes">${desenhoFrente(mv.frente)}</span>
+          <div class="campo">
+            <span class="sub">Lado da frente</span>
+            <select id="mvFrente" onchange="trocarFrente()">${optsFrente(mv.frente)}</select>
+            <button class="btn xs" style="margin-top:4px;align-self:flex-start" onclick="sketchup.definirFrente3d('${mv.pid}')">${ico('click', 11)}Redetectar no 3D</button>
+          </div>
+        </div>
+        <label class="chk" style="margin-top:4px"><input type="checkbox" id="mvInv" ${mv.inverter ? 'checked' : ''}><span>Inverter lado do corte lateral</span></label>
+        <div class="linha">
+          <button class="btn prim sm" style="flex:1" onclick="configMovel()">${ico('save', 12)}Salvar</button>
+          <button class="btn sm perigo" onclick="limparMovel(${mv.pid}, true)" title="Remover definição deste móvel">${ico('trash', 12)}Desmarcar</button>
+        </div>
+      </div>` : '';
+
+    passo1Corpo = `
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(mv.nome)}</div>
+          <div class="sub">Frente <b>${esc(String(mv.frente || '-y').toUpperCase())}</b> · ${mv.cenas ? `${mv.cenas} cenas prontas` : 'Sem cenas ainda'}</div>
+        </div>
+        <button class="btn xs" onclick="S.editMovel=!S.editMovel;render()">${ico('edit', 11)}${S.editMovel ? 'Fechar' : 'Editar'}</button>
+        ${(mv.gerados || mv.cenas > 0) ? `<button class="btn xs perigo" title="Limpar cenas e cotas deste móvel" onclick="limparMovel(${mv.pid}, false)">${ico('broom', 11)}</button>` : ''}
+      </div>
+      ${editForm}`;
+  } else if (s.pode_definir){
+    passo1Corpo = `
+      <div class="campo"><span class="sub">Nome do grupo selecionado</span><input id="mvNome" value="${esc(s.nome_sugerido || '')}" placeholder="Ex.: Bar / Adega"></div>
+      <div class="frente">
+        <span id="mvFrenteDes">${desenhoFrente('-y')}</span>
+        <div class="campo">
+          <span class="sub">Lado da frente</span>
+          <select id="mvFrente" onchange="trocarFrente()">${optsFrente('-y')}</select>
+        </div>
+      </div>
+      <div class="linha">
+        <button class="btn prim" style="flex:1" onclick="definirMovel()">${ico('check', 13)}Definir móvel</button>
+        <button class="btn" onclick="sketchup.definirFrente3d('')" title="Detectar frente clicando no 3D">${ico('click', 13)}No 3D</button>
+      </div>`;
+  } else {
+    passo1Corpo = `
+      <div class="sub" style="margin-bottom:8px">Selecione um móvel acima para editar ou gerar o executivo, ou defina um novo:</div>
+      <button class="btn prim larga" onclick="sketchup.definirFrente3d('')">${ico('click', 13)}Definir novo móvel no 3D</button>`;
+  }
+
+  // PASSO 2: MARCAR PEÇAS (NOVO SELETOR INTELIGENTE DE PORTAS!)
+  const classeFn = k => {
+    if (modoPincel && S.pincelAtivo === k) return 'pincel-ativo';
+    if (!modoPincel && (s.funcoes || []).includes(k)) return 'on';
+    return '';
+  };
+  const btnFn = (k, rot) => `<button class="fn ${classeFn(k)}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('${k}')">${fnIco(k, 15)}<span>${rot || ROT_FN[k]}</span>${bol(k)}</button>`;
+
+  const blocoPorta = modoPincel ? `
+    <button class="fn-hero ${S.pincelAtivo === 'porta_auto' ? 'ativo' : ''}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('porta_auto')">
+      <span class="fh-ico">${fnIco('porta_auto', 19)}</span>
+      <span style="flex:1;min-width:0">
+        <b>Porta de abrir (lado automático)</b>
+        <small>Aponte na metade esq. ou dir. da porta e clique · preview ao vivo</small>
+      </span>
+      <span class="bol" style="background:rgb(37,99,235)">P</span>
+    </button>
+    <div style="display:flex;justify-content:flex-end;margin:-3px 0 6px">
+      <button class="btn xs" style="border:0;background:transparent;color:var(--muted)" onclick="S.mostrarLadosManual=!S.mostrarLadosManual;render()">
+        ${S.mostrarLadosManual ? 'Ocultar lados fixos' : 'Escolher lado fixo (esq/dir) ▾'}
+      </button>
+    </div>
+    ${S.mostrarLadosManual ? `<div class="grade" style="margin-bottom:6px">${btnFn('porta_esq','Dobradiça esq.')}${btnFn('porta_dir','Dobradiça dir.')}</div>` : ''}
+  ` : `<div class="grade" style="margin-bottom:6px">${btnFn('porta_esq','Porta dobr. esq.')}${btnFn('porta_dir','Porta dobr. dir.')}</div>`;
+
+  // Chips só das peças realmente marcadas
+  const tiposMarcados = Object.keys(ROT_FN).concat(['ignorar']).filter(k => (cnt[k] || 0) > 0);
+  const resumoMarcadas = tiposMarcados.length ? `
+    <div class="grupo-lbl" style="margin-top:11px"><span>Marcadas ${mv ? 'neste móvel' : 'no arquivo'}</span><span>clique para selecionar</span></div>
+    <div class="resumo-chips">
+      ${tiposMarcados.map(k => `
+        <button class="r-chip" ${mv ? `onclick="sketchup.selecionarFuncao('${k}')"` : 'disabled'} title="Selecionar estas peças no SketchUp">
+          ${bol(k)}<span>${k === 'ignorar' ? 'Ignorados' : ROT_FN[k]}</span><span class="qt">${cnt[k]}</span>
+        </button>`).join('')}
+    </div>` : `<div class="sub" style="margin-top:9px;text-align:center">Nenhuma peça marcada ainda — escolha um botão acima e clique direto no 3D.</div>`;
+
+  // Controles compactos das etiquetas 3D (Bolinhas)
+  const b = Object.assign({ligado:true, nomes:true, sem_marca:false, so_selecionado:false}, S.bolinhas || {});
+  const bolinhasHtml = S.bolinhasOk === false ? '' : `
+    <div class="bol-box">
+      <label class="chave">
+        <input type="checkbox" ${b.ligado ? 'checked' : ''} onchange="mudarBolinhas('ligado', this.checked)">
+        <span class="trilho2"></span>
+        <span><b style="font-size:11.5px">Etiquetas no 3D</b><small class="sub" style="display:block">Exibe só as peças marcadas (leve e sem poluição)</small></span>
+      </label>
+      ${b.ligado ? `
+        <div class="subops">
+          <label><input type="checkbox" ${b.nomes ? 'checked' : ''} onchange="mudarBolinhas('nomes', this.checked)">Nomes</label>
+          <label><input type="checkbox" ${b.so_selecionado ? 'checked' : ''} onchange="mudarBolinhas('so_selecionado', this.checked)">Só móvel ativo</label>
+          <label title="Mostra bolinhas cinzas em peças ainda não marcadas (pula plantas e decoração)"><input type="checkbox" ${b.sem_marca ? 'checked' : ''} onchange="mudarBolinhas('sem_marca', this.checked)">Não marcadas</label>
+        </div>` : ''}
+    </div>`;
+
+  // PASSO 3: MATERIAIS E GERAR
+  let matsHtml = '';
+  if (S.mats){
+    matsHtml = S.mats.length
+      ? `<div class="sub" style="margin-top:8px">Renomeie ou desmarque o que não deve ir para as legendas:</div>`
+        + S.mats.map((m,i) => `
+          <div class="mat ${m.ativo === false ? 'off' : ''}" id="matRow${i}">
+            <input type="checkbox" data-mat-on="${i}" ${m.ativo !== false ? 'checked' : ''} onchange="document.getElementById('matRow${i}').classList.toggle('off', !this.checked)">
+            <span class="sw" style="background:rgb(${m.cor.join(',')})"></span>
+            <div class="campo">
+              <span class="sub">${esc(m.exibicao)}${m.esps.length ? ' · ' + m.esps.join('/') + 'mm' : ''} (${m.qtd})</span>
+              <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Freijó 18mm">
+            </div>
+          </div>`).join('')
+        + `<button class="btn sm" style="margin-top:8px" onclick="salvarMateriais()">${ico('save', 12)}Salvar materiais</button>`
+      : '<div class="sub" style="margin-top:6px">Nenhum material encontrado nas peças marcadas.</div>';
+  }
+
+  const optChip = (k, t) => `<label class="opt-chip ${S.ger[k] ? 'on' : ''}"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked;render()">${S.ger[k] ? ico('check', 11, 2.5) : ''}${t}</label>`;
+
   return `
-    <div class="guia">
-      <button class="fechar" title="Esconder" onclick="esconderGuia('${id}')">${ico('x', 12)}</button>
-      <h5>${ico('info', 13)}${titulo}</h5>
-      <div class="passos">${passos.map(([i, n, t]) => `<div>${ico(i, 16, 1.8)}<div><b>${n}</b><span>${t}</span></div></div>`).join('')}</div>
+    ${barraMoveis}
+
+    <div class="passo-card ${mv ? 'feito' : 'ativo'}">
+      <div class="passo-topo">
+        <span class="passo-num">${mv ? ico('check', 12, 3) : '1'}</span>
+        <div class="passo-tit"><b>Móvel selecionado</b><span>Grupo do móvel e direção da frente</span></div>
+      </div>
+      <div class="passo-corpo">${passo1Corpo}</div>
+    </div>
+
+    <div class="passo-card ${mv ? (marcadasQtd ? 'feito' : 'ativo') : ''}">
+      <div class="passo-topo">
+        <span class="passo-num">${marcadasQtd ? ico('check', 12, 3) : '2'}</span>
+        <div class="passo-tit"><b>Marcar portas e peças</b><span>Clique direto no 3D — botão direito abre menu rápido</span></div>
+      </div>
+      <div class="passo-corpo">
+        <div class="seg">
+          <button class="${modoPincel ? 'on' : ''}" onclick="setModoMarcar('pincel')">${ico('click', 12)}Pincel 3D direto</button>
+          <button class="${!modoPincel ? 'on' : ''}" onclick="setModoMarcar('selecao')">${ico('target', 12)}Por seleção (${s.n || 0})</button>
+        </div>
+
+        ${blocoPorta}
+
+        <div class="grupo-lbl"><span>Aberturas e frentes</span></div>
+        <div class="grade">
+          ${btnFn('basculante')}${btnFn('correr')}
+          ${btnFn('gaveta')}${btnFn('gavetao')}
+        </div>
+
+        <div class="grupo-lbl"><span>Estrutura e acabamentos</span></div>
+        <div class="grade">
+          ${btnFn('caixaria')}${btnFn('prateleira')}
+          ${btnFn('painel')}${btnFn('tamponamento')}
+          ${btnFn('fundo')}
+        </div>
+
+        <div class="grupo-lbl"><span>Decoração e limpeza</span></div>
+        <div class="grade">
+          <button class="fn ignorar ${classeFn('ignorar')}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('ignorar')" title="1 clique ignora o bloco inteiro (planta, adega, TV, taças)">${fnIco('ignorar', 15)}<span>Ignorar bloco</span></button>
+          <button class="fn limpar ${classeFn('limpar')}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('limpar')">${fnIco('limpar', 15)}<span>Limpar marca</span></button>
+        </div>
+
+        ${resumoMarcadas}
+        ${bolinhasHtml}
+      </div>
+    </div>
+
+    <div class="passo-card ${mv && marcadasQtd ? 'ativo' : ''}">
+      <div class="passo-topo">
+        <span class="passo-num">3</span>
+        <div class="passo-tit"><b>Materiais e Gerar Executivo</b><span>Cenas, cotas, simbologia e legendas</span></div>
+      </div>
+      <div class="passo-corpo">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <button class="btn sm" ${mv ? '' : 'disabled'} onclick="sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas}))">${ico('refresh', 12)}Ler materiais</button>
+          <span class="sub">Opcional: ajuste nomes de MDF/vidro</span>
+        </div>
+        ${matsHtml}
+
+        <div class="grupo-lbl" style="margin-top:10px"><span>Incluir na geração</span></div>
+        <div class="opt-chips">
+          ${optChip('cenas', 'Cenas')}
+          ${optChip('cotas', 'Cotas')}
+          ${optChip('simbologia', 'Simbologia')}
+          ${optChip('legendas', 'Legendas')}
+          ${optChip('so_marcadas', 'Legendas só marcadas')}
+        </div>
+
+        <button class="btn prim larga" ${mv ? '' : 'disabled'} onclick="sketchup.gerar(JSON.stringify(S.ger))">
+          ${ico('check', 14)}Gerar Executivo${mv ? ` · ${esc(mv.nome)}` : ''}
+        </button>
+      </div>
     </div>`;
 }
-function esconderGuia(id){ guardar('guia.' + id, 'oculto'); render(); }
-function mostrarGuia(id){ guardar('guia.' + id, ''); render(); }
 
-// ================= biblioteca (elétrica / hidráulica) =================
+function definirMovel(){
+  sketchup.definirMovel(JSON.stringify({nome: document.getElementById('mvNome').value, frente: document.getElementById('mvFrente').value}));
+}
+function configMovel(){
+  sketchup.configMovel(JSON.stringify({nome: document.getElementById('mvNome').value, frente: document.getElementById('mvFrente').value, inverter: document.getElementById('mvInv').checked}));
+  S.editMovel = false;
+  toast('Móvel atualizado!');
+}
+function salvarMateriais(){
+  const desc = {}, ocultos = [];
+  document.querySelectorAll('input[data-mat]').forEach(inp => {
+    const i = +inp.dataset.mat, m = S.mats[i];
+    m.desc = inp.value;
+    desc[m.nome] = inp.value;
+    const cb = document.querySelector(`input[data-mat-on="${i}"]`);
+    m.ativo = cb ? cb.checked : true;
+    if (!m.ativo) ocultos.push(m.nome);
+  });
+  sketchup.salvarMateriais(JSON.stringify({desc, ocultos}));
+  toast('Materiais salvos!');
+}
+
+// ================= ELÉTRICA / HIDRÁULICA (CATÁLOGO + INSERIDOS) =================
 function itensHtml(itens, pref){
   return itens.map((it, i) => `
-    <label class="it" title="${esc((S.tipos[it.tipo] || {}).nome || '')}: altura do piso acabado ao centro do ponto">
+    <label class="it" title="${esc((S.tipos[it.tipo] || {}).nome || '')}: altura do piso acabado">
       ${simbolo(it.tipo, 11)}<b>${esc(sigla(it))}</b>
       <input data-${pref}="${i}" value="${fmt(it.h)}">m</label>`).join('');
 }
@@ -590,22 +1149,20 @@ function cartaoPreset(p, i){
   const tiposTxt = [...new Set(p.itens.map(it => (S.tipos[it.tipo] || {}).nome).filter(Boolean))].join(' + ');
   return `
     <div class="card preset" data-i="${i}" data-nome="${esc((p.nome + ' ' + tiposTxt + ' ' + p.itens.map(sigla).join(' ')).toLowerCase())}">
-      <div class="elev" title="Vista da parede: onde o ponto fica">${elevacao(p.itens)}</div>
+      <div class="elev">${elevacao(p.itens)}</div>
       <div class="pcorpo">
         <div class="pcab"><span class="pico">${ico(ic, 14, 1.8)}</span><h4>${esc(p.nome)}<small>${esc(tiposTxt)}</small></h4></div>
         <div class="itens">${itensHtml(p.itens, 'h')}</div>
       </div>
       <div class="pacoes">
-        <button class="btn prim sm" title="Escolher a parede no SketchUp" onclick="inserir(${i})">${ico('plus', 12)}Inserir</button>
+        <button class="btn prim sm" onclick="inserir(${i})">${ico('plus', 12)}Inserir</button>
         <div style="display:flex;gap:4px">
-          <button class="btn sm" style="flex:1" title="Guardar estas alturas como padrão" onclick="salvarPadrao(${i})">${ico('save', 12)}<span>Padrão</span></button>
-          ${ehPers ? `<button class="btn sm perigo" title="Remover dos meus pontos" onclick="removerPreset(${i})">${ico('trash', 12)}</button>` : ''}
+          <button class="btn xs" style="flex:1" title="Salvar alturas como padrão" onclick="salvarPadrao(${i})">${ico('save', 11)}Padrão</button>
+          ${ehPers ? `<button class="btn xs perigo" title="Remover" onclick="removerPreset(${i})">${ico('trash', 11)}</button>` : ''}
         </div>
       </div>
     </div>`;
 }
-
-function selecionarGrupo(g){ S.grupoAtivo = g; render(); }
 
 function cardImovelHtml(cat){
   const im = (S.selecao && S.selecao.imovel) || {};
@@ -613,30 +1170,42 @@ function cardImovelHtml(cat){
   const nPts = (S.pontos || []).filter(p => p.cat === cat).length;
   const corteVal = fmt(im.corte || 1.45);
   const nomeVal = im.nome || (im.sel_valida ? im.sel_nome : '');
-  const infoDef = def
-    ? `<b>${esc(im.nome || 'Imóvel')}</b> · ${fmt(im.larg)} × ${fmt(im.prof)} m · corte H=${corteVal}m`
-    : (im.sel_valida
-        ? `Selecionado no 3D: <b>${esc(im.sel_nome)}</b>${im.sel_qtd > 1 ? ` (+${im.sel_qtd - 1})` : ''} — clique em Definir`
-        : 'Selecione o grupo do imóvel/ambiente no SketchUp (ou use o modelo todo)');
-  return `
-    <div class="card" style="margin-bottom:10px;border-color:${def ? 'rgba(31,138,77,.28)' : 'var(--line2)'};background:${def ? 'linear-gradient(180deg,#fff,#FAFBF9)' : '#fff'}">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-        <span class="pico" style="background:${def ? 'var(--ok-soft)' : 'var(--accent-soft)'};color:${def ? 'var(--ok)' : 'var(--accent)'}">${ico(def ? 'check' : 'wall', 14, 2)}</span>
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:700;font-size:12px;color:var(--txt)">1. Imóvel / Ambiente da planta</div>
-          <div class="sub" style="margin:0">${infoDef}</div>
+
+  if (def && !S.editImovel){
+    return `
+      <div class="card" style="padding:10px 12px;border-color:rgba(31,138,77,.26)">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pico" style="background:var(--ok-soft);color:var(--ok)">${ico('check', 14, 2.2)}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;font-size:12px">${esc(im.nome || 'Ambiente')}</div>
+            <div class="sub">${fmt(im.larg)} × ${fmt(im.prof)}m · corte H=${corteVal}m</div>
+          </div>
+          <button class="btn xs ${im.corte_ativo ? 'prim' : ''}" onclick="sketchup.alternarCorteTrabalho()" title="Corte horizontal temporário">${ico('wall', 11)}${im.corte_ativo ? 'Tirar corte' : 'Corte 3D'}</button>
+          ${nPts > 0 ? `<button class="btn xs" onclick="sketchup.gerarCenaPlanta('${cat}')">${ico('folhas', 11)}Planta</button>` : ''}
+          <button class="btn xs" onclick="S.editImovel=true;render()" title="Editar ambiente">${ico('edit', 11)}</button>
         </div>
-        ${def ? `<button class="btn sm" title="Selecionar e focar o imóvel" onclick="sketchup.localizarImovel()">${ico('target', 12)}Ver</button>` : ''}
+      </div>`;
+  }
+
+  const infoDef = im.sel_valida
+    ? `Selecionado: <b>${esc(im.sel_nome)}</b> — clique em Definir`
+    : 'Selecione o grupo do ambiente no 3D (ou use o modelo todo)';
+  return `
+    <div class="card" style="padding:11px 12px">
+      <div class="card-head" style="margin-bottom:6px">
+        <span class="pico">${ico('wall', 13, 2)}</span>
+        <h4>Ambiente / Imóvel da planta</h4>
+        ${def ? `<button class="btn xs" onclick="S.editImovel=false;render()">Fechar</button>` : ''}
       </div>
-      <div class="linha" style="margin:0 0 6px">
-        <div class="campo" style="flex:1.7"><span class="sub">Nome do imóvel / ambiente</span><input id="imNome" value="${esc(nomeVal)}" placeholder="Ex.: Apartamento, Banheiro Suíte"></div>
-        <div class="campo" style="flex:.85"><span class="sub">Corte planta (m)</span><input id="imCorte" value="${corteVal}" title="Altura do corte horizontal da planta baixa"></div>
+      <div class="sub" style="margin-bottom:7px">${infoDef}</div>
+      <div class="linha" style="margin:0 0 7px">
+        <div class="campo" style="flex:1.7"><span class="sub">Nome</span><input id="imNome" value="${esc(nomeVal)}" placeholder="Ex.: Apartamento"></div>
+        <div class="campo" style="flex:.8"><span class="sub">Corte (m)</span><input id="imCorte" value="${corteVal}"></div>
       </div>
       <div class="linha" style="margin:0;flex-wrap:wrap">
-        <button class="btn ${im.sel_valida ? 'prim' : ''} sm" style="flex:1.3" onclick="definirImovel(false)">${ico('check', 12)}${def ? 'Atualizar seleção' : 'Definir imóvel selecionado'}</button>
-        <button class="btn sm ${im.corte_ativo ? 'prim' : ''}" title="Ativa/desativa um corte horizontal temporário para ver por dentro e clicar nas paredes" onclick="sketchup.alternarCorteTrabalho()">${ico('wall', 12)}${im.corte_ativo ? 'Tirar corte 3D' : 'Corte 3D'}</button>
-        ${def ? `<button class="btn sm" title="Salvar apenas nome e altura do corte" onclick="definirImovel(false, true)">${ico('save', 12)}</button><button class="btn sm" title="Voltar a usar o modelo inteiro" onclick="definirImovel(true)">Tudo</button>` : ''}
-        ${nPts > 0 ? `<button class="btn sm" title="Criar e abrir a cena limpa da planta de pontos no SketchUp" onclick="sketchup.gerarCenaPlanta('${cat}')">${ico('folhas', 12)}Ver planta</button>` : ''}
+        <button class="btn ${im.sel_valida ? 'prim' : ''} sm" style="flex:1" onclick="definirImovel(false)">${ico('check', 12)}${def ? 'Atualizar seleção' : 'Definir ambiente'}</button>
+        <button class="btn sm ${im.corte_ativo ? 'prim' : ''}" onclick="sketchup.alternarCorteTrabalho()">${ico('wall', 12)}Corte 3D</button>
+        ${def ? `<button class="btn sm" onclick="definirImovel(false, true)">${ico('save', 12)}</button><button class="btn sm" onclick="definirImovel(true)">Tudo</button>` : ''}
       </div>
     </div>`;
 }
@@ -644,16 +1213,53 @@ function cardImovelHtml(cat){
 function definirImovel(usarTudo, somenteConfig){
   const nome = (document.getElementById('imNome') || {}).value || '';
   const cVal = num((document.getElementById('imCorte') || {}).value);
+  S.editImovel = false;
   sketchup.definirImovel(JSON.stringify({
     usar_tudo: !!usarTudo,
     somente_config: !!somenteConfig,
     nome: nome.trim(),
     corte: cVal !== null && cVal > 0.2 ? cVal : 1.45
   }));
-  toast(usarTudo ? 'Usando modelo inteiro' : (somenteConfig ? 'Configuração do imóvel salva!' : 'Imóvel definido!'));
+  toast(usarTudo ? 'Usando modelo inteiro' : 'Ambiente salvo!');
 }
 
-function telaBiblioteca(cat){
+function telaPontos(cat){
+  const listaCat = (S.pontos || []).filter(p => cat === 'eletrica' ? p.cat === 'eletrica' : p.cat !== 'eletrica');
+  const nTotal = (S.pontos || []).reduce((s, p) => s + (p.itens ? p.itens.length : 0), 0);
+  const nCat = listaCat.reduce((s, p) => s + (p.itens ? p.itens.length : 0), 0);
+
+  const subTabs = `
+    <div class="seg" style="margin-bottom:9px">
+      <button class="${S.subPonto === 'catalogo' ? 'on' : ''}" onclick="S.subPonto='catalogo';S.busca='';render()">${ico('plus', 12)}Catálogo</button>
+      <button class="${S.subPonto === 'lista' ? 'on' : ''}" onclick="S.subPonto='lista';S.busca='';render()">${ico('list', 12)}Inseridos (${nCat})</button>
+    </div>`;
+
+  if (S.subPonto === 'lista'){
+    const cards = listaCat.sort((a, b) => a.nome.localeCompare(b.nome)).map(p => `
+      <div class="card ponto preset" data-pid="${p.pid}" data-nome="${esc((p.nome + ' ' + p.itens.map(sigla).join(' ')).toLowerCase())}">
+        <div class="elev">${elevacao(p.itens)}</div>
+        <div class="pcorpo">
+          <div class="pcab"><h4>${esc(p.nome)}<small>X ${fmt(p.x)}m · Y ${fmt(p.y)}m</small></h4></div>
+          <div class="itens">${itensHtml(p.itens, 'e')}</div>
+        </div>
+        <div class="pacoes">
+          <button class="btn xs" onclick="sketchup.localizar(${p.pid})">${ico('target', 11)}Ver</button>
+          <button class="btn xs prim" onclick="aplicar(${p.pid})">${ico('check', 11)}Aplicar</button>
+          <button class="btn xs perigo" onclick="excluir(${p.pid})">${ico('trash', 11)}</button>
+        </div>
+      </div>`).join('');
+
+    return `
+      ${subTabs}
+      <div class="linha" style="margin:0 0 9px">
+        <button class="btn sm" style="flex:1" onclick="sketchup.atualizar()">${ico('refresh', 12)}Recarregar</button>
+        <button class="btn sm prim" style="flex:1.2" ${nTotal ? '' : 'disabled'} onclick="sketchup.exportarCsv()">${ico('download', 12)}Exportar CSV (${nTotal})</button>
+      </div>
+      ${listaCat.length ? `<div class="barra"><div class="busca">${ico('search')}<input id="busca" placeholder="Filtrar pontos inseridos..."></div></div><div class="grupo"><div class="grupo-grid">${cards}</div></div>`
+        : `<div class="vazio">${ico('wall', 26, 1.5)}<b>Nenhum ponto inserido ainda</b>Volte para "Catálogo", escolha um ponto e clique numa parede no 3D.</div>`}
+      <div id="semResultado" class="vazio" style="display:none">${ico('search', 22, 1.5)}<b>Nada encontrado</b></div>`;
+  }
+
   const tiposCat = Object.entries(S.tipos).filter(([, t]) => t.cat === cat);
   const grupos = {};
   S.bib.forEach((p, i) => {
@@ -666,36 +1272,34 @@ function telaBiblioteca(cat){
   const persItens = [{tipo: (tiposCat[0] || [''])[0], h: cat === 'eletrica' ? 1.1 : 0.6, dx: 0}];
 
   return `
-    ${guia('pontos', 'Como montar a planta de pontos', [['wall', '1. Imóvel', 'selecione o grupo e defina'], ['click', '2. Pontos', 'escolha e clique nas paredes'], ['folhas', '3. Caderno', 'gere planta com cotas e legenda']])}
+    ${subTabs}
     <div id="cardImovel">${cardImovelHtml(cat)}</div>
-    <div class="barra"><div class="busca">${ico('search')}<input id="busca" placeholder="Buscar (ex.: pia, tomada, TUE)"></div></div>
+    <div class="barra"><div class="busca">${ico('search')}<input id="busca" placeholder="Buscar ponto (ex.: pia, tomada, TUE)"></div></div>
     <div class="chips">
-      <button class="chip ${S.grupoAtivo === 'todos' ? 'on' : ''}" onclick="selecionarGrupo('todos')">Todos</button>
-      ${todosNomes.map(g => `<button class="chip ${S.grupoAtivo === g ? 'on' : ''}" onclick="selecionarGrupo('${esc(g)}')">${esc(g)} (${grupos[g].length})</button>`).join('')}
+      <button class="chip ${S.grupoAtivo === 'todos' ? 'on' : ''}" onclick="S.grupoAtivo='todos';render()">Todos</button>
+      ${todosNomes.map(g => `<button class="chip ${S.grupoAtivo === g ? 'on' : ''}" onclick="S.grupoAtivo='${esc(g)}';render()">${esc(g)} (${grupos[g].length})</button>`).join('')}
     </div>
-    <div class="legenda">${tiposCat.map(([k, t]) => `<span title="${esc(t.nome)}">${simbolo(k, 11)}<b>${esc(t.sigla)}</b>${esc(t.nome)}</span>`).join('')}</div>
     <details class="pers">
       <summary>${ico('plus', 13)}Criar ponto personalizado</summary>
       <div class="dentro">
-        <div class="preset" style="padding:0;border:0;gap:10px;display:flex;box-shadow:none" id="persCard">
+        <div class="preset" style="padding:0;border:0;gap:10px;display:flex;box-shadow:none">
           <div class="elev" id="persElev">${elevacao(persItens)}</div>
           <div style="flex:1;display:flex;flex-direction:column;gap:6px">
             <div class="campo"><span class="sub">Nome na etiqueta</span><input id="pNome" placeholder="${cat === 'eletrica' ? 'Ex.: Aquecedor 220V' : 'Ex.: Torneira jardim'}"></div>
             <div class="linha" style="margin:0">
-              <div class="campo" style="flex:1.6"><span class="sub">Tipo</span><select id="pTipo" onchange="previaPers()">${tiposCat.map(([k, t]) => `<option value="${k}">${esc(t.sigla)} · ${esc(t.nome)}</option>`).join('')}</select></div>
+              <div class="campo" style="flex:1.5"><span class="sub">Tipo</span><select id="pTipo" onchange="previaPers()">${tiposCat.map(([k, t]) => `<option value="${k}">${esc(t.sigla)} · ${esc(t.nome)}</option>`).join('')}</select></div>
               <div class="campo"><span class="sub">Altura (m)</span><input id="pAlt" value="${fmt(persItens[0].h)}" oninput="previaPers()"></div>
             </div>
             <div class="linha" style="margin:2px 0 0">
-              <button class="btn prim" style="flex:1" onclick="inserirPersonalizado('${cat}', false)">${ico('plus', 13)}Inserir</button>
-              <button class="btn" title="Salvar em Meus pontos para reutilizar sempre" onclick="inserirPersonalizado('${cat}', true)">${ico('save', 13)}Salvar</button>
+              <button class="btn prim sm" style="flex:1" onclick="inserirPersonalizado('${cat}', false)">${ico('plus', 12)}Inserir</button>
+              <button class="btn sm" onclick="inserirPersonalizado('${cat}', true)">${ico('save', 12)}Salvar</button>
             </div>
           </div>
         </div>
       </div>
     </details>
     ${nomes.map(g => `<div class="grupo"><div class="sec">${esc(g)}<span class="cont">${grupos[g].length}</span></div><div class="grupo-grid">${grupos[g].join('')}</div></div>`).join('')}
-    <div id="semResultado" class="vazio" style="display:none">${ico('search', 24, 1.5)}<b>Nada encontrado</b>Tente outro nome ou crie um ponto personalizado.</div>
-    <p class="nota">${ico('info', 13)}<span>Alturas medidas do piso acabado até o centro do ponto. Confira sempre com os fabricantes.</span></p>`;
+    <div id="semResultado" class="vazio" style="display:none">${ico('search', 24, 1.5)}<b>Nada encontrado</b>Tente outro nome ou crie um ponto personalizado.</div>`;
 }
 
 function filtrar(){
@@ -732,20 +1336,17 @@ function previaPers(){
   const h = num(document.getElementById('pAlt').value);
   document.getElementById('persElev').innerHTML = elevacao([{tipo: document.getElementById('pTipo').value, h: h ?? 0, dx: 0}]);
 }
-
 function inserir(i){
   const card = document.querySelector(`.preset[data-i="${i}"]`);
   const p = clone(S.bib[i]); p.itens = lerAlturas(card, p.itens, 'h');
   sketchup.inserir(JSON.stringify(p));
 }
-
 function salvarPadrao(i){
   const card = document.querySelector(`.preset[data-i="${i}"]`);
   S.bib[i].itens = lerAlturas(card, S.bib[i].itens, 'h');
   sketchup.salvarBiblioteca(JSON.stringify(S.bib));
   toast('Altura padrão salva!');
 }
-
 function removerPreset(i){
   const p = S.bib[i];
   if (!p || !confirm(`Remover "${p.nome}" da sua biblioteca?`)) return;
@@ -753,7 +1354,6 @@ function removerPreset(i){
   sketchup.salvarBiblioteca(JSON.stringify(S.bib));
   render();
 }
-
 function inserirPersonalizado(cat, salvarNaBib){
   const nome = document.getElementById('pNome').value.trim();
   const tipo = document.getElementById('pTipo').value;
@@ -765,342 +1365,24 @@ function inserirPersonalizado(cat, salvarNaBib){
     sketchup.salvarBiblioteca(JSON.stringify(S.bib));
     S.grupoAtivo = 'Meus pontos';
     render();
-    toast('Ponto salvo em Meus pontos!');
+    toast('Salvo em Meus pontos!');
   } else {
     sketchup.inserir(JSON.stringify(obj));
   }
 }
-
-// ================= lista (pontos no arquivo) =================
-function setFiltroLista(f){ S.filtroLista = S.filtroLista === f ? 'todos' : f; render(); }
-
-function telaProjeto(){
-  const el = S.pontos.filter(p => p.cat === 'eletrica'), hi = S.pontos.filter(p => p.cat !== 'eletrica');
-  const nItens = l => l.reduce((s, p) => s + p.itens.length, 0);
-  const bloco = (titulo, icone, l) => !l.length ? '' : `<div class="grupo"><div class="sec">${ico(icone, 12)}${titulo}<span class="cont">${l.length} conjunto(s)</span></div><div class="grupo-grid">` + l.sort((a, b) => a.nome.localeCompare(b.nome)).map(p => `
-    <div class="card ponto preset" data-pid="${p.pid}" data-nome="${esc((p.nome + ' ' + p.itens.map(sigla).join(' ')).toLowerCase())}">
-      <div class="elev">${elevacao(p.itens)}</div>
-      <div class="pcorpo">
-        <div class="pcab"><h4>${esc(p.nome)}<small>X ${fmt(p.x)}m · Y ${fmt(p.y)}m</small></h4></div>
-        <div class="itens">${itensHtml(p.itens, 'e')}</div>
-      </div>
-      <div class="pacoes">
-        <button class="btn sm" title="Mostrar no modelo" onclick="sketchup.localizar(${p.pid})">${ico('target', 12)}<span>Ver</span></button>
-        <button class="btn sm" title="Aplicar as alturas digitadas" onclick="aplicar(${p.pid})">${ico('check', 12)}<span>Aplicar</span></button>
-        <button class="btn sm perigo" title="Excluir do modelo" onclick="excluir(${p.pid})">${ico('trash', 12)}</button>
-      </div>
-    </div>`).join('') + '</div></div>';
-
-  const mostraEl = S.filtroLista === 'todos' || S.filtroLista === 'eletrica';
-  const mostraHi = S.filtroLista === 'todos' || S.filtroLista === 'hidraulica';
-
-  return `
-    <div class="resumo">
-      <button class="${S.filtroLista === 'eletrica' ? 'on' : ''}" onclick="setFiltroLista('eletrica')">
-        <span class="rico" style="background:#FEF6E4;color:#B7791F">${ico('raio', 17, 1.9)}</span>
-        <div><b>${nItens(el)}</b><span>elétricos</span></div>
-      </button>
-      <button class="${S.filtroLista === 'hidraulica' ? 'on' : ''}" onclick="setFiltroLista('hidraulica')">
-        <span class="rico" style="background:#EBF4FF;color:#2B6CB0">${ico('gota', 17, 1.9)}</span>
-        <div><b>${nItens(hi)}</b><span>hidráulicos</span></div>
-      </button>
-    </div>
-    <div class="linha" style="margin:0 0 8px">
-      <button class="btn" style="flex:1" onclick="sketchup.atualizar()">${ico('refresh', 13)}Atualizar</button>
-      <button class="btn prim" style="flex:1.2" onclick="sketchup.exportarCsv()">${ico('download', 13)}Exportar CSV</button>
-    </div>
-    ${S.pontos.length ? `<div class="barra"><div class="busca">${ico('search')}<input id="busca" placeholder="Filtrar pontos inseridos..."></div></div>` : ''}
-    ${S.pontos.length ? (mostraEl ? bloco('Elétrica', 'raio', el) : '') + (mostraHi ? bloco('Hidráulica', 'gota', hi) : '')
-      : `<div class="vazio" style="margin-top:8px">${ico('wall', 28, 1.4)}<b>Nenhum ponto neste arquivo</b>Vá na aba Elétrica ou Hidráulica, escolha um ponto e clique numa parede.</div>`}
-    <div id="semResultado" class="vazio" style="display:none">${ico('search', 22, 1.5)}<b>Nenhum ponto encontrado</b></div>`;
-}
-
 function aplicar(pid){
   const p = S.pontos.find(x => x.pid === pid); if (!p) return;
   const card = document.querySelector(`.ponto[data-pid="${pid}"]`);
   const itens = lerAlturas(card, p.itens, 'e').map(it => ({h: it.h}));
   sketchup.editar(JSON.stringify({pid, itens}));
+  toast('Alturas atualizadas!');
 }
-
 function excluir(pid){
   const p = S.pontos.find(x => x.pid === pid);
   if (p && confirm(`Excluir "${p.nome}" do modelo?`)) sketchup.excluir(pid);
 }
 
-// ================= marcenaria =================
-const FN_ICO = {
-  caixaria:'<rect x="4" y="4" width="16" height="16"/><path d="M4 12h16M12 4v16"/>',
-  porta_esq:'<rect x="5" y="3" width="14" height="18"/><path d="M19 3L5 12l14 9" stroke-dasharray="2 2"/>',
-  porta_dir:'<rect x="5" y="3" width="14" height="18"/><path d="M5 3l14 9-14 9" stroke-dasharray="2 2"/>',
-  basculante:'<rect x="3" y="6" width="18" height="12"/><path d="M3 18l9-12 9 12" stroke-dasharray="2 2"/>',
-  correr:'<rect x="3" y="5" width="18" height="14"/><path d="M7 12h10M7 12l2.5-2M7 12l2.5 2M17 12l-2.5-2M17 12l-2.5 2"/>',
-  gaveta:'<rect x="3" y="8" width="18" height="8"/><path d="M9 12h6"/>',
-  gavetao:'<rect x="3" y="5" width="18" height="14"/><path d="M9 9h6"/>',
-  prateleira:'<path d="M4 4v16M20 4v16M4 12h16"/>',
-  fundo:'<rect x="4" y="4" width="16" height="16"/><path d="M4 10l6-6M4 16l12-12M8 20l12-12M14 20l6-6"/>',
-  tamponamento:'<rect x="4" y="4" width="16" height="16"/><path d="M7 4v16"/>',
-  painel:'<rect x="3" y="4" width="18" height="16"/><path d="M7 4v16M11 4v16M15 4v16M19 4v16"/>',
-  ignorar:I.eyeoff,
-  limpar:'<path d="M6 6l12 12M18 6L6 18"/>'
-};
-const fnIco = n => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${FN_ICO[n]}</svg>`;
-const ROT_FN = {caixaria:'Caixaria', porta_esq:'Porta (dobr. esq.)', porta_dir:'Porta (dobr. dir.)', basculante:'Basculante', correr:'Porta de correr', gaveta:'Gaveta', gavetao:'Gavetão', prateleira:'Prateleira', fundo:'Fundo', tamponamento:'Tamponamento', painel:'Painel / Ripado'};
-const DICA_FN = {
-  caixaria:'Laterais, base e tampo da caixa do móvel',
-  porta_esq:'Porta de abrir com dobradiças à esquerda (olhando de frente)',
-  porta_dir:'Porta de abrir com dobradiças à direita (olhando de frente)',
-  basculante:'Porta que abre para cima',
-  correr:'Porta que desliza na horizontal',
-  gaveta:'Frente de gaveta comum',
-  gavetao:'Frente de gaveta alta',
-  prateleira:'Prateleira interna',
-  fundo:'Painel de fundo do móvel',
-  tamponamento:'Peça de acabamento lateral ou superior',
-  painel:'Painel de TV, cabeceira ou ripado',
-  ignorar:'TV, plantas, quadros, puxadores ou objetos que não devem entrar em cotas/legendas'
-};
-const FRENTES = [['-y','Frente para -Y (padrão SketchUp)'],['+y','Frente para +Y'],['-x','Frente para -X'],['+x','Frente para +X']];
-const FN_BOL = {
-  caixaria:['120,113,100','C'], porta_esq:['37,99,235','P'], porta_dir:['124,58,237','P'],
-  basculante:['13,148,136','B'], correr:['22,163,74','CR'], gaveta:['234,88,12','G'],
-  gavetao:['180,83,9','GV'], prateleira:['202,138,4','PR'], fundo:['100,116,139','F'],
-  tamponamento:['190,24,93','T'], painel:['146,98,58','PN']
-};
-const bol = k => k && FN_BOL[k] ? `<span class="bol" style="background:rgb(${FN_BOL[k][0]})">${FN_BOL[k][1]}</span>` : '<span class="bol vazia"></span>';
-
-function cartaoBolinhas(s, mv){
-  if (S.bolinhasOk === false) return `<div class="card"><div class="aviso" style="margin:0">${ico('info', 13)}<span>As bolinhas no modelo precisam do SketchUp 2023 ou mais novo.</span></div></div>`;
-  const b = S.bolinhas || {ligado:true, nomes:true, sem_marca:true};
-  const c = s.contagem || {};
-  const total = Object.values(c).reduce((a, n) => a + n, 0);
-  const marcadas = total - (c[''] || 0);
-  const linha = (k, nome) => {
-    const n = c[k || ''] || 0;
-    return `<div class="leg-it ${n ? '' : 'zero'}">${bol(k)}<span class="nm">${nome}</span><span class="qt">${n} peça${n === 1 ? '' : 's'}</span>
-      ${n && mv ? `<button class="btn sm" title="Selecionar estas peças no modelo" onclick="sketchup.selecionarFuncao('${k || ''}')">Selecionar</button>` : '<span style="width:68px"></span>'}</div>`;
-  };
-  const ck = (k, t) => `<label><input type="checkbox" ${b[k] ? 'checked' : ''} onchange="mudarBolinhas('${k}', this.checked)">${t}</label>`;
-  return `
-    <div class="card">
-      <label class="chave"><input type="checkbox" ${b.ligado ? 'checked' : ''} onchange="mudarBolinhas('ligado', this.checked)"><span class="trilho2"></span>
-        <span><b style="font-weight:700">Bolinhas no modelo</b><small class="sub" style="display:block">Mostra em cada peça o que ela é e o lado das dobradiças</small></span></label>
-      ${b.ligado ? `<div class="subops">${ck('nomes', 'Nomes ao lado')}${ck('sem_marca', 'Peças sem marcação')}</div>` : ''}
-      <div class="sec" style="margin:10px 2px 2px">${mv ? 'Peças deste móvel' : 'Peças de todos os móveis'}<span class="cont">${total ? `${marcadas} de ${total} marcadas` : ''}</span></div>
-      ${total ? `<div style="height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 2px 2px"><div style="height:100%;width:${Math.round(marcadas / total * 100)}%;background:var(--ok)"></div></div>` : ''}
-      <div class="leg">
-        ${Object.keys(ROT_FN).map(k => linha(k, ROT_FN[k])).join('')}
-        ${linha('', 'Sem marcação')}
-      </div>
-    </div>`;
-}
-function mudarBolinhas(k, v){
-  S.bolinhas = Object.assign({ligado:true, nomes:true, sem_marca:true}, S.bolinhas, {[k]: v});
-  sketchup.bolinhasCfg(JSON.stringify(S.bolinhas));
-  render();
-}
-
-function receberSelecao(s){
-  const mudouMovel = (S.selecao.movel && S.selecao.movel.pid) !== (s.movel && s.movel.pid);
-  S.selecao = s;
-  if (mudouMovel) S.mats = null;
-  renderAbas();
-  if (S.aba === 'marcenaria') render();
-  else if (S.aba === 'caderno') atualizarAlvoCaderno();
-  else if (S.aba === 'eletrica' || S.aba === 'hidraulica'){
-    const el = document.getElementById('cardImovel');
-    if (el) el.innerHTML = cardImovelHtml(S.aba);
-  }
-}
-function receberMateriais(l){ S.mats = l; if (S.aba === 'marcenaria') render(); }
-
-function desenhoFrente(f){
-  const seta = {'-y':[30,44,30,54], '+y':[30,16,30,6], '-x':[18,30,6,30], '+x':[42,30,54,30]}[f] || [30,44,30,54];
-  const [x1,y1,x2,y2] = seta, ang = Math.atan2(y2 - y1, x2 - x1);
-  const p = (a) => `${x2 - 6 * Math.cos(ang + a)},${y2 - 6 * Math.sin(ang + a)}`;
-  return `<svg width="58" height="58" viewBox="0 0 60 60">
-    <rect x="18" y="16" width="24" height="28" fill="rgba(146,98,58,.12)" stroke="#92623A" stroke-width="1.4" rx="2"/>
-    <text x="30" y="33" font-size="6.5" text-anchor="middle" fill="#754E2E" font-weight="600">móvel</text>
-    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#C53030" stroke-width="2"/>
-    <polygon points="${x2},${y2} ${p(0.5)} ${p(-0.5)}" fill="#C53030"/>
-  </svg>`;
-}
-function trocarFrente(){ const s = document.getElementById('mvFrente'); document.getElementById('mvFrenteDes').innerHTML = desenhoFrente(s.value); }
-
-function etapa(n, estado, titulo, explica, corpo, ultima){
-  return `<div class="etapa ${estado}"><div class="trilho"><span class="num">${estado === 'feita' ? ico('check', 12, 3) : n}</span>${ultima ? '' : '<span class="fio"></span>'}</div>
-    <div class="conteudo"><div class="titulo">${titulo}</div><div class="explica">${explica}</div>${corpo}</div></div>`;
-}
-
-function limparMovel(pid, desmarcar){
-  const mv = (S.selecao.moveis || []).find(m => m.pid === pid) || S.selecao.movel;
-  const nome = mv ? mv.nome : 'este móvel';
-  const msg = desmarcar
-    ? `Limpar gerados, cenas e desmarcar o móvel "${nome}"?`
-    : `Limpar cotas, legendas, simbologia, cortes e cenas do móvel "${nome}"?\n\nAs peças marcadas serão mantidas.`;
-  if (!confirm(msg)) return;
-  sketchup.limparMovel(JSON.stringify({pid, desmarcar: !!desmarcar}));
-}
-
-S.modoMarcar = 'pincel';
-S.pincelAtivo = null;
-S.vistaSel = null; // { fi, cena }
-
-function setModoMarcar(modo){
-  S.modoMarcar = modo;
-  if (modo !== 'pincel' && S.pincelAtivo){
-    S.pincelAtivo = null;
-    sketchup.sairFerramenta();
-  }
-  render();
-}
-
-function clicarFuncao(k){
-  if (S.modoMarcar === 'pincel'){
-    if (S.pincelAtivo === k){
-      S.pincelAtivo = null;
-      sketchup.sairFerramenta();
-    } else {
-      S.pincelAtivo = k;
-      sketchup.pincelMarcar(k);
-    }
-    render();
-  } else {
-    sketchup.marcar(k);
-  }
-}
-
-function telaMarcenaria(){
-  const s = S.selecao, mv = s.movel, moveis = s.moveis || [];
-  const optsFrente = sel => FRENTES.map(([v,t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
-  const blocoFrente = (sel, pid) => `<div class="frente"><span style="text-align:center"><span id="mvFrenteDes">${desenhoFrente(sel)}</span><span class="sub" style="display:block;font-size:10px">vista de cima</span></span>
-    <div class="campo"><span class="sub">Lado da frente</span><select id="mvFrente" onchange="trocarFrente()">${optsFrente(sel)}</select>
-    <button class="btn sm" style="margin-top:4px" onclick="sketchup.definirFrente3d('${pid || ''}')" title="Clique na face frontal do móvel no 3D para detectar automaticamente">${ico('click', 12)}Detectar clicando no 3D</button></div></div>`;
-
-  const listaMoveis = moveis.length ? `
-    <div class="card">
-      <div class="pcab"><h4>Móveis neste arquivo</h4><span class="sub">${moveis.length} definido(s)</span></div>
-      ${moveis.map(m => `
-        <div class="movel-item ${mv && mv.pid === m.pid ? 'sel' : ''}">
-          <div class="info">
-            <b>${esc(m.nome)}</b>
-            <small>${m.cenas ? `${m.cenas} cenas` : 'Sem cenas'}${m.gerados ? ' · com executivo' : ''}</small>
-          </div>
-          <button class="btn sm" title="Selecionar e focar no SketchUp" onclick="sketchup.localizarMovel(${m.pid})">${ico('target', 12)}Ver</button>
-          ${(m.gerados || m.cenas > 0) ? `<button class="btn sm perigo" title="Limpar cotas, legendas e cenas deste móvel" onclick="limparMovel(${m.pid}, false)">${ico('broom', 12)}</button>` : ''}
-        </div>`).join('')}
-    </div>` : '';
-
-  let movel;
-  if (mv) movel = `
-    <div class="card">
-      <div class="status ok">${ico('check', 13, 2.4)}Móvel selecionado: <b>${esc(mv.nome)}</b></div>
-      <div class="campo" style="margin-top:8px"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(mv.nome)}"></div>
-      ${blocoFrente(mv.frente, mv.pid)}
-      <label class="chk"><input type="checkbox" id="mvInv" ${mv.inverter ? 'checked' : ''}><span>Inverter lado do corte lateral<small>Use se o corte cortar pelo lado errado</small></span></label>
-      <div class="linha">
-        <button class="btn" style="flex:1" onclick="configMovel()">${ico('save', 13)}Salvar alterações</button>
-        <button class="btn perigo" title="Limpar e remover definição deste móvel" onclick="limparMovel(${mv.pid}, true)">${ico('trash', 13)}</button>
-      </div>
-    </div>`;
-  else if (s.pode_definir) movel = `
-    <div class="card">
-      <div class="campo"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(s.nome_sugerido || '')}" placeholder="Ex.: Painel TV"></div>
-      ${blocoFrente('-y', '')}
-      <button class="btn prim larga" style="margin-top:8px" onclick="definirMovel()">${ico('check', 13)}Definir este grupo como móvel</button>
-    </div>`;
-  else movel = `
-    <div class="card">
-      <button class="btn prim larga" onclick="sketchup.definirFrente3d('')">${ico('click', 14)}Definir móvel clicando na frente (3D)</button>
-      <div class="sub" style="margin-top:6px;text-align:center">Ou clique uma vez no grupo do móvel no SketchUp para nomear aqui.</div>
-    </div>`;
-
-  const modoPincel = S.modoMarcar === 'pincel';
-  const podeMarcar = modoPincel ? (moveis.length > 0) : (s.n > 0);
-  const classeFn = k => {
-    if (modoPincel && S.pincelAtivo === k) return 'pincel-ativo';
-    if (!modoPincel && s.funcoes.includes(k)) return 'on';
-    return '';
-  };
-  const botoes = Object.keys(ROT_FN).map(k => `
-    <button class="fn ${classeFn(k)}" title="${esc(DICA_FN[k])}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('${k}')">${fnIco(k)}${ROT_FN[k]}${bol(k)}</button>`).join('')
-    + `<button class="fn ignorar ${classeFn('ignorar')}" title="${esc(DICA_FN.ignorar)}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('ignorar')">${fnIco('ignorar')}Ignorar (TV, decoração, puxadores)</button>`
-    + `<button class="fn limpar ${classeFn('limpar')}" title="Tira a marcação das peças" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('limpar')">${fnIco('limpar')}Limpar marcação</button>`;
-
-  let mats = '';
-  if (S.mats) mats = S.mats.length ? `<div class="sub" style="margin-top:8px">Desmarque o que não deve sair nas legendas:</div>` + S.mats.map((m,i) => `
-    <div class="mat ${m.ativo === false ? 'off' : ''}" id="matRow${i}">
-      <input type="checkbox" data-mat-on="${i}" ${m.ativo !== false ? 'checked' : ''} onchange="document.getElementById('matRow${i}').classList.toggle('off', !this.checked)">
-      <span class="sw" style="background:rgb(${m.cor.join(',')})"></span>
-      <div class="campo"><span class="sub">${esc(m.exibicao)}${m.esps.length ? ' · ' + m.esps.join(' / ') + ' mm' : ''} (${m.qtd})</span>
-        <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Guararapes Freijó 18mm"></div>
-    </div>`).join('') + `<button class="btn" style="margin-top:8px" onclick="salvarMateriais(this)">${ico('save', 13)}Salvar materiais e seleção</button>`
-    : '<div class="sub" style="margin-top:6px">Nenhum material encontrado nas peças marcadas.</div>';
-
-  const chk = (k, t, d) => `<label class="chk"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked"><span>${t}<small>${d}</small></span></label>`;
-  const e1 = mv ? 'feita' : 'atual', e2 = mv ? 'atual' : '';
-
-  return `
-    ${guia('marcenaria', 'Como gerar o executivo rápido', [['click', '1. Defina', 'clicando na frente no 3D'], ['armario', '2. Pincel 3D', 'clique direto nas peças'], ['folhas', '3. Gere', 'cotas, legendas e cenas']])}
-    ${listaMoveis}
-    ${etapa(1, e1, 'Definir o móvel', 'Clique direto na frente do móvel no 3D ou selecione o grupo.', movel)}
-    ${etapa(2, e2, 'Colocar o que é cada peça', 'Escolha o tipo abaixo e clique direto nas peças no 3D — sem precisar dar duplo clique!', `
-      <div class="card">
-        <div class="seg">
-          <button class="${modoPincel ? 'on' : ''}" onclick="setModoMarcar('pincel')">${ico('click', 12)}Pincel 3D (clique direto)</button>
-          <button class="${!modoPincel ? 'on' : ''}" onclick="setModoMarcar('selecao')">${ico('target', 12)}Por seleção (${s.n})</button>
-        </div>
-        <div class="status ${podeMarcar ? 'ok' : ''}">
-          ${modoPincel
-            ? (moveis.length
-                ? (S.pincelAtivo ? `${ico('click', 13)}Pincel ativo: clique direto no modelo (Esc para parar)` : `${ico('check', 13)}Escolha um tipo abaixo e clique direto nas peças no 3D`)
-                : `${ico('info', 13)}Defina um móvel na etapa 1 para usar o pincel`)
-            : (s.n > 0 ? `${ico('check', 13)}${s.n} peça(s) selecionada(s): clique no tipo` : `${ico('click', 13)}Entre no móvel e selecione peças no SketchUp`)}
-        </div>
-        <div class="grade">${botoes}</div>
-        <div class="aviso">${ico('info', 13)}<span>No <b>Pincel 3D</b>, clicar em um objeto com <b>Ignorar</b> ignora o bloco inteiro (planta, TV, aparelho). Segure <b>Shift</b> para inverter peça/bloco.</span></div>
-      </div>
-      ${cartaoBolinhas(s, mv)}`)}
-    ${etapa(3, '', 'Materiais das legendas', 'Renomeie os materiais e desmarque acessórios/decoração que não devem aparecer nas legendas.', `
-      <div class="card">
-        <button class="btn" onclick="sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas}))">${ico('refresh', 13)}Ler materiais do móvel</button>
-        ${mats}
-      </div>`)}
-    ${etapa(4, '', 'Gerar o executivo', 'Cria as cenas no SketchUp mantendo sua tela de trabalho limpa.', `
-      <div class="card">
-        ${chk('so_marcadas', 'Legendas só de peças marcadas', 'Cotas e cenas sempre pegam o móvel inteiro; só as legendas filtram pelas peças marcadas')}
-        ${chk('cenas', 'Cenas do móvel', 'Planta, vista frontal, sem portas, corte lateral e perspectiva')}
-        ${chk('cotas', 'Cotas automáticas', 'Medidas gerais e das peças (sem micro-cotas de folga)')}
-        ${chk('simbologia', 'Simbologia de abertura', 'Traços de dobradiça, basculante e porta de correr')}
-        ${chk('legendas', 'Legendas de material', 'Agrupadas e usando os nomes da etapa 3')}
-        <div class="linha" style="margin-top:8px">
-          <button class="btn prim" style="flex:1.4" ${mv ? '' : 'disabled'} onclick="sketchup.gerar(JSON.stringify(S.ger))">${ico('check', 13)}Gerar executivo</button>
-          ${mv && (mv.gerados || mv.cenas > 0) ? `<button class="btn perigo" title="Limpar gerados e cenas deste móvel" onclick="limparMovel(${mv.pid}, false)">${ico('broom', 13)}Limpar</button>` : ''}
-        </div>
-        <div class="sub" style="margin-top:6px">${mv ? 'Ao gerar de novo, os itens anteriores deste móvel são substituídos.' : 'Selecione ou defina um móvel na etapa 1.'}</div>
-      </div>`, true)}`;
-}
-
-function definirMovel(){
-  sketchup.definirMovel(JSON.stringify({nome: document.getElementById('mvNome').value, frente: document.getElementById('mvFrente').value}));
-}
-function configMovel(){
-  sketchup.configMovel(JSON.stringify({nome: document.getElementById('mvNome').value, frente: document.getElementById('mvFrente').value, inverter: document.getElementById('mvInv').checked}));
-}
-function salvarMateriais(btn){
-  const desc = {}, ocultos = [];
-  document.querySelectorAll('input[data-mat]').forEach(inp => {
-    const i = +inp.dataset.mat, m = S.mats[i];
-    m.desc = inp.value;
-    desc[m.nome] = inp.value;
-    const cb = document.querySelector(`input[data-mat-on="${i}"]`);
-    m.ativo = cb ? cb.checked : true;
-    if (!m.ativo) ocultos.push(m.nome);
-  });
-  sketchup.salvarMateriais(JSON.stringify({desc, ocultos}));
-  toast('Materiais salvos!');
-}
-
-// ================= caderno =================
+// ================= CADERNO (LAYOUT) =================
 const LAYOUT_VER = 4;
 function layoutCustom(){
   S.prancha = S.prancha || {};
@@ -1109,19 +1391,8 @@ function layoutCustom(){
   }
   return S.prancha.layout_custom;
 }
-
-function salvarCustom(){
-  const lc = layoutCustom();
-  lc._v = LAYOUT_VER;
-  sketchup.salvarLayoutCustom(JSON.stringify(lc));
-}
-
-function limparCustomAoMudar(){
-  S.prancha = S.prancha || {};
-  S.prancha.layout_custom = { _v: LAYOUT_VER };
-  S.vistaSel = null;
-  salvarCustom();
-}
+function salvarCustom(){ const lc = layoutCustom(); lc._v = LAYOUT_VER; sketchup.salvarLayoutCustom(JSON.stringify(lc)); }
+function limparCustomAoMudar(){ S.prancha = S.prancha || {}; S.prancha.layout_custom = { _v: LAYOUT_VER }; S.vistaSel = null; salvarCustom(); }
 
 function lerCaderno(){
   const g = id => document.getElementById(id);
@@ -1134,93 +1405,51 @@ function lerCaderno(){
   };
   return JSON.stringify(S.prancha);
 }
-
-function receberPrevia(p){
-  S.previa = p;
-  if (S.aba === 'caderno') render();
-}
-
+function receberPrevia(p){ S.previa = p; if (S.aba === 'caderno') render(); }
 function textoAlvo(){
   const a = (S.selecao && S.selecao.alvo) || {todos:true, qtd:0, nomes:[]};
-  return a.todos ? 'Nada selecionado: entram todos os móveis do arquivo.'
-    : a.qtd ? `Só os selecionados: ${a.nomes.map(esc).join(', ')}` : 'A seleção não contém móveis definidos.';
+  return a.todos ? 'Entram todos os móveis do arquivo'
+    : a.qtd ? `Só selecionados: ${a.nomes.map(esc).join(', ')}` : 'Seleção sem móveis definidos';
 }
-function atualizarAlvoCaderno(){
-  const el = document.getElementById('cadernoAlvo');
-  if (el) el.innerHTML = textoAlvo();
-}
+function atualizarAlvoCaderno(){ const el = document.getElementById('cadernoAlvo'); if (el) el.innerHTML = textoAlvo(); }
 
 function gravarVistaCustom(fi, v){
   const lc = layoutCustom();
-  lc[`${fi}|${v.cena}`] = {
-    x: Math.round(v.x * 10) / 10,
-    y: Math.round(v.y * 10) / 10,
-    w: Math.round(v.w * 10) / 10,
-    h: Math.round(v.h * 10) / 10,
-    escala: v.escala || null,
-    oculta: !!v.oculta
-  };
+  lc[`${fi}|${v.cena}`] = { x: Math.round(v.x * 10) / 10, y: Math.round(v.y * 10) / 10, w: Math.round(v.w * 10) / 10, h: Math.round(v.h * 10) / 10, escala: v.escala || null, oculta: !!v.oculta };
   salvarCustom();
 }
-
-function mudarEscalaVista(fi, vi, novaEsc){
-  const f = S.previa && S.previa.folhas[fi]; if (!f) return;
-  const v = f.vistas[vi]; if (!v || v.persp) return;
-  const escAnt = v.escala || 25;
-  const n = parseInt(novaEsc, 10); if (!n || n <= 0) return;
-  const fator = escAnt / n;
-  v.w = Math.max(24, Math.round(v.w * fator * 10) / 10);
-  v.h = Math.max(18, Math.round(v.h * fator * 10) / 10);
-  v.escala = n;
-  limitarVistaNaFolha(v, S.previa);
-  gravarVistaCustom(fi, v);
-  render();
-}
-
-function redimensionarVista(fi, vi, fator){
-  const f = S.previa && S.previa.folhas[fi]; if (!f) return;
-  const v = f.vistas[vi]; if (!v) return;
-  v.w = Math.max(30, Math.round(v.w * fator * 10) / 10);
-  v.h = Math.max(24, Math.round(v.h * fator * 10) / 10);
-  limitarVistaNaFolha(v, S.previa);
-  gravarVistaCustom(fi, v);
-  render();
-}
-
-function alternarOcultaVista(fi, vi, oculta){
-  const f = S.previa && S.previa.folhas[fi]; if (!f) return;
-  const v = f.vistas[vi]; if (!v) return;
-  v.oculta = !!oculta;
-  if (oculta && S.vistaSel && S.vistaSel.fi === fi && S.vistaSel.vi === vi) S.vistaSel = null;
-  gravarVistaCustom(fi, v);
-  render();
-}
-
 function limitarVistaNaFolha(v, p){
   const aw = p.aw || (p.fw - 2 * p.margem - 8);
   const ah = p.ah || (p.fh - 2 * p.margem - (p.cabecalho || 16) - (p.rodape || 15) - 6);
-  v.w = Math.min(v.w, aw);
-  v.h = Math.min(v.h, ah - 9);
-  v.x = Math.max(0, Math.min(aw - v.w, v.x));
-  v.y = Math.max(0, Math.min(ah - v.h - 8, v.y));
+  v.w = Math.min(v.w, aw); v.h = Math.min(v.h, ah - 9);
+  v.x = Math.max(0, Math.min(aw - v.w, v.x)); v.y = Math.max(0, Math.min(ah - v.h - 8, v.y));
 }
-
+function mudarEscalaVista(fi, vi, novaEsc){
+  const f = S.previa && S.previa.folhas[fi], v = f && f.vistas[vi]; if (!v || v.persp) return;
+  const n = parseInt(novaEsc, 10); if (!n || n <= 0) return;
+  const fator = (v.escala || 25) / n;
+  v.w = Math.max(24, Math.round(v.w * fator * 10) / 10); v.h = Math.max(18, Math.round(v.h * fator * 10) / 10); v.escala = n;
+  limitarVistaNaFolha(v, S.previa); gravarVistaCustom(fi, v); render();
+}
+function redimensionarVista(fi, vi, fator){
+  const f = S.previa && S.previa.folhas[fi], v = f && f.vistas[vi]; if (!v) return;
+  v.w = Math.max(30, Math.round(v.w * fator * 10) / 10); v.h = Math.max(24, Math.round(v.h * fator * 10) / 10);
+  limitarVistaNaFolha(v, S.previa); gravarVistaCustom(fi, v); render();
+}
+function alternarOcultaVista(fi, vi, oculta){
+  const f = S.previa && S.previa.folhas[fi], v = f && f.vistas[vi]; if (!v) return;
+  v.oculta = !!oculta;
+  if (oculta && S.vistaSel && S.vistaSel.fi === fi && S.vistaSel.vi === vi) S.vistaSel = null;
+  gravarVistaCustom(fi, v); render();
+}
 function autoOrganizarFolha(fi){
   const p = S.previa, f = p && p.folhas[fi]; if (!f) return;
-  const aw = p.aw || (p.fw - 2 * p.margem - 8);
-  const ah = p.ah || (p.fh - 2 * p.margem - (p.cabecalho || 16) - (p.rodape || 15) - 6);
-  const gap = 8, tt = (f.secoes && f.secoes.length) ? 8 : 0;
-  const vis = f.vistas.filter(v => !v.oculta);
-  // Agrupa em linhas pelo tamanho atual
-  const linhas = [];
-  let atual = [], larg = 0;
+  const aw = p.aw || (p.fw - 2 * p.margem - 8), ah = p.ah || (p.fh - 2 * p.margem - (p.cabecalho || 16) - (p.rodape || 15) - 6);
+  const gap = 8, tt = (f.secoes && f.secoes.length) ? 8 : 0, vis = f.vistas.filter(v => !v.oculta);
+  const linhas = []; let atual = [], larg = 0;
   vis.forEach(v => {
-    if (atual.length && larg + gap + v.w > aw){
-      linhas.push(atual);
-      atual = [v]; larg = v.w;
-    } else {
-      atual.push(v); larg += (atual.length > 1 ? gap : 0) + v.w;
-    }
+    if (atual.length && larg + gap + v.w > aw){ linhas.push(atual); atual = [v]; larg = v.w; }
+    else { atual.push(v); larg += (atual.length > 1 ? gap : 0) + v.w; }
   });
   if (atual.length) linhas.push(atual);
   const alts = linhas.map(l => Math.max(...l.map(v => v.h + 9)));
@@ -1228,117 +1457,80 @@ function autoOrganizarFolha(fi){
   const sobraV = Math.max(0, (ah - tt) - totalH);
   let y = tt + Math.min(sobraV * 0.35, 12);
   const gapV = gap + (linhas.length > 1 ? Math.min(sobraV * 0.35 / (linhas.length - 1), 16) : 0);
-
   linhas.forEach((l, li) => {
-    const somaW = l.reduce((a, v) => a + v.w, 0);
-    const sobraW = Math.max(0, aw - somaW);
-    let esp = l.length > 1 ? Math.min((sobraW * 0.72) / (l.length - 1), 26) : 0;
-    const largBloco = somaW + esp * Math.max(0, l.length - 1);
-    let x = Math.max(0, (aw - largBloco) / 2);
+    const somaW = l.reduce((a, v) => a + v.w, 0), sobraW = Math.max(0, aw - somaW);
+    const esp = l.length > 1 ? Math.min((sobraW * 0.72) / (l.length - 1), 26) : 0;
+    let x = Math.max(0, (aw - (somaW + esp * Math.max(0, l.length - 1))) / 2);
     const maxH = Math.max(...l.map(v => v.h));
-    l.forEach(v => {
-      v.x = Math.round(x * 10) / 10;
-      v.y = Math.round((y + (maxH - v.h) / 2) * 10) / 10;
-      limitarVistaNaFolha(v, p);
-      gravarVistaCustom(fi, v);
-      x += v.w + esp;
-    });
+    l.forEach(v => { v.x = Math.round(x * 10) / 10; v.y = Math.round((y + (maxH - v.h) / 2) * 10) / 10; limitarVistaNaFolha(v, p); gravarVistaCustom(fi, v); x += v.w + esp; });
     y += alts[li] + gapV;
   });
-  render();
-  toast('Folha reorganizada!');
+  render(); toast('Folha reorganizada!');
 }
-
 function restaurarFolha(fi){
-  const lc = layoutCustom();
-  Object.keys(lc).forEach(k => { if (k.startsWith(`${fi}|`)) delete lc[k]; });
-  S.vistaSel = null;
-  salvarCustom();
-  sketchup.previa(lerCaderno());
+  const lc = layoutCustom(); Object.keys(lc).forEach(k => { if (k.startsWith(`${fi}|`)) delete lc[k]; });
+  S.vistaSel = null; salvarCustom(); sketchup.previa(lerCaderno());
 }
 
-// Drag & Drop + Resize interativo nas vistas do SVG
 let DRAG = null;
 function svgPonto(svg, ev){
-  const r = svg.getBoundingClientRect();
-  const vb = svg.viewBox.baseVal;
+  const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
   return { x: (ev.clientX - r.left) / r.width * vb.width, y: (ev.clientY - r.top) / r.height * vb.height };
 }
-
 function iniciarArrasteVista(ev, fi, vi, modo){
   if (ev.button !== 0) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  const svg = ev.currentTarget.closest('svg');
-  const f = S.previa && S.previa.folhas[fi];
-  const v = f && f.vistas[vi];
+  ev.preventDefault(); ev.stopPropagation();
+  const svg = ev.currentTarget.closest('svg'), f = S.previa && S.previa.folhas[fi], v = f && f.vistas[vi];
   if (!svg || !v) return;
   const pt = svgPonto(svg, ev);
   DRAG = { svg, fi, vi, v, modo, x0: pt.x, y0: pt.y, vx0: v.x, vy0: v.y, vw0: v.w, vh0: v.h, moveu: false };
 }
-
 document.addEventListener('pointermove', ev => {
   if (!DRAG) return;
-  const pt = svgPonto(DRAG.svg, ev);
-  const dx = pt.x - DRAG.x0, dy = pt.y - DRAG.y0;
+  const pt = svgPonto(DRAG.svg, ev), dx = pt.x - DRAG.x0, dy = pt.y - DRAG.y0;
   if (Math.abs(dx) > 1.2 || Math.abs(dy) > 1.2) DRAG.moveu = true;
   if (!DRAG.moveu) return;
-  const p = S.previa, v = DRAG.v;
-  const snap = n => Math.round(n / 2) * 2;
+  const p = S.previa, v = DRAG.v, snap = n => Math.round(n / 2) * 2;
   if (DRAG.modo === 'resize'){
-    const prop = DRAG.vh0 / Math.max(DRAG.vw0, 1);
-    const nw = Math.max(30, snap(DRAG.vw0 + dx));
-    v.w = nw;
-    v.h = Math.max(20, Math.round(nw * prop));
-  } else {
-    v.x = snap(DRAG.vx0 + dx);
-    v.y = snap(DRAG.vy0 + dy);
-  }
+    const prop = DRAG.vh0 / Math.max(DRAG.vw0, 1), nw = Math.max(30, snap(DRAG.vw0 + dx));
+    v.w = nw; v.h = Math.max(20, Math.round(nw * prop));
+  } else { v.x = snap(DRAG.vx0 + dx); v.y = snap(DRAG.vy0 + dy); }
   limitarVistaNaFolha(v, p);
   if (DRAG.modo === 'move'){
     const g = DRAG.svg.querySelector(`g.vista[data-vi="${DRAG.vi}"]`);
     if (g) g.setAttribute('transform', `translate(${v.x - DRAG.vx0}, ${v.y - DRAG.vy0})`);
   } else {
-    render();
-    DRAG.svg = document.querySelectorAll('.folha-svg')[DRAG.fi] || DRAG.svg;
+    render(); DRAG.svg = document.querySelectorAll('.folha-svg')[DRAG.fi] || DRAG.svg;
   }
 });
-
 document.addEventListener('pointerup', () => {
   if (!DRAG) return;
-  const d = DRAG;
-  DRAG = null;
-  S.vistaSel = { fi: d.fi, vi: d.vi };
+  const d = DRAG; DRAG = null; S.vistaSel = { fi: d.fi, vi: d.vi };
   if (d.moveu) gravarVistaCustom(d.fi, d.v);
   render();
 });
 
 function miniatura(f, i, p){
-  const m = p.margem, x0 = m + 4, y0 = m + (p.cabecalho || 16) + 2, rod = p.rodape || 15, fw = p.fw, fh = p.fh;
+  const m = p.margem, cab = p.cabecalho || 16, x0 = m + 4, y0 = m + cab + 2, rod = p.rodape || 15, fw = p.fw, fh = p.fh;
   const thumbs = p.thumbs || {};
   const visiveis = f.vistas.map((v, vi) => ({v, vi})).filter(o => !o.v.oculta);
   const ocultas = f.vistas.map((v, vi) => ({v, vi})).filter(o => o.v.oculta);
   const temCustom = Object.keys(layoutCustom()).some(k => k.startsWith(`${i}|`));
 
   const caixas = visiveis.map(({v, vi}) => {
-    const x = x0 + v.x, y = y0 + v.y;
-    const sel = S.vistaSel && S.vistaSel.fi === i && S.vistaSel.vi === vi;
+    const x = x0 + v.x, y = y0 + v.y, sel = S.vistaSel && S.vistaSel.fi === i && S.vistaSel.vi === vi;
     const ch = v.persp ? `<rect x="${x}" y="${y}" width="36" height="${v.h}" fill="#fff" stroke="#C9B9A6" stroke-width="0.5" stroke-dasharray="2 2"/>
       <text x="${x + 18}" y="${y + v.h / 2}" font-size="5" text-anchor="middle" fill="#6B655D">chamadas</text>` : '';
-    const vx = v.persp ? x + 40 : x, vw = Math.max(12, v.persp ? v.w - 40 : v.w);
-    const img = thumbs[v.cena];
+    const vx = v.persp ? x + 40 : x, vw = Math.max(12, v.persp ? v.w - 40 : v.w), img = thumbs[v.cena];
     const conteudoImg = img
       ? `<image href="${img}" x="${vx + 0.6}" y="${y + 0.6}" width="${Math.max(2, vw - 1.2)}" height="${Math.max(2, v.h - 1.2)}" preserveAspectRatio="xMidYMid meet"/>`
       : `<text x="${vx + vw / 2}" y="${y + v.h / 2}" font-size="${Math.min(9, Math.max(5, vw / 14))}" text-anchor="middle" dominant-baseline="middle" fill="#754E2E" font-weight="600">${v.persp ? '3D' : 'Sem cena'}</text>`;
     const alca = sel ? `<rect class="resize-h" x="${vx + vw - 4.5}" y="${y + v.h - 4.5}" width="5.5" height="5.5" rx="1" fill="#C81E1E" stroke="#fff" stroke-width="0.6" onpointerdown="iniciarArrasteVista(event, ${i}, ${vi}, 'resize')"/>` : '';
-    return `
-    <g class="vista ${sel ? 'sel' : ''}" data-vi="${vi}" data-cena="${esc(v.cena)}" onpointerdown="iniciarArrasteVista(event, ${i}, ${vi}, 'move')" ondblclick="sketchup.irCena(this.dataset.cena)">
-      <title>${esc(v.nome)} · arraste para reorganizar · duplo clique para abrir no SketchUp</title>${ch}
+    return `<g class="vista ${sel ? 'sel' : ''}" data-vi="${vi}" data-cena="${esc(v.cena)}" onpointerdown="iniciarArrasteVista(event, ${i}, ${vi}, 'move')" ondblclick="sketchup.irCena(this.dataset.cena)">
+      <title>${esc(v.nome)} · arraste para mover · duplo clique abre no SketchUp</title>${ch}
       <rect class="vp-box" x="${vx}" y="${y}" width="${vw}" height="${v.h}" fill="${img ? '#fff' : (v.persp ? '#F4F1EA' : 'rgba(146,98,58,.08)')}" stroke="#92623A" stroke-width="0.7"/>
       ${conteudoImg}
-      <text x="${vx}" y="${y + v.h + 5.8}" font-size="5.8" font-weight="700" fill="#1C1B19">${esc(v.nome)}${v.escala ? ' · 1:' + v.escala : ''}</text>
-      ${alca}
-    </g>`;
+      <text x="${vx}" y="${y + v.h + 5.8}" font-size="5.8" font-weight="700" fill="#1C1B19">${esc(v.nome)}${v.escala ? ' · 1:' + v.escala : ''}</text>${alca}</g>`;
   }).join('');
 
   const secoes = (f.secoes || []).map(sc => `<text x="${x0}" y="${y0 + sc.y + 5}" font-size="7.5" font-weight="700" fill="#C81E1E">${esc(sc.nome)}</text>`).join('');
@@ -1348,41 +1540,29 @@ function miniatura(f, i, p){
   if (S.vistaSel && S.vistaSel.fi === i && f.vistas[S.vistaSel.vi] && !f.vistas[S.vistaSel.vi].oculta){
     const vi = S.vistaSel.vi, v = f.vistas[vi];
     const controleTam = v.persp
-      ? `<button class="btn sm" onclick="redimensionarVista(${i}, ${vi}, 0.88)" title="Diminuir 3D">−</button>
-         <button class="btn sm" onclick="redimensionarVista(${i}, ${vi}, 1.14)" title="Aumentar 3D">+</button>`
-      : `<select title="Escala desta vista" onchange="mudarEscalaVista(${i}, ${vi}, this.value)">
-          ${[10,15,20,25,30,50,75].map(s => `<option value="${s}" ${v.escala === s ? 'selected' : ''}>1:${s}</option>`).join('')}
-        </select>`;
-    barraSel = `
-      <div class="vista-bar">
-        <b>${esc(v.nome)}</b>
-        ${controleTam}
-        <button class="btn sm" data-cena="${esc(v.cena)}" onclick="sketchup.irCena(this.dataset.cena)" title="Abrir esta cena no SketchUp">${ico('target', 11)}Abrir</button>
-        <button class="btn sm perigo" onclick="alternarOcultaVista(${i}, ${vi}, true)" title="Tirar esta vista da folha">${ico('eyeoff', 11)}</button>
-      </div>`;
+      ? `<button class="btn xs" onclick="redimensionarVista(${i}, ${vi}, 0.88)">−</button><button class="btn xs" onclick="redimensionarVista(${i}, ${vi}, 1.14)">+</button>`
+      : `<select onchange="mudarEscalaVista(${i}, ${vi}, this.value)">${[10,15,20,25,30,50,75].map(s => `<option value="${s}" ${v.escala === s ? 'selected' : ''}>1:${s}</option>`).join('')}</select>`;
+    barraSel = `<div class="vista-bar"><b>${esc(v.nome)}</b>${controleTam}
+      <button class="btn xs" data-cena="${esc(v.cena)}" onclick="sketchup.irCena(this.dataset.cena)">${ico('target', 11)}Abrir</button>
+      <button class="btn xs perigo" onclick="alternarOcultaVista(${i}, ${vi}, true)">${ico('eyeoff', 11)}</button></div>`;
   }
-
-  const barraOcultas = ocultas.length ? `
-    <div class="ocultas-bar">
-      <span class="sub">Ocultas:</span>
-      ${ocultas.map(({v, vi}) => `<button class="btn sm" onclick="alternarOcultaVista(${i}, ${vi}, false)">+ ${esc(v.nome)}</button>`).join('')}
-    </div>` : '';
+  const barraOcultas = ocultas.length ? `<div class="ocultas-bar"><span class="sub">Ocultas:</span>${ocultas.map(({v, vi}) => `<button class="btn xs" onclick="alternarOcultaVista(${i}, ${vi}, false)">+ ${esc(v.nome)}</button>`).join('')}</div>` : '';
 
   return `
     <div class="card">
       <div class="prev-topo">
         <h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4>
         <span class="sub">${esc(f.escala_txt || '')}</span>
-        <button class="btn sm" onclick="autoOrganizarFolha(${i})" title="Reorganizar vistas automaticamente na folha">Auto</button>
-        ${temCustom ? `<button class="btn sm" onclick="restaurarFolha(${i})" title="Voltar posições originais">Reset</button>` : ''}
+        <button class="btn xs" onclick="autoOrganizarFolha(${i})">Auto</button>
+        ${temCustom ? `<button class="btn xs" onclick="restaurarFolha(${i})">Reset</button>` : ''}
       </div>
       ${barraSel}
       <div class="prancheta">
       <svg class="folha-svg" viewBox="0 0 ${fw} ${fh}">
         <rect x="${m}" y="${m}" width="${fw - 2 * m}" height="${fh - 2 * m}" fill="#fff" stroke="#1C1B19" stroke-width="1"/>
         <text x="${m + 4}" y="${m + 6}" font-size="4.8" font-weight="700" fill="#1C1B19">CONFERIR TODAS AS MEDIDAS NO LOCAL</text>
-        <rect x="${fw - m - 118}" y="${m}" width="118" height="${(p.cabecalho || 16) - 2}" fill="#F3EFE9"/>
-        <rect x="${fw - m - 118}" y="${m}" width="2.2" height="${(p.cabecalho || 16) - 2}" fill="#92623A"/>
+        <rect x="${fw - m - 118}" y="${m}" width="118" height="${cab - 2}" fill="#F3EFE9"/>
+        <rect x="${fw - m - 118}" y="${m}" width="2.2" height="${cab - 2}" fill="#92623A"/>
         <text x="${fw - m - 58}" y="${m + 9}" font-size="7" font-weight="700" text-anchor="middle" fill="#1C1B19">${esc(String(p.ambiente || '').toUpperCase())}</text>
         <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="${rod}" fill="#FAF9F6" stroke="#1C1B19" stroke-width="0.5"/>
         <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="1.4" fill="#92623A"/>
@@ -1399,68 +1579,64 @@ function miniatura(f, i, p){
 }
 
 function telaCaderno(){
-  if (S.layout === false) return `<div class="vazio">${ico('folhas', 28, 1.4)}<b>LayOut indisponível</b>O caderno no LayOut precisa do SketchUp Pro 2018 ou mais novo.</div>`;
+  if (S.layout === false) return `<div class="vazio">${ico('folhas', 28, 1.4)}<b>LayOut indisponível</b>O caderno precisa do SketchUp Pro 2018+.</div>`;
   const c = S.prancha || {};
   const op = (lista, sel) => lista.map(([v,t]) => `<option value="${v}" ${String(v) === String(sel) ? 'selected' : ''}>${t}</option>`).join('');
-  const ck = (id, v, t, d, icone, subId) => `<label class="chk"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span>${icone ? `<span style="color:var(--accent);vertical-align:-2px">${ico(icone, 12)}</span> ` : ''}${t}${d ? `<small ${subId ? `id="${subId}"` : ''}>${d}</small>` : ''}</span></label>`;
+  const ck = (id, v, t, d, icone, subId) => `<label class="chk"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span>${icone ? `<span style="color:var(--accent);vertical-align:-2px">${ico(icone, 12)}</span> ` : ''}<b>${t}</b>${d ? `<small ${subId ? `id="${subId}"` : ''}>${d}</small>` : ''}</span></label>`;
   const p = S.previa;
-  let previa = `<div class="vazio">${ico('folhas', 26, 1.4)}<b>Veja e reorganize antes de gerar</b>Clique em “Prévia” para ver a imagem real de cada vista e arrastar as caixas na folha.</div>`;
+  let previa = `<div class="vazio">${ico('folhas', 26, 1.4)}<b>Veja e organize antes de gerar</b>Clique em "Prévia" para ver as folhas e arrastar cada vista.</div>`;
   if (p && p.erro) previa = `<div class="card sub">Erro na prévia: ${esc(p.erro)}</div>`;
   else if (p) previa = p.folhas.length
-    ? `<div class="sub" style="margin:0 2px 6px">${p.folhas.length} folha(s) · ${esc(p.ambiente)} · <b>arraste</b> para mover · <b>clique</b> para escala/ocultar · <b>2x clique</b> abre cena</div>` + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
-    : '<div class="card sub">Nada para colocar no caderno: defina móveis ou insira pontos.</div>';
+    ? `<div class="sub" style="margin:0 2px 7px">${p.folhas.length} folha(s) · <b>arraste</b> para mover · <b>clique</b> para escala/ocultar</div>` + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
+    : '<div class="card sub">Defina móveis ou insira pontos antes de gerar o caderno.</div>';
   return `
-    ${guia('caderno', 'Como montar o caderno no LayOut', [['list', '1. Escolha', 'o que entra'], ['search', '2. Reorganize', 'arraste as vistas'], ['folhas', '3. Gere', 'igual à prévia']])}
-    <div class="sec">O que entra no caderno</div>
+    <div class="sec" style="margin-top:2px">Conteúdo do caderno</div>
     <div class="card">
       ${ck('prMarc', c.marcenaria !== false, 'Marcenaria', textoAlvo(), 'armario', 'cadernoAlvo')}
-      ${ck('prElet', c.eletrica !== false, 'Elétrica', 'Planta com os pontos e alturas', 'raio')}
-      ${ck('prHid', c.hidraulica !== false, 'Hidráulica', 'Planta com os pontos e alturas', 'gota')}
-      ${ck('prVistas', !!c.vistas_paredes, 'Vistas das paredes', 'Cada parede com seus pontos, além da planta', 'wall')}
+      ${ck('prElet', c.eletrica !== false, 'Elétrica', 'Planta com símbolos NBR 5444 e legenda', 'raio')}
+      ${ck('prHid', c.hidraulica !== false, 'Hidráulica', 'Planta com pontos e legenda', 'gota')}
+      ${ck('prVistas', !!c.vistas_paredes, 'Vistas das paredes', 'Inclui elevação de cada parede com pontos', 'wall')}
     </div>
-    <div class="sec">Folha e carimbo (com logo MAVIC)</div>
+    <div class="sec">Folha e carimbo MAVIC</div>
     <div class="card">
-      <div class="campo"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Ex.: Sala de TV"></div>
+      <div class="campo"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Ex.: Sala de Jantar / Bar"></div>
       <div class="linha">
-        <div class="campo"><span class="sub">Tamanho da folha</span><select id="prFolha" onchange="limparCustomAoMudar()">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
-        <div class="campo"><span class="sub">Escala dos móveis</span><select id="prEscala" onchange="limparCustomAoMudar()">${op([['auto','Automática (legível)'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
+        <div class="campo"><span class="sub">Folha</span><select id="prFolha" onchange="limparCustomAoMudar()">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
+        <div class="campo"><span class="sub">Escala</span><select id="prEscala" onchange="limparCustomAoMudar()">${op([['auto','Automática'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
       </div>
       <div class="linha">
         <div class="campo"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}"></div>
         <div class="campo"><span class="sub">Responsável</span><input id="prResp" value="${esc(c.responsavel || '')}"></div>
       </div>
-      ${ck('prInv', !!c.inverter_cortes, 'Inverter cortes das cenas de pontos', 'Use se a planta de pontos sair cortada pelo lado errado')}
+      ${ck('prInv', !!c.inverter_cortes, 'Inverter cortes das plantas de pontos', '')}
     </div>
     <div class="linha" style="margin:10px 0">
-      <button class="btn" style="flex:1" onclick="sketchup.previa(lerCaderno())">${ico('search', 13)}Prévia com vistas</button>
-      <button class="btn prim" style="flex:1.4" onclick="sketchup.gerarPrancha(lerCaderno())">${ico('download', 13)}Gerar no LayOut</button>
+      <button class="btn" style="flex:1" onclick="sketchup.previa(lerCaderno())">${ico('search', 13)}Prévia</button>
+      <button class="btn prim" style="flex:1.5" onclick="sketchup.gerarPrancha(lerCaderno())">${ico('download', 13)}Gerar no LayOut</button>
     </div>
-    <div class="sec">Prévia das folhas (interativa)</div>
+    <div class="sec">Prévia das folhas</div>
     ${previa}`;
 }
 
-// ================= ajustes e limpeza =================
+// ================= AJUSTES & LIMPEZA =================
 function limpar(modo){
   const msgs = {
-    gerados: 'Remover TODAS as cotas, legendas, simbologias, planos de corte e cenas criados pelo MAVIC (inclusive de versões antigas)?\n\nSeus móveis definidos e pontos elétricos/hidráulicos serão mantidos.',
+    gerados: 'Remover cotas, legendas, simbologias, planos de corte e cenas criados pelo MAVIC?\n\nMóveis definidos e pontos serão mantidos.',
     cenas: 'Remover todas as cenas criadas pelo MAVIC neste arquivo?',
     marcacoes: 'Remover todas as marcações de móveis e peças (e gerados de marcenaria)?',
     pontos: 'Remover todos os pontos elétricos e hidráulicos (e suas cenas)?',
-    tudo: 'LIMPEZA TOTAL: remover TUDO que o MAVIC Executivo criou neste arquivo (gerados, cenas, planos de corte, pontos, marcações e tags MAVIC)?\n\nA geometria do seu projeto não será apagada.'
+    tudo: 'LIMPEZA TOTAL: remover TUDO que o MAVIC criou neste arquivo?\n\nA geometria do seu projeto não será apagada.'
   };
-  if (confirm(msgs[modo] + '\n\n(Você pode desfazer com Ctrl+Z no SketchUp.)')) {
-    sketchup.limpar(modo);
-  }
+  if (confirm(msgs[modo] + '\n\n(Suporta Ctrl+Z no SketchUp.)')) sketchup.limpar(modo);
 }
 
 function desenhoRef(fixo){
-  return `<svg width="70" height="48" viewBox="0 0 70 48">
-    <rect x="10" y="4" width="50" height="34" fill="#F4F1EA"/>
-    <line x1="4" x2="66" y1="38" y2="38" stroke="#9B8E7E" stroke-width="2"/>
-    ${fixo ? '<line x1="4" x2="66" y1="42" y2="42" stroke="#92623A" stroke-width="1.2" stroke-dasharray="3 2"/><text x="66" y="47" font-size="6" text-anchor="end" fill="#92623A">nível</text>' : ''}
-    <circle cx="35" cy="18" r="3.5" fill="#92623A"/>
-    <line x1="35" x2="35" y1="22" y2="${fixo ? 42 : 38}" stroke="#92623A" stroke-width="1" stroke-dasharray="2 2"/>
-    <text x="39" y="31" font-size="7" fill="#92623A">H</text>
+  return `<svg width="64" height="44" viewBox="0 0 70 48">
+    <rect x="10" y="4" width="50" height="34" fill="var(--surface2)"/>
+    <line x1="4" x2="66" y1="38" y2="38" stroke="var(--floor)" stroke-width="2"/>
+    ${fixo ? '<line x1="4" x2="66" y1="42" y2="42" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="3 2"/>' : ''}
+    <circle cx="35" cy="18" r="3.5" fill="var(--accent)"/>
+    <line x1="35" x2="35" y1="22" y2="${fixo ? 42 : 38}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="2 2"/>
   </svg>`;
 }
 
@@ -1473,7 +1649,7 @@ function ocultarTodasGeradas(){
 }
 
 function telaAjustes(){
-  const c = S.cfg, fixo = c.ref === 'fixo', l = S.limpeza || {};
+  const c = S.cfg || {}, fixo = c.ref === 'fixo', l = S.limpeza || {};
   const nomesTag = {
     'MAVIC - Pontos elétricos':['Pontos elétricos','raio'],
     'MAVIC - Pontos hidráulicos':['Pontos hidráulicos','gota'],
@@ -1488,16 +1664,15 @@ function telaAjustes(){
     'MAVIC - Cotas corte':['Cotas (corte)','ruler'],
     'MAVIC - Identificação de móveis':['Identificação de móveis','folhas']
   };
-  const temGeradasTag = S.tags.some(t => t.grupo === 'marcenaria' && t.nome !== 'MAVIC - Portas e frentes');
+  const temGeradasTag = (S.tags || []).some(t => t.grupo === 'marcenaria' && t.nome !== 'MAVIC - Portas e frentes');
 
   return `
     <div class="sec" style="margin-top:2px">${ico('broom', 12)}Limpeza do arquivo</div>
     <div class="card limp-card">
-      <div class="pcab">
-        <h4>Limpar itens do MAVIC</h4>
-        <button class="btn sm" onclick="sketchup.atualizar()" title="Recontar itens no modelo">${ico('refresh', 11)}</button>
+      <div class="card-head" style="margin-bottom:4px">
+        <h4>Itens MAVIC neste arquivo</h4>
+        <button class="btn xs" onclick="sketchup.pedirLimpeza()" title="Recontar">${ico('refresh', 11)}</button>
       </div>
-      <div class="sub" style="margin-top:3px">Ideal para apagar cotas, legendas ou cenas criadas errado (inclusive em versões anteriores).</div>
       <div class="stats-grid">
         <div class="stat-box"><b>${l.cenas || 0}</b><span>Cenas</span></div>
         <div class="stat-box"><b>${l.gerados || 0}</b><span>Gerados</span></div>
@@ -1505,59 +1680,51 @@ function telaAjustes(){
         <div class="stat-box"><b>${l.pontos || 0}</b><span>Pontos</span></div>
       </div>
       <button class="btn prim larga" ${(l.gerados || l.cenas) ? '' : 'disabled'} onclick="limpar('gerados')">${ico('broom', 14)}Limpar executivo gerado e cenas</button>
-      <div class="sub" style="margin-top:4px">Apaga cotas, legendas, simbologia, cortes e cenas. Mantém móveis definidos e pontos.</div>
       <div class="limp-grid">
-        <button class="btn sm" ${l.cenas ? '' : 'disabled'} onclick="limpar('cenas')">Limpar só cenas</button>
-        <button class="btn sm" ${(l.moveis || l.pecas) ? '' : 'disabled'} onclick="limpar('marcacoes')">Limpar marcações</button>
-        <button class="btn sm" ${l.pontos ? '' : 'disabled'} onclick="limpar('pontos')">Limpar pontos</button>
+        <button class="btn sm" ${l.cenas ? '' : 'disabled'} onclick="limpar('cenas')">Só cenas</button>
+        <button class="btn sm" ${(l.moveis || l.pecas) ? '' : 'disabled'} onclick="limpar('marcacoes')">Marcações</button>
+        <button class="btn sm" ${l.pontos ? '' : 'disabled'} onclick="limpar('pontos')">Pontos</button>
         <button class="btn sm perigo-solido" ${(l.total || l.tags) ? '' : 'disabled'} onclick="limpar('tudo')">${ico('trash', 12)}Limpar TUDO</button>
       </div>
-      <div class="sub" style="margin-top:6px">Todas as limpezas suportam <b>Ctrl+Z</b> no SketchUp.</div>
     </div>
 
-    <div class="sec">Mostrar / ocultar no modelo</div>
+    <div class="sec">Tags / Visibilidade</div>
     <div class="card">
-      ${S.tags.map(t => { const [n, i] = nomesTag[t.nome] || [t.nome, 'ponto']; return `<label class="chk" style="align-items:center"><input type="checkbox" ${t.visivel ? 'checked' : ''} onchange="tag('${esc(t.nome)}', this.checked)"><span style="color:var(--accent)">${ico(i, 13)}</span>${esc(n)}</label>`; }).join('')}
-      ${temGeradasTag ? `<button class="btn sm larga" style="margin-top:6px" onclick="ocultarTodasGeradas()">${ico('eyeoff', 12)}Ocultar todas as cotas e legendas na tela</button>` : ''}
+      ${(S.tags || []).map(t => { const [n, i] = nomesTag[t.nome] || [t.nome, 'ponto']; return `<label class="chk" style="align-items:center"><input type="checkbox" ${t.visivel ? 'checked' : ''} onchange="tag('${esc(t.nome)}', this.checked)"><span style="color:var(--accent)">${ico(i, 13)}</span>${esc(n)}</label>`; }).join('')}
+      ${temGeradasTag ? `<button class="btn sm larga" style="margin-top:6px" onclick="ocultarTodasGeradas()">${ico('eyeoff', 12)}Ocultar cotas e legendas na tela</button>` : ''}
     </div>
 
-    <div class="sec">De onde a altura dos pontos é medida</div>
+    <div class="sec">Referência de altura dos pontos</div>
     <div class="opcoes">
-      <label class="opcao ${!fixo ? 'on' : ''}"><input type="radio" name="ref" value="parede" ${!fixo ? 'checked' : ''} onchange="salvarCfg();render()">${desenhoRef(false)}<b>Base da parede</b>A altura conta do pé da parede</label>
-      <label class="opcao ${fixo ? 'on' : ''}"><input type="radio" name="ref" value="fixo" ${fixo ? 'checked' : ''} onchange="salvarCfg();render()">${desenhoRef(true)}<b>Nível fixo</b>Usa o nível de piso abaixo</label>
+      <label class="opcao ${!fixo ? 'on' : ''}"><input type="radio" name="ref" value="parede" ${!fixo ? 'checked' : ''} onchange="salvarCfg();render()">${desenhoRef(false)}<b>Base da parede</b><span>Mede do pé da parede</span></label>
+      <label class="opcao ${fixo ? 'on' : ''}"><input type="radio" name="ref" value="fixo" ${fixo ? 'checked' : ''} onchange="salvarCfg();render()">${desenhoRef(true)}<b>Nível fixo</b><span>Piso acabado abaixo</span></label>
     </div>
     <div class="card" style="margin-top:8px;${fixo ? '' : 'opacity:.55'}">
-      <div class="linha" style="margin:0"><span class="sub" style="flex:1">Nível do piso acabado (m)</span><input id="cfgPiso" value="${fmt(c.piso || 0)}" style="width:80px" onchange="salvarCfg()"></div>
+      <div class="linha" style="margin:0"><span class="sub" style="flex:1">Nível do piso acabado (m)</span><input id="cfgPiso" value="${fmt(c.piso || 0)}" style="width:82px" onchange="salvarCfg()"></div>
     </div>
 
-    <div class="sec">Etiquetas e biblioteca</div>
+    <div class="sec">Etiquetas e sistema</div>
     <div class="card">
-      <div class="linha" style="margin:0"><span class="sub" style="flex:1">Distância da etiqueta até a parede (cm)</span><input id="cfgAfast" value="${c.afast ?? 40}" style="width:80px" onchange="salvarCfg()"></div>
+      <div class="linha" style="margin:0"><span class="sub" style="flex:1">Distância da etiqueta até a parede (cm)</span><input id="cfgAfast" value="${c.afast ?? 40}" style="width:82px" onchange="salvarCfg()"></div>
       <div class="linha" style="margin-top:10px">
-        <button class="btn sm perigo" style="flex:1" onclick="restaurar()">${ico('refresh', 12)}Restaurar biblioteca padrão</button>
+        <button class="btn sm perigo" style="flex:1" onclick="restaurar()">${ico('refresh', 12)}Restaurar biblioteca</button>
         <button class="btn sm" onclick="sketchup.verificarAtualizacao()">Atualizações</button>
       </div>
-    </div>
-    <div style="margin-top:10px">${['pontos','marcenaria','caderno'].some(g => lerGuardado('guia.' + g) === 'oculto') ? `<button class="ajuda" onclick="['pontos','marcenaria','caderno'].forEach(g=>guardar('guia.'+g,''));render()">${ico('info', 12)}Mostrar de novo as dicas de uso</button>` : ''}</div>`;
+    </div>`;
 }
 
 function salvarCfg(){
   const ref = document.querySelector('input[name=ref]:checked').value;
-  const pisoTxt = String(document.getElementById('cfgPiso').value).replace(',', '.');
-  const piso = parseFloat(pisoTxt) || 0;
+  const piso = parseFloat(String(document.getElementById('cfgPiso').value).replace(',', '.')) || 0;
   const afast = parseFloat(String(document.getElementById('cfgAfast').value).replace(',', '.')) || 40;
   S.cfg = {ref, piso, afast};
   sketchup.salvarConfig(JSON.stringify(S.cfg));
 }
-
 function tag(nome, visivel){
   const t = S.tags.find(x => x.nome === nome); if (t) t.visivel = visivel;
   sketchup.alternarTag(JSON.stringify({nome, visivel}));
 }
-
-function restaurar(){
-  if (confirm('Voltar todas as alturas da biblioteca para o padrão?')) sketchup.restaurarBiblioteca();
-}
+function restaurar(){ if (confirm('Voltar todas as alturas da biblioteca para o padrão?')) sketchup.restaurarBiblioteca(); }
 
 window.addEventListener('load', () => sketchup.pronto());
 </script>

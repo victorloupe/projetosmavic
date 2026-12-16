@@ -2,8 +2,14 @@
 
 module MAVIC
   module Executivo
-    # Ferramenta Pincel 3D: clique direto nas peças do móvel para marcar o que são
-    # (porta, gaveta, painel, ignorar...) sem precisar dar duplo clique para entrar no grupo.
+    # Ferramenta Pincel 3D inteligente:
+    # - Clique direto nas peças de qualquer móvel definido (sem precisar dar duplo clique).
+    # - Modo "porta_auto": detecta automaticamente dobradiça esquerda/direita pela posição do mouse
+    #   na face da porta e mostra o triângulo de abertura AO VIVO antes de clicar!
+    # - Auto-sobe acima de puxadores/detalhes pequenos para selecionar a porta inteira.
+    # - Tab ou ↑/↓ ajusta o nível do grupo (subpeça ↔ porta ↔ módulo).
+    # - Espaço (ou R) inverte o lado da dobradiça (esq ↔ dir).
+    # - Botão direito abre menu rápido com todos os tipos direto sobre a peça.
     class FerramentaMarcar
       def initialize(funcao, movel = nil)
         @funcao = funcao.to_s
@@ -11,30 +17,69 @@ module MAVIC
         @peca = nil
         @tr = nil
         @movel_hit = nil
+        @tr_movel = nil
+        @hit_pt = nil
+        @niveis = []
+        @idx_nivel = 0
+        @offset_nivel = 0
+        @path_sig = nil
         @shift = false
+        @inverter_lado = false
+        @ip = Sketchup::InputPoint.new
       end
 
-      def cor_funcao
-        if @funcao == 'limpar'
+      # Função real que será gravada no clique atual (resolve porta_auto → porta_esq / porta_dir)
+      def funcao_efetiva
+        return @funcao unless @funcao == 'porta_auto'
+        lado = detectar_lado_porta
+        lado = (lado == 'porta_esq' ? 'porta_dir' : 'porta_esq') if @inverter_lado
+        lado
+      end
+
+      def detectar_lado_porta
+        return 'porta_esq' unless @peca && @peca.valid? && @tr && @movel_hit && @movel_hit.valid? && @tr_movel && @hit_pt
+        frente = @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
+        q = @tr_movel * Marcenaria.quadro(frente)
+        qi = q.inverse
+        bb = Marcenaria.caixa(@peca, qi * @tr)
+        return 'porta_esq' if bb.empty?
+        pt_loc = @hit_pt.transform(qi)
+        xm = (bb.min.x + bb.max.x) / 2.0
+        pt_loc.x <= xm ? 'porta_esq' : 'porta_dir'
+      rescue StandardError
+        'porta_esq'
+      end
+
+      def cor_funcao(fn = funcao_efetiva)
+        if fn == 'limpar'
           Sketchup::Color.new(120, 115, 108)
-        elsif @funcao == 'ignorar'
+        elsif fn == 'ignorar'
           Sketchup::Color.new(183, 121, 31)
-        elsif defined?(Bolinhas) && Bolinhas::ESTILO[@funcao]
-          Sketchup::Color.new(*Bolinhas::ESTILO[@funcao][0])
+        elsif defined?(Bolinhas) && Bolinhas::ESTILO[fn]
+          Sketchup::Color.new(*Bolinhas::ESTILO[fn][0])
         else
           Sketchup::Color.new(146, 98, 58)
         end
       end
 
-      def rotulo_funcao
-        return 'Limpar marcação' if @funcao == 'limpar'
-        fn = Marcenaria::FUNCOES[@funcao]
-        fn ? fn['nome'] : @funcao
+      def rotulo_funcao(fn = funcao_efetiva)
+        return 'Limpar marcação' if fn == 'limpar'
+        return 'Porta de abrir (auto)' if fn == 'porta_auto'
+        return 'Ignorar bloco' if fn == 'ignorar'
+        info = Marcenaria::FUNCOES[fn]
+        info ? info['nome'] : fn
+      end
+
+      def rotulo_curto(fn = funcao_efetiva)
+        return 'Limpar' if fn == 'limpar'
+        return 'Ignorar bloco' if fn == 'ignorar'
+        return Bolinhas::ESTILO[fn][2] if defined?(Bolinhas) && Bolinhas::ESTILO[fn]
+        rotulo_funcao(fn)
       end
 
       def activate
         atualizar_status
-        Painel.ferramenta("Marcando: #{rotulo_funcao}")
+        Painel.ferramenta("Marcando: #{rotulo_curto(@funcao == 'porta_auto' ? 'porta_auto' : @funcao)}")
       end
 
       def deactivate(view)
@@ -54,28 +99,144 @@ module MAVIC
       def onKeyDown(key, _repeat, _flags, view)
         if key == CONSTRAIN_MODIFIER_KEY
           @shift = true
+          recalcular_nivel
           atualizar_status
           view.invalidate
+          return false
+        elsif key == 9 || (defined?(VK_UP) && key == VK_UP) # Tab ou Seta Cima: sobe para o grupo pai
+          ajustar_nivel(-1, view)
+          return true
+        elsif defined?(VK_DOWN) && key == VK_DOWN # Seta Baixo: desce para subpeça
+          ajustar_nivel(1, view)
+          return true
+        elsif (defined?(COPY_MODIFIER_KEY) && key == COPY_MODIFIER_KEY) ||
+              (defined?(VK_LEFT) && key == VK_LEFT) ||
+              (defined?(VK_RIGHT) && key == VK_RIGHT) # Ctrl ou ←/→: inverte lado da dobradiça
+          inverter_dobradica(view)
+          return true
         end
+        false
       end
 
       def onKeyUp(key, _repeat, _flags, view)
         if key == CONSTRAIN_MODIFIER_KEY
           @shift = false
+          recalcular_nivel
           atualizar_status
           view.invalidate
         end
       end
 
+      def ajustar_nivel(delta, view)
+        return if @niveis.size <= 1
+        base = indice_padrao
+        atual = clamp_idx(base + @offset_nivel)
+        novo = atual + delta
+        # Tab cicla do topo de volta para a folha
+        novo = @niveis.size - 1 if novo < 0
+        novo = 0 if novo >= @niveis.size
+        @offset_nivel = novo - base
+        aplicar_indice(novo)
+        atualizar_status
+        view.invalidate
+      end
+
+      def inverter_dobradica(view)
+        if @funcao == 'porta_esq'
+          @funcao = 'porta_dir'
+          Painel.ferramenta("Marcando: #{rotulo_curto(@funcao)}")
+        elsif @funcao == 'porta_dir'
+          @funcao = 'porta_esq'
+          Painel.ferramenta("Marcando: #{rotulo_curto(@funcao)}")
+        elsif @funcao == 'porta_auto'
+          @inverter_lado = !@inverter_lado
+        else
+          return
+        end
+        atualizar_status
+        view.invalidate
+      end
+
       def atualizar_status
-        dica = @funcao == 'ignorar' ? 'Clique num objeto para ignorar o bloco inteiro (Shift = só subpeça).' : 'Clique direto na peça para marcar (Shift = bloco pai).'
-        Sketchup.status_text = "MAVIC Pincel [#{rotulo_funcao}]: #{dica} Esc para sair."
+        if @funcao == 'porta_auto' || @funcao == 'porta_esq' || @funcao == 'porta_dir'
+          Sketchup.status_text = "MAVIC Pincel [#{rotulo_curto}]: Aponte no lado da dobradiça e clique · Ctrl ou ←/→ inverte · Tab ou ↑/↓ ajusta grupo · Botão dir.: menu · Esc sai."
+        elsif @funcao == 'ignorar'
+          Sketchup.status_text = 'MAVIC Pincel [Ignorar]: Clique no bloco (planta, adega, TV) para ignorar inteiro · Tab/Shift ajusta nível · Esc sai.'
+        else
+          Sketchup.status_text = "MAVIC Pincel [#{rotulo_curto}]: Clique na peça · Tab/↑↓ ajusta peça/grupo · Botão direito: escolher tipo · Esc sai."
+        end
+      end
+
+      def clamp_idx(i)
+        [[i, 0].max, @niveis.size - 1].min
+      end
+
+      # Escolhe automaticamente o melhor nível dentro do móvel:
+      # - "ignorar" pega o bloco externo (planta/adega/TV inteira).
+      # - demais funções evitam travar em puxadores/vidros/detalhes pequenos (< 18cm)
+      #   e sobem automaticamente para o grupo da porta/gaveta!
+      def indice_padrao
+        return 0 if @niveis.empty?
+        pegar_pai = (@funcao == 'ignorar') ? !@shift : @shift
+        return 0 if pegar_pai
+
+        # 1. Se algum nível já estiver marcado, dá prioridade a ele (facilita corrigir)
+        idx_marc = @niveis.rindex { |e, _tr| e.get_attribute(Marcenaria::DICT_PECA, 'funcao') }
+        return idx_marc if idx_marc
+
+        # 2. Começa da folha mais interna e sobe caso seja um detalhe pequeno dentro de uma peça
+        idx = @niveis.size - 1
+        mv_diag = (@movel_hit && @movel_hit.valid?) ? @movel_hit.definition.bounds.diagonal.to_f : 0.0
+        while idx > 0
+          e_atual, tr_atual = @niveis[idx]
+          e_pai, tr_pai = @niveis[idx - 1]
+          d_atual = diag_mundo(e_atual, tr_atual)
+          d_pai = diag_mundo(e_pai, tr_pai)
+          # Não sobe se o pai for praticamente o móvel inteiro (>= 82% da diagonal do móvel)
+          break if mv_diag > 0 && d_pai >= mv_diag * 0.82
+          # Sobe se a subpeça for um detalhe pequeno (puxador, friso, dobradiça < 18 cm)
+          # ou muito menor que o grupo pai (ex.: puxador dentro do grupo da porta)
+          if d_atual < 180.mm.to_f || (d_pai > 0 && d_atual < d_pai * 0.35 && d_pai < 1.6.m.to_f)
+            idx -= 1
+          else
+            break
+          end
+        end
+        idx
+      end
+
+      def diag_mundo(e, tr)
+        db = e.definition.bounds
+        return 0.0 if db.empty?
+        bb = Geom::BoundingBox.new
+        8.times { |i| bb.add(db.corner(i).transform(tr)) }
+        bb.diagonal.to_f
+      rescue StandardError
+        0.0
+      end
+
+      def aplicar_indice(idx)
+        return if @niveis.empty?
+        @idx_nivel = clamp_idx(idx)
+        @peca, @tr = @niveis[@idx_nivel]
+      end
+
+      def recalcular_nivel
+        return if @niveis.empty?
+        aplicar_indice(indice_padrao + @offset_nivel)
       end
 
       def escolher_alvo(view, x, y)
         @peca = nil
         @tr = nil
         @movel_hit = nil
+        @tr_movel = nil
+        @hit_pt = nil
+        @niveis = []
+
+        @ip.pick(view, x, y)
+        @hit_pt = @ip.valid? ? @ip.position : nil
+
         ph = view.pick_helper
         ph.do_pick(x, y)
         return if ph.count.zero?
@@ -88,27 +249,27 @@ module MAVIC
           mv = path[idx_mv]
           next if @movel_alvo && @movel_alvo.valid? && mv != @movel_alvo
 
-          depois = []
-          path[(idx_mv + 1)..-1].each_with_index do |e, offset|
-            next unless Marcenaria.inst?(e) && !Marcenaria.gerado?(e)
-            depois << [e, idx_mv + 1 + offset]
-          end
-          next if depois.empty?
+          tr_acc = Geom::Transformation.new
+          path[0..idx_mv].each { |e| tr_acc = tr_acc * e.transformation }
+          tr_mv = tr_acc
 
-          # Para "ignorar", por padrão pega o grupo pai inteiro (ex.: a planta toda ou o aparelho todo).
-          # Para demais funções, por padrão pega a peça folha (Shift inverte).
-          pegar_pai = (@funcao == 'ignorar') ? !@shift : @shift
-          escolhido =
-            if pegar_pai
-              depois.first
-            else
-              depois.reverse.find { |e, _| e.get_attribute(Marcenaria::DICT_PECA, 'funcao') || !Marcenaria.tem_filhos?(e) } || depois.last
-            end
+          niveis = []
+          tr_cur = tr_mv
+          path[(idx_mv + 1)..-1].each do |e|
+            next unless Marcenaria.inst?(e) && !Marcenaria.gerado?(e)
+            tr_cur = tr_cur * e.transformation
+            niveis << [e, tr_cur]
+          end
+          next if niveis.empty?
+
+          sig = niveis.map { |e, _| e.object_id }
+          @offset_nivel = 0 if sig != @path_sig
+          @path_sig = sig
 
           @movel_hit = mv
-          @peca = escolhido[0]
-          idx_p = escolhido[1]
-          @tr = path[0..idx_p].inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+          @tr_movel = tr_mv
+          @niveis = niveis
+          recalcular_nivel
           return
         end
       end
@@ -117,13 +278,41 @@ module MAVIC
         @shift = (flags & CONSTRAIN_MODIFIER_MASK) != 0 if defined?(CONSTRAIN_MODIFIER_MASK)
         escolher_alvo(view, x, y)
         if @peca
+          fn_ef = funcao_efetiva
           atual = @peca.get_attribute(Marcenaria::DICT_PECA, 'funcao')
-          atual_txt = atual && Marcenaria::FUNCOES[atual] ? " (atual: #{Marcenaria::FUNCOES[atual]['nome']})" : ''
-          view.tooltip = "#{rotulo_funcao}#{atual_txt}"
+          atual_txt = atual && Marcenaria::FUNCOES[atual] ? " · atual: #{Marcenaria::FUNCOES[atual]['nome']}" : ''
+          niv_txt = @niveis.size > 1 ? " · Nível #{@idx_nivel + 1}/#{@niveis.size} (Tab)" : ''
+          view.tooltip = "#{rotulo_curto(fn_ef)}#{atual_txt}#{niv_txt}"
         else
           view.tooltip = 'Aponte para uma peça dentro de um móvel definido'
         end
         view.invalidate
+      end
+
+      def aplicar_marcacao(peca, fn, view)
+        return unless peca && peca.valid?
+        m = Sketchup.active_model
+        m.start_operation("MAVIC - Marcar #{rotulo_curto(fn)}", true)
+        tf = Marcenaria.tag(Marcenaria::TAG_FRENTES)
+        ti = Marcenaria.tag(Marcenaria::TAG_IGNORAR)
+        padrao = m.layers[0]
+        if fn == 'limpar'
+          peca.delete_attribute(Marcenaria::DICT_PECA)
+          peca.layer = padrao if peca.layer == tf || peca.layer == ti
+        elsif Marcenaria::FUNCOES[fn]
+          peca.set_attribute(Marcenaria::DICT_PECA, 'funcao', fn)
+          if Marcenaria::FUNCOES[fn]['frente']
+            peca.layer = tf
+          elsif fn == 'ignorar'
+            peca.layer = ti
+          elsif peca.layer == tf || peca.layer == ti
+            peca.layer = padrao
+          end
+        end
+        m.commit_operation
+        Bolinhas.sujar(m) if defined?(Bolinhas)
+        Painel.enviar_selecao
+        view.invalidate if view
       end
 
       def onLButtonDown(flags, x, y, view)
@@ -133,37 +322,167 @@ module MAVIC
           UI.beep
           return
         end
-        m = Sketchup.active_model
-        m.start_operation("MAVIC - Marcar #{rotulo_funcao}", true)
-        tf = Marcenaria.tag(Marcenaria::TAG_FRENTES)
-        ti = Marcenaria.tag(Marcenaria::TAG_IGNORAR)
-        padrao = m.layers[0]
-        if @funcao == 'limpar'
-          @peca.delete_attribute(Marcenaria::DICT_PECA)
-          @peca.layer = padrao if @peca.layer == tf || @peca.layer == ti
-        elsif Marcenaria::FUNCOES[@funcao]
-          @peca.set_attribute(Marcenaria::DICT_PECA, 'funcao', @funcao)
-          if Marcenaria::FUNCOES[@funcao]['frente']
-            @peca.layer = tf
-          elsif @funcao == 'ignorar'
-            @peca.layer = ti
-          elsif @peca.layer == tf || @peca.layer == ti
-            @peca.layer = padrao
-          end
+        aplicar_marcacao(@peca, funcao_efetiva, view)
+      end
+
+      # Menu rápido no botão direito direto sobre a peça no 3D!
+      def getMenu(menu, _flags = 0, x = nil, y = nil, view = nil)
+        view ||= Sketchup.active_model.active_view
+        escolher_alvo(view, x, y) if x && y && view
+        return unless @peca && @peca.valid?
+
+        peca_alvo = @peca
+        bloco_pai = @niveis.first ? @niveis.first[0] : @peca
+
+        menu.add_item('Porta · dobradiça esq.') { aplicar_marcacao(peca_alvo, 'porta_esq', view) }
+        menu.add_item('Porta · dobradiça dir.') { aplicar_marcacao(peca_alvo, 'porta_dir', view) }
+        menu.add_item('Porta basculante')       { aplicar_marcacao(peca_alvo, 'basculante', view) }
+        menu.add_item('Porta de correr')        { aplicar_marcacao(peca_alvo, 'correr', view) }
+        menu.add_separator
+        menu.add_item('Gaveta')                 { aplicar_marcacao(peca_alvo, 'gaveta', view) }
+        menu.add_item('Gavetão')                { aplicar_marcacao(peca_alvo, 'gavetao', view) }
+        menu.add_separator
+        menu.add_item('Caixaria')               { aplicar_marcacao(peca_alvo, 'caixaria', view) }
+        menu.add_item('Prateleira')             { aplicar_marcacao(peca_alvo, 'prateleira', view) }
+        menu.add_item('Painel / Ripado')        { aplicar_marcacao(peca_alvo, 'painel', view) }
+        menu.add_item('Tamponamento')           { aplicar_marcacao(peca_alvo, 'tamponamento', view) }
+        menu.add_item('Fundo')                  { aplicar_marcacao(peca_alvo, 'fundo', view) }
+        menu.add_separator
+        menu.add_item('Ignorar bloco inteiro (decoração/aparelho)') { aplicar_marcacao(bloco_pai, 'ignorar', view) }
+        menu.add_item('Limpar marcação') { aplicar_marcacao(peca_alvo, 'limpar', view) }
+
+        if @niveis.size > 1
+          menu.add_separator
+          menu.add_item("Ajustar seleção: grupo pai (Tab) [#{@idx_nivel + 1}/#{@niveis.size}]") { ajustar_nivel(-1, view) }
         end
-        m.commit_operation
-        Bolinhas.sujar(m) if defined?(Bolinhas)
-        Painel.enviar_selecao
-        Painel.enviar('receberLimpeza', Limpeza.resumo) if defined?(Limpeza)
-        view.invalidate
+      end
+
+      def dimensoes_peca_txt
+        return '' unless @peca && @peca.valid? && @tr && @movel_hit && @movel_hit.valid? && @tr_movel
+        frente = @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
+        q = @tr_movel * Marcenaria.quadro(frente)
+        bb = Marcenaria.caixa(@peca, q.inverse * @tr)
+        return '' if bb.empty?
+        l = (bb.width.to_f * 2.54).round
+        a = (bb.depth.to_f * 2.54).round
+        "#{l}×#{a} cm"
+      rescue StandardError
+        ''
+      end
+
+      def desenhar_previa_abertura(view, fn, cor)
+        return unless %w[porta_esq porta_dir basculante correr gaveta gavetao ignorar].include?(fn)
+        return unless @movel_hit && @movel_hit.valid? && @tr_movel
+        frente = @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
+        q = @tr_movel * Marcenaria.quadro(frente)
+        bb = Marcenaria.caixa(@peca, q.inverse * @tr)
+        return if bb.empty?
+
+        x0, x1 = bb.min.x, bb.max.x
+        y0 = bb.min.y - 3.mm.to_f
+        z0, z1 = bb.min.z, bb.max.z
+        xm = (x0 + x1) / 2.0
+        zm = (z0 + z1) / 2.0
+        w = ->(u, v, z) { Geom::Point3d.new(u, v, z).transform(q) }
+
+        case fn
+        when 'porta_esq'
+          # Barra grossa na borda da dobradiça (esquerda) + triângulo de abertura
+          view.line_stipple = ''
+          view.line_width = 6
+          view.drawing_color = cor
+          view.draw(GL_LINES, [w.call(x0, y0, z0), w.call(x0, y0, z1)])
+          view.line_stipple = '-'
+          view.line_width = 2.5
+          view.draw(GL_LINES, [
+            w.call(x1, y0, z1), w.call(x0, y0, zm),
+            w.call(x1, y0, z0), w.call(x0, y0, zm)
+          ])
+        when 'porta_dir'
+          view.line_stipple = ''
+          view.line_width = 6
+          view.drawing_color = cor
+          view.draw(GL_LINES, [w.call(x1, y0, z0), w.call(x1, y0, z1)])
+          view.line_stipple = '-'
+          view.line_width = 2.5
+          view.draw(GL_LINES, [
+            w.call(x0, y0, z1), w.call(x1, y0, zm),
+            w.call(x0, y0, z0), w.call(x1, y0, zm)
+          ])
+        when 'basculante'
+          view.line_stipple = ''
+          view.line_width = 6
+          view.drawing_color = cor
+          view.draw(GL_LINES, [w.call(x0, y0, z1), w.call(x1, y0, z1)])
+          view.line_stipple = '-'
+          view.line_width = 2.5
+          view.draw(GL_LINES, [
+            w.call(x0, y0, z0), w.call(xm, y0, z1),
+            w.call(x1, y0, z0), w.call(xm, y0, z1)
+          ])
+        when 'correr'
+          a = (x1 - x0) * 0.28
+          s = [(x1 - x0) * 0.08, 45.mm.to_f].min
+          view.line_stipple = ''
+          view.line_width = 3
+          view.drawing_color = cor
+          view.draw(GL_LINES, [
+            w.call(xm - a, y0, zm), w.call(xm + a, y0, zm),
+            w.call(xm + a, y0, zm), w.call(xm + a - s, y0, zm + s * 0.6),
+            w.call(xm + a, y0, zm), w.call(xm + a - s, y0, zm - s * 0.6),
+            w.call(xm - a, y0, zm), w.call(xm - a + s, y0, zm + s * 0.6),
+            w.call(xm - a, y0, zm), w.call(xm - a + s, y0, zm - s * 0.6)
+          ])
+        when 'gaveta', 'gavetao'
+          a = [(x1 - x0) * 0.22, 90.mm.to_f].min
+          view.line_stipple = ''
+          view.line_width = 4
+          view.drawing_color = cor
+          view.draw(GL_LINES, [w.call(xm - a, y0, zm), w.call(xm + a, y0, zm)])
+        when 'ignorar'
+          view.line_stipple = ''
+          view.line_width = 3
+          view.drawing_color = cor
+          view.draw(GL_LINES, [
+            w.call(x0, y0, z0), w.call(x1, y0, z1),
+            w.call(x0, y0, z1), w.call(x1, y0, z0)
+          ])
+        end
+      rescue StandardError
+        nil
+      end
+
+      def desenhar_barra_dicas(view)
+        w = view.vpwidth.to_f
+        h = view.vpheight.to_f
+        return if w < 300 || h < 200
+        dica =
+          if @funcao == 'porta_auto' || @funcao == 'porta_esq' || @funcao == 'porta_dir'
+            'Clique: marcar porta   ·   Ctrl / ←→: inverter dobradiça   ·   Tab / ↑↓: ajustar grupo   ·   Botão dir.: menu   ·   Esc: sair'
+          else
+            'Clique: marcar   ·   Tab / ↑↓: ajustar peça/grupo   ·   Shift: bloco inteiro   ·   Botão dir.: menu   ·   Esc: sair'
+          end
+        larg = [dica.size * 6.0 + 28, w - 24].min
+        x0 = (w - larg) / 2.0
+        y0 = h - 34.0
+        view.drawing_color = Sketchup::Color.new(28, 27, 25, 210)
+        view.draw2d(GL_QUADS, [
+          Geom::Point3d.new(x0, y0, 0), Geom::Point3d.new(x0 + larg, y0, 0),
+          Geom::Point3d.new(x0 + larg, y0 + 24, 0), Geom::Point3d.new(x0, y0 + 24, 0)
+        ])
+        view.draw_text(Geom::Point3d.new(w / 2.0, y0 + 5, 0), dica,
+                       size: 9.5, bold: false, color: Sketchup::Color.new(250, 249, 246),
+                       align: TextAlignCenter)
       end
 
       def draw(view)
+        desenhar_barra_dicas(view)
         return unless @peca && @peca.valid? && @tr
         db = @peca.definition.bounds
         return if db.empty?
         pts = (0..7).map { |i| db.corner(i).transform(@tr) }
-        c = cor_funcao
+        fn_ef = funcao_efetiva
+        c = cor_funcao(fn_ef)
 
         # Preenchimento translúcido na peça sob o cursor
         faces = [
@@ -171,7 +490,7 @@ module MAVIC
           [0, 1, 5, 4], [2, 3, 7, 6],
           [0, 2, 6, 4], [1, 3, 7, 5]
         ]
-        view.drawing_color = Sketchup::Color.new(c.red, c.green, c.blue, 55)
+        view.drawing_color = Sketchup::Color.new(c.red, c.green, c.blue, 48)
         faces.each { |q| view.draw(GL_QUADS, q.map { |k| pts[k] }) }
 
         # Contorno destacado
@@ -180,25 +499,49 @@ module MAVIC
           4, 5, 5, 7, 7, 6, 6, 4,
           0, 4, 1, 5, 2, 6, 3, 7
         ]
-        view.line_width = 3
+        view.line_width = 2.5
         view.line_stipple = ''
         view.drawing_color = c
         view.draw(GL_LINES, arestas.map { |k| pts[k] })
 
+        # Preview ao vivo da simbologia de abertura / dobradiça!
+        desenhar_previa_abertura(view, fn_ef, c)
+
+        # Etiqueta HUD flutuante
         centro = db.center.transform(@tr)
         sp = view.screen_coords(centro)
-        txt = rotulo_funcao
-        larg = txt.size * 6.5 + 16
+        txt = rotulo_curto(fn_ef)
+        dims = dimensoes_peca_txt
+        sub_partes = []
+        sub_partes << dims unless dims.empty?
+        sub_partes << "Nível #{@idx_nivel + 1}/#{@niveis.size} (Tab)" if @niveis.size > 1
+        sub = sub_partes.join(' · ')
+
+        larg = [[txt.size * 6.8 + 18, sub.size * 5.6 + 16].max, 110].max
+        alt = sub.empty? ? 22 : 36
         x0 = sp.x - larg / 2.0
-        y0 = sp.y - 26
-        view.drawing_color = Sketchup::Color.new(c.red, c.green, c.blue, 235)
+        y0 = sp.y - alt - 12
+
+        # Faixa superior (cor da função)
+        view.drawing_color = Sketchup::Color.new(c.red, c.green, c.blue, 240)
         view.draw2d(GL_QUADS, [
           Geom::Point3d.new(x0, y0, 0), Geom::Point3d.new(x0 + larg, y0, 0),
-          Geom::Point3d.new(x0 + larg, y0 + 20, 0), Geom::Point3d.new(x0, y0 + 20, 0)
+          Geom::Point3d.new(x0 + larg, y0 + 21, 0), Geom::Point3d.new(x0, y0 + 21, 0)
         ])
-        view.draw_text(Geom::Point3d.new(sp.x, y0 + 3, 0), txt,
-                       size: 10, bold: true, color: Sketchup::Color.new(255, 255, 255),
+        view.draw_text(Geom::Point3d.new(sp.x, y0 + 4, 0), txt,
+                       size: 9.5, bold: true, color: Sketchup::Color.new(255, 255, 255),
                        align: TextAlignCenter)
+
+        unless sub.empty?
+          view.drawing_color = Sketchup::Color.new(28, 27, 25, 220)
+          view.draw2d(GL_QUADS, [
+            Geom::Point3d.new(x0, y0 + 21, 0), Geom::Point3d.new(x0 + larg, y0 + 21, 0),
+            Geom::Point3d.new(x0 + larg, y0 + alt, 0), Geom::Point3d.new(x0, y0 + alt, 0)
+          ])
+          view.draw_text(Geom::Point3d.new(sp.x, y0 + 23, 0), sub,
+                         size: 8.5, bold: false, color: Sketchup::Color.new(240, 236, 230),
+                         align: TextAlignCenter)
+        end
       end
 
       def getExtents
@@ -262,7 +605,6 @@ module MAVIC
         end
         return unless path
 
-        # Escolhe o móvel alvo (se especificado), ou um móvel já definido no caminho, ou o grupo principal
         idx =
           if @movel_alvo && @movel_alvo.valid?
             path.index(@movel_alvo)
@@ -279,10 +621,8 @@ module MAVIC
         n_mundo = face.normal.transform(tr_f)
         return if n_mundo.length.zero?
         n_mundo.normalize!
-        # Garante que a normal aponte para o lado de quem está olhando (a frente)
         n_mundo.reverse! if (view.camera.eye - ip.position) % n_mundo < 0
 
-        # Converte para eixos locais do grupo e escolhe o eixo horizontal dominante
         n_loc = n_mundo.transform(tr_g.inverse)
         return if n_loc.x.abs < 0.01 && n_loc.y.abs < 0.01
 
@@ -350,11 +690,10 @@ module MAVIC
         unless db.empty?
           pts = (0..7).map { |i| db.corner(i).transform(@tr_grupo) }
           arestas = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7]
-          view.line_width = 2
+          view.line_width = 2.5
           view.drawing_color = Sketchup::Color.new(146, 98, 58)
           view.draw(GL_LINES, arestas.map { |k| pts[k] })
         end
-        # Seta saindo da face frontal
         p2 = @origem.offset(@normal, 0.5.m)
         view.line_width = 4
         view.drawing_color = Sketchup::Color.new(200, 30, 30)

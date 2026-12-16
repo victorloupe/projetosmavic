@@ -12,6 +12,7 @@ module MAVIC
       DICT_CFG   = 'mavic_executivo'.freeze
 
       TAG_FRENTES     = 'MAVIC - Portas e frentes'.freeze
+      TAG_IGNORAR     = 'MAVIC - Decoração / Ignorados'.freeze
       TAG_SIMB        = 'MAVIC - Simbologia de abertura'.freeze
       TAG_LEG         = 'MAVIC - Legendas de material'.freeze
       TAG_COT_PLANTA  = 'MAVIC - Cotas planta'.freeze
@@ -175,16 +176,19 @@ module MAVIC
         end
         model.start_operation('MAVIC - Marcar peças', true)
         tf = tag(TAG_FRENTES)
+        ti = tag(TAG_IGNORAR)
         padrao = model.layers[0]
         sel.each do |e|
           if funcao == 'limpar'
             e.delete_attribute(DICT_PECA)
-            e.layer = padrao if e.layer == tf
+            e.layer = padrao if e.layer == tf || e.layer == ti
           elsif FUNCOES[funcao]
             e.set_attribute(DICT_PECA, 'funcao', funcao)
             if FUNCOES[funcao]['frente']
               e.layer = tf
-            elsif e.layer == tf
+            elsif funcao == 'ignorar'
+              e.layer = ti
+            elsif e.layer == tf || e.layer == ti
               e.layer = padrao
             end
           end
@@ -300,10 +304,11 @@ module MAVIC
         bb
       end
 
-      # Coleta planos horizontais (Z) e verticais (X) de faces soltas grandes (tampo, nicho, laterais)
+      # Coleta planos horizontais (Z) e verticais (X) apenas de faces soltas estruturais
+      # (ignora objetos decorativos pequenos como vasos, quadrinhos e aparelhos eletrônicos)
       def self.planos_soltos(ents, tr, xs, zs, nivel = 0)
-        return if nivel > 10
-        min_vao = 180.mm.to_f
+        return if nivel > 2
+        min_vao = 350.mm.to_f
         ents.each do |e|
           next unless e.valid? && !e.hidden?
           if e.is_a?(Sketchup::Face)
@@ -311,15 +316,19 @@ module MAVIC
             next if pts.size < 3
             fbb = Geom::BoundingBox.new
             pts.each { |pt| fbb.add(pt) }
-            if fbb.depth.to_f < 2.mm.to_f && fbb.width.to_f > min_vao && fbb.height.to_f > 80.mm.to_f
+            if fbb.depth.to_f < 2.mm.to_f && fbb.width.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
               zs << fbb.min.z.to_f
-            elsif fbb.width.to_f < 2.mm.to_f && fbb.depth.to_f > min_vao && fbb.height.to_f > 80.mm.to_f
+            elsif fbb.width.to_f < 2.mm.to_f && fbb.depth.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
               xs << fbb.min.x.to_f
             end
-          elsif inst?(e)
+          elsif inst?(e) && nivel < 2
             next if gerado?(e)
-            next if e.get_attribute(DICT_PECA, 'funcao') == 'ignorar'
-            if tem_filhos?(e) && !e.get_attribute(DICT_PECA, 'funcao')
+            fn = e.get_attribute(DICT_PECA, 'funcao')
+            next if fn == 'ignorar'
+            if tem_filhos?(e) && !fn
+              db = defn(e).bounds
+              # Só entra em subgrupos grandes (ex.: carcaça do rack), nunca em decoração/aparelhos
+              next if db.empty? || db.diagonal.to_f < 700.mm.to_f
               planos_soltos(defn(e).entities, tr * e.transformation, xs, zs, nivel + 1)
             end
           end
@@ -434,7 +443,7 @@ module MAVIC
         d = ents.add_dimension_linear(a, b, off)
         if d
           d.arrow_type = Sketchup::Dimension::ARROW_SLASH if defined?(Sketchup::Dimension::ARROW_SLASH) && d.respond_to?(:arrow_type=)
-          d.aligned_text_position = Sketchup::Dimension::TEXT_ABOVE if defined?(Sketchup::Dimension::TEXT_ABOVE) && d.respond_to?(:aligned_text_position=)
+          d.aligned_text_position = Sketchup::Dimension::TEXT_CENTERED if defined?(Sketchup::Dimension::TEXT_CENTERED) && d.respond_to?(:aligned_text_position=)
         end
         d
       end
@@ -444,16 +453,16 @@ module MAVIC
         mat = model.materials[nome]
         unless mat
           mat = model.materials.add(nome)
-          mat.color = Sketchup::Color.new(40, 38, 35)
+          mat.color = Sketchup::Color.new(35, 33, 30)
         end
         mat
       end
 
-      # Texto vetorial centralizado na frente da peça (nunca vaza para fora da gaveta/porta)
+      # Texto vetorial nítido e centralizado na frente da peça (nunca vaza nem falha no LayOut)
       def self.texto_centralizado(ents, texto, um, v, wm, larg_peca, alt_peca)
-        alt_txt = [[alt_peca * 0.17, 42.mm.to_f].min, 20.mm.to_f].max
+        alt_txt = [[alt_peca * 0.17, 46.mm.to_f].min, 26.mm.to_f].max
         tg = ents.add_group
-        tg.entities.add_3d_text(texto.to_s, TextAlignCenter, 'Arial', false, false, alt_txt, 0.4, 0.0, true, 0.0)
+        tg.entities.add_3d_text(texto.to_s, TextAlignCenter, 'Arial', true, false, alt_txt, 0.3, 0.0, true, 0.0)
         bb = tg.bounds
         if bb.empty?
           tg.erase!
@@ -464,10 +473,9 @@ module MAVIC
           fc.material = mat
           fc.back_material = mat
         end
-        tg.entities.grep(Sketchup::Edge).each { |ed| ed.hidden = true }
+        # Mantém as arestas visíveis para renderização vetorial nítida no LayOut HYBRID_RENDER
 
-        # Se o texto for mais largo que 72% da frente, reduz proporcionalmente
-        max_w = [larg_peca * 0.72, 20.mm.to_f].max
+        max_w = [larg_peca * 0.68, 20.mm.to_f].max
         esc = bb.width.to_f > max_w ? (max_w / bb.width.to_f) : 1.0
         cx = bb.center.x
         cy = bb.center.y
@@ -592,8 +600,8 @@ module MAVIC
 
       # ---- cotas ----
       def self.gerar_cotas(ents, tf, lista, geral, inverter, movel = nil)
-        off1 = 150.mm
-        off2 = 300.mm
+        off1 = 180.mm
+        off2 = 360.mm
         u0 = geral.min.x
         u1 = geral.max.x
         v0 = geral.min.y
@@ -601,7 +609,7 @@ module MAVIC
         w0 = geral.min.z
         w1 = geral.max.z
 
-        # Coleta bordas das peças marcadas (frentes + estruturais) e de faces soltas grandes
+        # Coleta bordas das peças marcadas (frentes + estruturais) e de faces soltas estruturais
         marcadas_frente = lista.select { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
         estruturais = lista.select { |x| %w[caixaria tamponamento painel prateleira].include?(x['f']) }
         paineis = lista.select { |x| x['f'] == 'painel' }
@@ -615,16 +623,21 @@ module MAVIC
           elsif !estruturais.empty?
             estruturais
           else
-            f = lista.select { |x| x['bb'].min.y <= v0 + 40.mm && x['bb'].diagonal.to_f > 100.mm.to_f }
-            f.empty? ? lista.select { |x| x['bb'].diagonal.to_f > 100.mm.to_f } : f
+            f = lista.select { |x| x['bb'].min.y <= v0 + 40.mm && x['bb'].diagonal.to_f > 250.mm.to_f }
+            f.empty? ? lista.select { |x| x['bb'].diagonal.to_f > 250.mm.to_f } : f
           end
 
-        # Larguras das frentes (embaixo) e de painéis/volumes superiores (em cima)
-        # Tol mínima 120 mm evita cotas micro de 4–10 cm encavaladas
-        us_frente = cadeia_limpa(
-          (marcadas_frente.empty? ? base_front : marcadas_frente).flat_map { |x| [x['bb'].min.x, x['bb'].max.x] },
-          u0, u1, 120.mm
-        )
+        # Larguras exatas das frentes (gavetas/portas): mantém cada gaveta exata (ex.: 0,58m)
+        # sem somar lateral de 4cm na última gaveta; só inclui u0/u1 na cadeia parcial se dist >= 12cm
+        us_frente =
+          if !marcadas_frente.empty?
+            pts_f = unicos(marcadas_frente.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 12.mm)
+            pts_f.unshift(u0) if !pts_f.empty? && (pts_f.first - u0) >= 120.mm.to_f
+            pts_f << u1 if !pts_f.empty? && (u1 - pts_f.last) >= 120.mm.to_f
+            pts_f
+          else
+            cadeia_limpa(base_front.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, u0, u1, 120.mm)
+          end
         us_topo = cadeia_limpa(
           paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x,
           u0, u1, 140.mm
@@ -776,7 +789,7 @@ module MAVIC
         cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
         c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
 
-        todas_tags = TAGS_GERADAS + [TAG_FRENTES]
+        todas_tags = TAGS_GERADAS + [TAG_FRENTES, TAG_IGNORAR]
         vis_orig = todas_tags.map { |n| [n, tag(n).visible?] }.to_h
         ocultos = []
         ents = defn(movel).entities
@@ -799,6 +812,7 @@ module MAVIC
           cena = lambda do |titulo, olho, cima, ext_h, ext_v, tags_on, corte, persp = false|
             TAGS_GERADAS.each { |n| tag(n).visible = tags_on.include?(n) }
             tag(TAG_FRENTES).visible = !tags_on.include?(:sem_frentes)
+            tag(TAG_IGNORAR).visible = persp ? true : false
             if corte && sp
               sp.activate
             else

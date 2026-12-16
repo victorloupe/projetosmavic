@@ -145,7 +145,7 @@ module MAVIC
       def self.tags
         m = Sketchup.active_model
         base = [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ]
-        extras = ([Marcenaria::TAG_FRENTES] + Marcenaria::TAGS_GERADAS).select { |n| m.layers[n] }
+        extras = ([Marcenaria::TAG_FRENTES, Marcenaria::TAG_IGNORAR] + Marcenaria::TAGS_GERADAS).select { |n| m.layers[n] }
         (base + extras).map do |n|
           t = m.layers[n]
           { 'nome' => n, 'visivel' => t ? t.visible? : true, 'grupo' => base.include?(n) ? 'pontos' : 'marcenaria' }

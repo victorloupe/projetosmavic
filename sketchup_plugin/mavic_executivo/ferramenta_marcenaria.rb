@@ -136,15 +136,18 @@ module MAVIC
         m = Sketchup.active_model
         m.start_operation("MAVIC - Marcar #{rotulo_funcao}", true)
         tf = Marcenaria.tag(Marcenaria::TAG_FRENTES)
+        ti = Marcenaria.tag(Marcenaria::TAG_IGNORAR)
         padrao = m.layers[0]
         if @funcao == 'limpar'
           @peca.delete_attribute(Marcenaria::DICT_PECA)
-          @peca.layer = padrao if @peca.layer == tf
+          @peca.layer = padrao if @peca.layer == tf || @peca.layer == ti
         elsif Marcenaria::FUNCOES[@funcao]
           @peca.set_attribute(Marcenaria::DICT_PECA, 'funcao', @funcao)
           if Marcenaria::FUNCOES[@funcao]['frente']
             @peca.layer = tf
-          elsif @peca.layer == tf
+          elsif @funcao == 'ignorar'
+            @peca.layer = ti
+          elsif @peca.layer == tf || @peca.layer == ti
             @peca.layer = padrao
           end
         end

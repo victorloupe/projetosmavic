@@ -18,7 +18,7 @@ module MAVIC
       TITULO  = 9.0    # título embaixo de cada vista
       TT      = 8.0    # nome do móvel (vermelho) em cima da seção
       SEP     = 7.0    # espaço da linha tracejada entre móveis
-      CHAMADA = 42.0   # largura dos textos das chamadas da perspectiva
+      CHAMADA = 40.0   # largura dos textos das chamadas da perspectiva
       VERMELHO = [180, 35, 24].freeze
       BRONZE   = [146, 98, 58].freeze
       BRONZE2  = [117, 78, 46].freeze
@@ -210,7 +210,8 @@ module MAVIC
         alt = [[h / n, 12.0].min, 6.0].max
         topo = y + (h - alt * n) / 2.0
         alvos.each_with_index do |(t, p2), i|
-          b = Geom::Bounds2d.new(x * MM, (topo + i * alt) * MM, CHAMADA * MM, (alt - 1) * MM)
+          bx = [x + 2.5, MARGEM + 4.5].max
+          b = Geom::Bounds2d.new(bx * MM, (topo + i * alt) * MM, (CHAMADA - 2.0) * MM, (alt - 1) * MM)
           lb = Layout::Label.new(t, Layout::Label::LEADER_LINE_TYPE_SINGLE_SEGMENT, p2, b)
           add(lb)
           estilo(lb) do |st|
@@ -241,7 +242,7 @@ module MAVIC
       # ---------- tamanhos e empacotamento ----------
       def self.vistas(ext, s)
         larg, prof, alt = ext
-        mc = [440.0 / s, 13.0].max # folga generosa para as duas linhas de cota (off2 = 300mm) não cortarem
+        mc = [480.0 / s, 15.0].max # folga generosa para as duas linhas de cota (off2 = 360mm) nunca cortarem
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
         tam = {
@@ -877,17 +878,19 @@ module MAVIC
             x = x0 + v['x']
             y = y0 + v['y']
             if v['persp']
-              vx = x + CHAMADA + 4
-              vp = viewport(path, v['cena'], vx, y, v['w'] - CHAMADA - 4, v['h'], nil)
+              vx = x + CHAMADA + 3
+              vp = viewport(path, v['cena'], vx, y, v['w'] - CHAMADA - 3, v['h'], nil)
               mv = moveis_cad[v['movel'].to_i]
               if mv
                 chamadas_cache[mv] ||= chamadas(mv)
                 desenhar_chamadas(vp, chamadas_cache[mv], x, y, v['h'])
               end
-              titulo_vista(v['nome'], nil, vx, y + v['h'] + 1)
+              yt = [y + v['h'] + 1.0, fh - MARGEM - RODAPE - 9.0].min
+              titulo_vista(v['nome'], nil, vx, yt)
             else
               viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
-              titulo_vista(v['nome'], v['escala'], x, y + v['h'] + 1)
+              yt = [y + v['h'] + 1.0, fh - MARGEM - RODAPE - 9.0].min
+              titulo_vista(v['nome'], v['escala'], x, yt)
             end
           end
           rodape(fw, fh, ambiente, f, cfg, format('%02d/%02d', idx + 1, total))

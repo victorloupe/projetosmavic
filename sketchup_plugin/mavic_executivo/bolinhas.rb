@@ -155,12 +155,26 @@ module MAVIC
           ym = (bb.min.y + bb.max.y) / 2.0
           w = ->(x, y, z) { Geom::Point3d.new(x, y, z).transform(q) }
           eh_frente = f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente']
-          item = { e: e, f: f, centro: w.call(xm, eh_frente ? y0 : ym, zm) }
+          item = {
+            e: e,
+            f: f,
+            centro: w.call(xm, eh_frente ? y0 : ym, zm),
+            cantos: f ? [
+              w.call(x0, y0, z0), w.call(x1, y0, z0), w.call(x1, y0, z1), w.call(x0, y0, z1)
+            ] : nil
+          }
           case f
-          when 'porta_esq' then item[:borda] = [w.call(x0, y0, z0), w.call(x0, y0, z1)]
-          when 'porta_dir' then item[:borda] = [w.call(x1, y0, z0), w.call(x1, y0, z1)]
-          when 'basculante' then item[:borda] = [w.call(x0, y0, z1), w.call(x1, y0, z1)]
-          when 'correr' then item[:seta] = [w.call(x0 + (x1 - x0) * 0.2, y0, zm), w.call(x1 - (x1 - x0) * 0.2, y0, zm)]
+          when 'porta_esq'
+            item[:borda] = [w.call(x0, y0, z0), w.call(x0, y0, z1)]
+            item[:tri]   = [w.call(x1, y0, z1), w.call(x0, y0, zm), w.call(x1, y0, z0)]
+          when 'porta_dir'
+            item[:borda] = [w.call(x1, y0, z0), w.call(x1, y0, z1)]
+            item[:tri]   = [w.call(x0, y0, z1), w.call(x1, y0, zm), w.call(x0, y0, z0)]
+          when 'basculante'
+            item[:borda] = [w.call(x0, y0, z1), w.call(x1, y0, z1)]
+            item[:tri]   = [w.call(x0, y0, z0), w.call(xm, y0, z1), w.call(x1, y0, z0)]
+          when 'correr'
+            item[:seta] = [w.call(x0 + (x1 - x0) * 0.2, y0, zm), w.call(x1 - (x1 - x0) * 0.2, y0, zm)]
           end
           out << item
         end
@@ -197,6 +211,140 @@ module MAVIC
         c
       rescue StandardError
         {}
+      end
+
+      # Lista detalhada de cada peça marcada do móvel (para inspecionar, selecionar, inverter ou desmarcar no painel)
+      def self.listar_marcadas(movel)
+        return [] unless movel && movel.valid?
+        m = Sketchup.active_model
+        sel = m.selection
+        frente = movel.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
+        inv = Marcenaria.quadro(frente).inverse
+        itens = []
+        sem_marc = {}
+        coletar = lambda do |ents, tr, nivel|
+          return if nivel > 10
+          ents.each do |e|
+            next unless inst?(e) && !Marcenaria.gerado?(e) && !e.hidden?
+            t = tr * e.transformation
+            fn = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+            if fn
+              bb = Marcenaria.caixa(e, inv * t)
+              l = (bb.width.to_f * 2.54).round
+              a = (bb.depth.to_f * 2.54).round
+              nm = e.name.to_s.strip
+              nm = '' if nm =~ /\AGroup#\d+\z/i
+              itens << {
+                'pid'  => e.persistent_id,
+                'f'    => fn,
+                'nome' => nm,
+                'dims' => (l > 0 || a > 0) ? "#{l}×#{a} cm" : '',
+                'sel'  => sel.include?(e)
+              }
+            else
+              d = e.definition
+              next if d.nil? || sem_marc[d.object_id]
+              antes = itens.size
+              coletar.call(d.entities, t, nivel + 1)
+              sem_marc[d.object_id] = true if itens.size == antes
+            end
+          end
+        end
+        coletar.call(movel.definition.entities, Geom::Transformation.new, 0)
+        itens
+      rescue StandardError
+        []
+      end
+
+      # Seleciona uma peça específica pelo persistent_id (se já for a única selecionada, tira a seleção)
+      def self.selecionar_peca(pid)
+        m = Sketchup.active_model
+        e = m.find_entity_by_persistent_id(pid.to_i)
+        return unless e && e.valid?
+        if m.selection.size == 1 && m.selection.include?(e)
+          limpar_selecao
+          return
+        end
+        cam = Marcenaria.encontrar_caminho(m.entities, e)
+        return unless cam && !cam.empty?
+        pais = cam[0...-1]
+        if m.respond_to?(:active_path=) && (m.active_path || []) != pais
+          m.active_path = pais rescue nil
+        end
+        m.selection.clear
+        m.selection.add(e)
+        m.active_view.invalidate
+      rescue StandardError => err
+        puts "[MAVIC Executivo] selecionar_peca: #{err.message}"
+      end
+
+      # Tira a seleção atual no SketchUp (mantém o móvel ativo se estiver aberto)
+      def self.limpar_selecao
+        m = Sketchup.active_model
+        return unless m
+        m.selection.clear
+        m.active_view.invalidate
+      rescue StandardError
+        nil
+      end
+
+      # Remove a marcação de uma única peça pelo persistent_id
+      def self.desmarcar_peca(pid)
+        m = Sketchup.active_model
+        e = m.find_entity_by_persistent_id(pid.to_i)
+        return unless e && e.valid?
+        m.start_operation('MAVIC - Remover marcação', true)
+        tf = m.layers[Marcenaria::TAG_FRENTES]
+        ti = m.layers[Marcenaria::TAG_IGNORAR]
+        e.delete_attribute(Marcenaria::DICT_PECA)
+        e.layer = m.layers[0] if (tf && e.layer == tf) || (ti && e.layer == ti)
+        m.commit_operation
+        sujar(m)
+        m.active_view.invalidate
+      end
+
+      # Inverte dobradiça esquerda ↔ direita em uma porta já marcada
+      def self.inverter_porta(pid)
+        m = Sketchup.active_model
+        e = m.find_entity_by_persistent_id(pid.to_i)
+        return unless e && e.valid?
+        atual = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+        novo = atual == 'porta_esq' ? 'porta_dir' : (atual == 'porta_dir' ? 'porta_esq' : nil)
+        return unless novo
+        m.start_operation('MAVIC - Inverter dobradiça', true)
+        e.set_attribute(Marcenaria::DICT_PECA, 'funcao', novo)
+        m.commit_operation
+        sujar(m)
+        m.active_view.invalidate
+      end
+
+      # Remove todas as marcações de peças dentro do móvel (mantendo o móvel definido)
+      def self.desmarcar_todas(movel)
+        return unless movel && movel.valid?
+        m = Sketchup.active_model
+        m.start_operation('MAVIC - Desmarcar peças do móvel', true)
+        tf = m.layers[Marcenaria::TAG_FRENTES]
+        ti = m.layers[Marcenaria::TAG_IGNORAR]
+        padrao = m.layers[0]
+        sem_marc = {}
+        limpar = lambda do |ents, nivel|
+          return if nivel > 10
+          ents.each do |e|
+            next unless inst?(e) && !Marcenaria.gerado?(e)
+            if e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
+              e.delete_attribute(Marcenaria::DICT_PECA)
+              e.layer = padrao if (tf && e.layer == tf) || (ti && e.layer == ti)
+            else
+              d = e.definition
+              next if d.nil? || sem_marc[d.object_id]
+              limpar.call(d.entities, nivel + 1)
+            end
+          end
+        end
+        limpar.call(movel.definition.entities, 0)
+        m.commit_operation
+        sujar(m)
+        m.active_view.invalidate
       end
 
       # peças do móvel com o caminho de grupos até elas (a partir do móvel)
@@ -332,7 +480,7 @@ module MAVIC
           end
 
           def cor_cache(rgb)
-            @cores[rgb] ||= Sketchup::Color.new(*rgb)
+            (@cores ||= {})[rgb] ||= Sketchup::Color.new(*rgb)
           end
 
           def draw(view)
@@ -358,16 +506,35 @@ module MAVIC
               end
               cor_rgb, letra, nome = Bolinhas::ESTILO[it[:f]] || [[80, 80, 80], '?', it[:f]]
               cor = cor_cache(cor_rgb)
+              selecionada = sel.include?(it[:e])
+
+              # Destaca o contorno e preenchimento suave da peça quando ela está selecionada!
+              if selecionada && it[:cantos] && it[:cantos].all? { |pt| (pt - eye) % dir > 0 }
+                pts2 = it[:cantos].map { |pt| view.screen_coords(pt) }
+                view.drawing_color = Sketchup::Color.new(cor_rgb[0], cor_rgb[1], cor_rgb[2], 65)
+                view.draw2d(GL_QUADS, pts2)
+                view.line_stipple = ''
+                view.line_width = 3
+                view.drawing_color = cor
+                view.draw2d(GL_LINE_LOOP, pts2)
+              end
+
+              # Triângulo completo de abertura + barra grossa na borda da dobradiça
+              if it[:tri] && it[:tri].all? { |pt| (pt - eye) % dir > 0 }
+                t0 = view.screen_coords(it[:tri][0])
+                t1 = view.screen_coords(it[:tri][1])
+                t2 = view.screen_coords(it[:tri][2])
+                view.line_stipple = '-'
+                view.line_width = selecionada ? 2.5 : 1.6
+                view.drawing_color = cor
+                view.draw2d(GL_LINES, [t0, t1, t2, t1])
+              end
               if it[:borda] && (it[:borda][0] - eye) % dir > 0 && (it[:borda][1] - eye) % dir > 0
                 a = view.screen_coords(it[:borda][0])
                 b = view.screen_coords(it[:borda][1])
-                view.line_stipple = '-'
-                view.line_width = 1.5
-                view.drawing_color = cor
-                meio = Geom::Point3d.new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, 0)
-                view.draw2d(GL_LINES, [p, meio])
                 view.line_stipple = ''
-                view.line_width = 5
+                view.line_width = selecionada ? 6 : 4.5
+                view.drawing_color = cor
                 view.draw2d(GL_LINES, [a, b])
               end
               if it[:seta] && (it[:seta][0] - eye) % dir > 0 && (it[:seta][1] - eye) % dir > 0
@@ -377,7 +544,7 @@ module MAVIC
                 seta(view, b, a, cor)
               end
               r = letra.size > 1 ? 11.5 : 10.0
-              circulo(view, p, r + 3, COR_BRANCO, nil, 0) if sel.include?(it[:e])
+              circulo(view, p, r + 3.5, COR_BRANCO, cor, 2) if selecionada
               circulo(view, p, r, cor, COR_BRANCO, 2)
               view.draw_text(Geom::Point3d.new(p.x, p.y - 7, 0), letra,
                              size: 9, bold: true, color: COR_BRANCO,

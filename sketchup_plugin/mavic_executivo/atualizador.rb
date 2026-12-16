@@ -176,6 +176,7 @@ module MAVIC
             @recarregar_falhou = true
           end
         end
+        Bolinhas.aplicar(Sketchup.active_model) if defined?(Bolinhas) && Bolinhas.respond_to?(:aplicar)
         Painel.recarregar_html if defined?(Painel) && Painel.respond_to?(:recarregar_html)
       rescue => e
         puts "[MAVIC Executivo] Aviso ao recarregar: #{e.message}"

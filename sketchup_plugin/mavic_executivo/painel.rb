@@ -93,7 +93,9 @@ module MAVIC
         Marcenaria.info_selecao(moveis).merge(
           'alvo' => Prancha.info_alvo,
           'imovel' => Pontos.info_imovel,
-          'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(movel, moveis) : {}
+          'tem_selecao' => m ? !m.selection.empty? : false,
+          'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(movel, moveis) : {},
+          'marcadas' => defined?(Bolinhas) && movel ? Bolinhas.listar_marcadas(movel) : []
         )
       end
 
@@ -142,9 +144,10 @@ module MAVIC
         enviar('receberVersao', 'versao' => VERSION, 'novaVersao' => Atualizador.nova_versao)
       end
 
-      # Depois de atualizar: recarrega a tela do painel aberto com os arquivos novos
+      # Depois de atualizar: re-registra callbacks novos e recarrega o HTML do painel aberto
       def self.recarregar_html
         return unless visivel?
+        registrar(@dlg)
         @dlg.set_file(File.join(PASTA, 'ui', 'painel.html'))
       end
 
@@ -203,6 +206,31 @@ module MAVIC
 
         dlg.add_action_callback('selecionarFuncao') do |_c, funcao|
           Bolinhas.selecionar(funcao.to_s) if defined?(Bolinhas)
+          enviar_selecao
+        end
+
+        dlg.add_action_callback('selecionarPeca') do |_c, pid|
+          Bolinhas.selecionar_peca(pid) if defined?(Bolinhas)
+          enviar_selecao
+        end
+
+        dlg.add_action_callback('desmarcarPeca') do |_c, pid|
+          Bolinhas.desmarcar_peca(pid) if defined?(Bolinhas)
+          enviar_selecao
+        end
+
+        dlg.add_action_callback('inverterPorta') do |_c, pid|
+          Bolinhas.inverter_porta(pid) if defined?(Bolinhas)
+          enviar_selecao
+        end
+
+        dlg.add_action_callback('limparSelecao') do |_c|
+          Bolinhas.limpar_selecao if defined?(Bolinhas)
+          enviar_selecao
+        end
+
+        dlg.add_action_callback('desmarcarTodasPecas') do |_c|
+          Bolinhas.desmarcar_todas(Marcenaria.movel_da_selecao) if defined?(Bolinhas)
           enviar_selecao
         end
 

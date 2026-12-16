@@ -1,8 +1,8 @@
 {
-    "version":  "0.17.0",
+    "version":  "0.18.0",
     "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "e246cf18b23b56cce3e4d93b7a81ff5261ec194e4fb3271c954b9eb537375e80",
-    "changelog":  "Cotas arquitetonicas vetoriais nitidas no LayOut (sem sobreposicao e sem invadir o movel), chamadas de material sempre fora do desenho e linhas guias ocultadas automaticamente na exportacao.",
+    "sha256":  "6c75ed5dd58b2359332c522672a5dd291501a50589871d23a1341641bbf17080",
+    "changelog":  "Correcao das etiquetas 3D apos atualizacao sem reiniciar, triangulo completo + destaque visual da peca selecionada no 3D, lista individual de pecas marcadas (Ver, inverter dobradica, desmarcar) e botao Tirar selecao.",
     "mandatory":  false,
     "published_at":  "2026-12-16"
 }

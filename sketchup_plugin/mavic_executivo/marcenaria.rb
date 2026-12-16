@@ -430,8 +430,55 @@ module MAVIC
       end
 
       def self.dim(ents, a, b, off)
-        return if a.distance(b) < 5.mm
-        ents.add_dimension_linear(a, b, off)
+        return if a.distance(b) < 10.mm
+        d = ents.add_dimension_linear(a, b, off)
+        if d
+          d.arrow_type = Sketchup::Dimension::ARROW_SLASH if defined?(Sketchup::Dimension::ARROW_SLASH) && d.respond_to?(:arrow_type=)
+          d.aligned_text_position = Sketchup::Dimension::TEXT_ABOVE if defined?(Sketchup::Dimension::TEXT_ABOVE) && d.respond_to?(:aligned_text_position=)
+        end
+        d
+      end
+
+      def self.material_texto
+        nome = 'MAVIC Texto'
+        mat = model.materials[nome]
+        unless mat
+          mat = model.materials.add(nome)
+          mat.color = Sketchup::Color.new(40, 38, 35)
+        end
+        mat
+      end
+
+      # Texto vetorial centralizado na frente da peça (nunca vaza para fora da gaveta/porta)
+      def self.texto_centralizado(ents, texto, um, v, wm, larg_peca, alt_peca)
+        alt_txt = [[alt_peca * 0.17, 42.mm.to_f].min, 20.mm.to_f].max
+        tg = ents.add_group
+        tg.entities.add_3d_text(texto.to_s, TextAlignCenter, 'Arial', false, false, alt_txt, 0.4, 0.0, true, 0.0)
+        bb = tg.bounds
+        if bb.empty?
+          tg.erase!
+          return
+        end
+        mat = material_texto
+        tg.entities.grep(Sketchup::Face).each do |fc|
+          fc.material = mat
+          fc.back_material = mat
+        end
+        tg.entities.grep(Sketchup::Edge).each { |ed| ed.hidden = true }
+
+        # Se o texto for mais largo que 72% da frente, reduz proporcionalmente
+        max_w = [larg_peca * 0.72, 20.mm.to_f].max
+        esc = bb.width.to_f > max_w ? (max_w / bb.width.to_f) : 1.0
+        cx = bb.center.x
+        cy = bb.center.y
+        tr_c = Geom::Transformation.translation(vt(-cx, -cy, 0))
+        tr_s = Geom::Transformation.scaling(esc, esc, 1.0)
+        tr_r = Geom::Transformation.rotation(ORIGIN, X_AXIS, 90.degrees)
+        tr_p = Geom::Transformation.translation(p(um, v - 1.5.mm, wm))
+        tg.transformation = tr_p * tr_r * tr_s * tr_c
+      rescue StandardError
+        t = ents.add_text(texto.to_s, p(um, v - 1.mm, wm))
+        t.display_leader = false if t.respond_to?(:display_leader=)
       end
 
       def self.gerar(opts, movel = nil)
@@ -527,16 +574,15 @@ module MAVIC
           end
           texto = FUNCOES[f]['texto']
           next unless texto
-          t = e.add_text(texto, p(um, v - 1.mm, wm))
-          t.display_leader = false if t.respond_to?(:display_leader=)
+          texto_centralizado(e, texto, um, v, wm, (u1 - u0).to_f, (w1 - w0).to_f)
         end
         finalizar_aux(g, tf)
       end
 
       # Constrói cadeia de cotas limpa entre min_v e max_v, sem micro-cotas que encavalem texto
-      def self.cadeia_limpa(vals, min_v, max_v, tol_min = 35.mm)
+      def self.cadeia_limpa(vals, min_v, max_v, tol_min = 120.mm)
         tol = tol_min.to_f
-        return [min_v, max_v] if (max_v - min_v) <= tol
+        return [min_v, max_v] if (max_v - min_v) <= tol * 1.4
         inter = vals.map(&:to_f).select { |v| v > min_v + tol && v < max_v - tol }.sort
         out = [min_v]
         inter.each { |v| out << v if (v - out.last) >= tol }
@@ -546,8 +592,8 @@ module MAVIC
 
       # ---- cotas ----
       def self.gerar_cotas(ents, tf, lista, geral, inverter, movel = nil)
-        off1 = 160.mm
-        off2 = 340.mm
+        off1 = 150.mm
+        off2 = 300.mm
         u0 = geral.min.x
         u1 = geral.max.x
         v0 = geral.min.y
@@ -574,23 +620,24 @@ module MAVIC
           end
 
         # Larguras das frentes (embaixo) e de painéis/volumes superiores (em cima)
+        # Tol mínima 120 mm evita cotas micro de 4–10 cm encavaladas
         us_frente = cadeia_limpa(
           (marcadas_frente.empty? ? base_front : marcadas_frente).flat_map { |x| [x['bb'].min.x, x['bb'].max.x] },
-          u0, u1, 35.mm
+          u0, u1, 120.mm
         )
         us_topo = cadeia_limpa(
           paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x,
-          u0, u1, 50.mm
+          u0, u1, 140.mm
         )
-        # Alturas parciais (gavetas, nicho, tampo, painel)
+        # Alturas parciais (base, gavetas, nicho/tampo, painel) com passo mínimo legível (110 mm)
         ws = cadeia_limpa(
           base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z,
-          w0, w1, 35.mm
+          w0, w1, 110.mm
         )
         # Profundidades parciais (ex.: painel atrás + rack na frente)
         vs = cadeia_limpa(
           (marcadas_frente + estruturais).flat_map { |x| [x['bb'].min.y, x['bb'].max.y] },
-          v0, v1, 35.mm
+          v0, v1, 100.mm
         )
 
         # Vista frontal
@@ -632,8 +679,8 @@ module MAVIC
         lim = 45.mm.to_f
         verticais = internas.select { |x| x['bb'].width.to_f < lim && x['bb'].depth.to_f > 100.mm.to_f }
         horizontais = internas.select { |x| x['bb'].depth.to_f < lim && x['bb'].width.to_f > 100.mm.to_f }
-        ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 45.mm)
-        wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 35.mm)
+        ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 140.mm)
+        wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 110.mm)
         if ui.size > 2
           ui.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
         end
@@ -704,9 +751,26 @@ module MAVIC
         finalizar_aux(g, tf)
       end
 
+      def self.aplicar_fundo_branco(m)
+        ro = m.rendering_options
+        branco = Sketchup::Color.new(255, 255, 255)
+        ro['BackgroundColor'] = branco if ro.key?('BackgroundColor')
+        ro['SkyColor'] = branco if ro.key?('SkyColor')
+        ro['GroundColor'] = branco if ro.key?('GroundColor')
+        ro['DrawGround'] = false if ro.key?('DrawGround')
+        ro['DrawHorizon'] = false if ro.key?('DrawHorizon')
+        ro['DisplaySky'] = false if ro.key?('DisplaySky')
+        ro['DisplayFog'] = false if ro.key?('DisplayFog')
+        ro['DisplaySketchAxes'] = false if ro.key?('DisplaySketchAxes')
+        m.styles.update_selected_style if m.styles && m.styles.respond_to?(:update_selected_style)
+      rescue StandardError
+        nil
+      end
+
       # ---- cenas ----
       def self.gerar_cenas(movel, caminho, tf, geral, sp, nome, inverter)
         m = model
+        aplicar_fundo_branco(m)
         view = m.active_view
         c0 = view.camera
         cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)

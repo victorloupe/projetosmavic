@@ -1,8 +1,8 @@
 {
-    "version": "0.12.0",
+    "version": "0.13.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "7c1af3a15d2e5533fe375b50c0a2229a6d923125ea1bf97d5d6209884e50732a",
-    "changelog": "Distribuição automática equilibrada aproveitando a folha A3 inteira em escalas maiores (1:15, 1:20, 1:25, 1:30), perspectiva 3D mais próxima e cotas completas sem encavalamento em todas as vistas (frontal, interna, planta e corte).",
+    "sha256": "eba629d2ad4d646966150a3bba7ee12e6bb0d58e49e39381b4ab438e6994790a",
+    "changelog": "Fundo branco puro em todas as cenas e miniaturas (sem céu/chão/eixos), texto GAVETA/PORTA vetorial perfeitamente centralizado no meio de cada frente, cotas arquitetônicas com traço 45° e sem encavalamento, e novo carimbo MAVIC no LayOut (sem data e com destaque bronze).",
     "mandatory": false,
     "published_at": "2026-12-15"
 }

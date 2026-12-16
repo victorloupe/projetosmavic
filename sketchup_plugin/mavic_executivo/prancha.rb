@@ -13,13 +13,20 @@ module MAVIC
       FOLHAS  = { 'A3' => [420.0, 297.0], 'A2' => [594.0, 420.0] }.freeze
       MARGEM  = 10.0
       CABECALHO = 16.0 # faixa de cima: notas e nome do ambiente
-      RODAPE  = 15.0   # carimbo em faixa
+      RODAPE  = 16.0   # carimbo em faixa
       GAP     = 6.0
       TITULO  = 9.0    # título embaixo de cada vista
       TT      = 8.0    # nome do móvel (vermelho) em cima da seção
       SEP     = 7.0    # espaço da linha tracejada entre móveis
-      CHAMADA = 38.0   # largura dos textos das chamadas da perspectiva
-      VERMELHO = [200, 30, 30].freeze
+      CHAMADA = 42.0   # largura dos textos das chamadas da perspectiva
+      VERMELHO = [180, 35, 24].freeze
+      BRONZE   = [146, 98, 58].freeze
+      BRONZE2  = [117, 78, 46].freeze
+      ALABASTRO = [250, 249, 246].freeze
+      AREIA    = [243, 239, 233].freeze
+      PRETO    = [28, 27, 25].freeze
+      CINZA    = [107, 101, 93].freeze
+      BRANCO   = [255, 255, 255].freeze
       ORDEM_VISTAS = [
         ['frontal', 'Vista frontal',      '02', 'VISTA FRONTAL'],
         ['sem',     'Frontal sem portas', '03', 'VISTA FRONTAL - INTERNA'],
@@ -122,14 +129,14 @@ module MAVIC
         Sketchup::Color.new(*rgb)
       end
 
-      # título embaixo da vista: "VISTA FRONTAL" em negrito e a escala ao lado
+      # título embaixo da vista: "VISTA FRONTAL" em negrito e a escala em bronze
       def self.titulo_vista(nome, escala, x, y)
-        texto(nome, x, y, 8, true)
-        texto(escala ? "ESC. 1:#{escala}" : 'SEM ESCALA', x, y + 4, 5.5)
+        texto_cor(nome, x, y, 8, true, PRETO)
+        texto_cor(escala ? "ESC. 1:#{escala}" : 'SEM ESCALA', x, y + 4, 5.5, true, BRONZE)
       end
 
-      def self.texto_cor(str, x, y, tam, negrito, rgb)
-        t = texto(str, x, y, tam, negrito)
+      def self.texto_cor(str, x, y, tam, negrito, rgb, ancora = nil)
+        t = texto(str, x, y, tam, negrito, ancora)
         estilo(t) { |st| st.text_color = cor(rgb) } rescue nil
         t
       end
@@ -234,7 +241,7 @@ module MAVIC
       # ---------- tamanhos e empacotamento ----------
       def self.vistas(ext, s)
         larg, prof, alt = ext
-        mc = 360.0 / s # espaço das cotas (off2 = 340mm), no papel (mm)
+        mc = [440.0 / s, 13.0].max # folga generosa para as duas linhas de cota (off2 = 300mm) não cortarem
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
         tam = {
@@ -668,7 +675,7 @@ module MAVIC
         end
       end
 
-      # Captura miniaturas reais (JPEG base64) das cenas existentes no modelo para a prévia interativa
+      # Captura miniaturas reais (JPEG base64) das cenas existentes com fundo sempre branco
       def self.capturar_miniaturas(plano)
         m = model
         view = m.active_view
@@ -687,6 +694,12 @@ module MAVIC
         hid_orig = m.entities.to_a.select { |e| e.respond_to?(:hidden?) }.map { |e| [e, e.hidden?] }.to_h
         sp_orig = m.entities.respond_to?(:active_section_plane) ? m.entities.active_section_plane : nil
         bol_ant = defined?(Bolinhas) ? Bolinhas.temporario(m, false) : nil
+
+        ro = m.rendering_options
+        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes]
+        ro_orig = {}
+        chaves_ro.each { |k| ro_orig[k] = ro[k] if ro.key?(k) }
+        branco = Sketchup::Color.new(255, 255, 255)
         thumbs = {}
 
         begin
@@ -695,18 +708,27 @@ module MAVIC
             po['TransitionTime'] = 0
           end
           asp = view.vpheight.to_f / [view.vpwidth, 1].max
-          w_px = 380
+          w_px = 400
           h_px = (w_px * asp).round
           h_px = 180 if h_px < 180
-          h_px = 380 if h_px > 380
+          h_px = 400 if h_px > 400
 
           existentes.each_with_index do |nome, idx|
             pg = m.pages[nome]
             next unless pg && pg.valid?
             m.pages.selected_page = pg
+            # Força fundo branco puro e sem eixos em cada cena antes de capturar
+            ro['BackgroundColor'] = branco if ro.key?('BackgroundColor')
+            ro['SkyColor'] = branco if ro.key?('SkyColor')
+            ro['GroundColor'] = branco if ro.key?('GroundColor')
+            ro['DrawGround'] = false if ro.key?('DrawGround')
+            ro['DrawHorizon'] = false if ro.key?('DrawHorizon')
+            ro['DisplaySky'] = false if ro.key?('DisplaySky')
+            ro['DisplayFog'] = false if ro.key?('DisplayFog')
+            ro['DisplaySketchAxes'] = false if ro.key?('DisplaySketchAxes')
             view.refresh if view.respond_to?(:refresh)
             tmp = File.join(Sketchup.temp_dir, "mavic_thumb_#{idx}_#{Time.now.to_i}.jpg")
-            ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.78)
+            ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.80)
             if ok && File.exist?(tmp)
               thumbs[nome] = 'data:image/jpeg;base64,' + Base64.strict_encode64(File.binread(tmp))
             end
@@ -724,6 +746,7 @@ module MAVIC
             hid_orig.each { |e, h| e.hidden = h if e.valid? }
             m.entities.active_section_plane = sp_orig if m.entities.respond_to?(:active_section_plane=)
           end
+          ro_orig.each { |k, v| ro[k] = v rescue nil }
           vis_orig.each { |l, v| l.visible = v if l.valid? }
           view.camera = cam_orig
           view.invalidate
@@ -886,53 +909,83 @@ module MAVIC
         puts e.backtrace.first(6).join("\n")
       end
 
-      # Faixa de cima: notas à esquerda e o ambiente numa caixa cinza à direita
+      # Faixa de cima: notas à esquerda e caixa elegante do ambiente à direita (identidade MAVIC)
       def self.cabecalho_folha(fw, ambiente, f)
         x = MARGEM + 4
-        y = MARGEM + 3
-        texto('CONFERIR MEDIDAS NO LOCAL', x, y, 7)
-        texto('QUALQUER DÚVIDA, CONTATAR O RESPONSÁVEL TÉCNICO', x, y + 4, 7)
-        bw = 120.0
+        y = MARGEM + 2.8
+        texto_cor('CONFERIR TODAS AS MEDIDAS NO LOCAL', x, y, 6.8, true, PRETO)
+        texto_cor('QUALQUER DÚVIDA, CONTATAR O RESPONSÁVEL TÉCNICO', x, y + 4.2, 6.2, false, CINZA)
+        bw = 118.0
         bx = fw - MARGEM - bw
-        retangulo_cheio(bx, MARGEM, bw, CABECALHO - 2, [217, 217, 217])
-        texto(ambiente.to_s.upcase, bx + bw / 2.0, MARGEM + (CABECALHO - 2) / 2.0, 10, false,
-              Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
-        texto(f['cabecalho'].to_s, bx - 4, MARGEM + 3, 6.5, true, Layout::FormattedText::ANCHOR_TYPE_TOP_RIGHT)
+        bh = CABECALHO - 2.0
+        retangulo_cheio(bx, MARGEM, bw, bh, AREIA)
+        retangulo_cheio(bx, MARGEM, 2.2, bh, BRONZE)
+        texto_cor(ambiente.to_s.upcase, bx + bw / 2.0 + 1.0, MARGEM + bh / 2.0, 10, true, PRETO,
+                  Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+        texto_cor(f['cabecalho'].to_s, bx - 4, MARGEM + 3.5, 6.5, true, BRONZE,
+                  Layout::FormattedText::ANCHOR_TYPE_TOP_RIGHT)
+        linha(MARGEM, MARGEM + bh, fw - MARGEM, MARGEM + bh, 0.3)
       end
 
-      # Carimbo em faixa no rodapé com logo MAVIC
+      # Carimbo arquitetônico MAVIC no rodapé (sem data, hierarquia limpa e destaque bronze)
       def self.rodape(fw, fh, ambiente, f, cfg, folha)
         y = fh - MARGEM - RODAPE
         x0 = MARGEM
         w = fw - 2 * MARGEM
-        retangulo_cheio(x0, y, w, RODAPE, [242, 239, 234])
-        linha(x0, y, x0 + w, y, 0.5)
+        retangulo_cheio(x0, y, w, RODAPE, ALABASTRO)
+        # Filete superior bronze MAVIC
+        retangulo_cheio(x0, y, w, 1.2, BRONZE)
+
         logo_arq = File.join(PASTA, 'icones', 'logo-mark.png')
         com_logo = false
         if File.exist?(logo_arq) && defined?(Layout::Image)
           begin
-            img = Layout::Image.new(logo_arq, Geom::Bounds2d.new((x0 + 2.5) * MM, (y + 2.0) * MM, 10.0 * MM, 11.0 * MM))
+            img = Layout::Image.new(logo_arq, Geom::Bounds2d.new((x0 + 3.0) * MM, (y + 2.6) * MM, 10.5 * MM, 11.4 * MM))
             add(img)
             com_logo = true
           rescue StandardError
             com_logo = false
           end
         end
+
+        # Células proporcionais sem DATA (total = 1.00)
         celulas = [
-          [0.29, 'MAVIC ARQUITETURA E ENGENHARIA', cfg['responsavel'].to_s],
-          [0.19, 'CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente']],
-          [0.19, 'AMBIENTE', ambiente],
-          [0.12, 'ESCALA', f['escala_txt']],
-          [0.11, 'DATA', Time.now.strftime('%d/%m/%Y')],
-          [0.10, 'PRANCHA', folha]
+          [:marca,  0.26, 'MAVIC', 'ARQUITETURA E ENGENHARIA'],
+          [:campo,  0.25, 'RESPONSÁVEL TÉCNICO', cfg['responsavel'].to_s.empty? ? '-' : cfg['responsavel'].to_s],
+          [:campo,  0.20, 'CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente'].to_s],
+          [:campo,  0.14, 'AMBIENTE', ambiente.to_s.upcase],
+          [:escala, 0.07, 'ESCALA', f['escala_txt'].to_s],
+          [:prancha, 0.08, 'PRANCHA', folha.to_s]
         ]
+
         x = x0
-        celulas.each_with_index do |(fr, rot, val), i|
+        celulas.each_with_index do |(tipo, fr, rot, val), i|
           cw = w * fr
-          linha(x, y, x, y + RODAPE, 0.3) if i > 0
-          tx = (i.zero? && com_logo) ? x + 14.5 : x + 3
-          texto(rot, tx, y + 2.5, 5.5, i.zero?)
-          texto(val.to_s, tx, y + 7, 7.5, !i.zero?)
+          if tipo == :prancha
+            retangulo_cheio(x, y, cw, RODAPE, BRONZE)
+            texto_cor(rot, x + cw / 2.0, y + 3.0, 5.2, true, BRANCO,
+                      Layout::FormattedText::ANCHOR_TYPE_TOP_CENTER)
+            texto_cor(val, x + cw / 2.0, y + 7.2, 9.5, true, BRANCO,
+                      Layout::FormattedText::ANCHOR_TYPE_TOP_CENTER)
+          else
+            if i > 0
+              l = linha(x, y + 1.2, x, y + RODAPE, 0.3)
+              estilo(l) { |st| st.stroke_color = cor([212, 200, 186]) }
+            end
+            if tipo == :marca
+              tx = com_logo ? x + 15.5 : x + 3.5
+              texto_cor(rot, tx, y + 3.0, 10.5, true, BRONZE2)
+              texto_cor(val, tx, y + 9.5, 5.2, true, CINZA)
+            elsif tipo == :escala
+              texto_cor(rot, x + cw / 2.0, y + 3.0, 5.0, true, BRONZE,
+                        Layout::FormattedText::ANCHOR_TYPE_TOP_CENTER)
+              texto_cor(val, x + cw / 2.0, y + 7.6, 8.2, true, PRETO,
+                        Layout::FormattedText::ANCHOR_TYPE_TOP_CENTER)
+            else
+              texto_cor(rot, x + 3.2, y + 3.0, 5.0, true, BRONZE)
+              texto_cor(val, x + 3.2, y + 7.6, 8.0, true, PRETO)
+            end
+          end
           x += cw
         end
       end

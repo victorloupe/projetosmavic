@@ -1290,13 +1290,17 @@ function miniatura(f, i, p){
       </div>
       ${barraSel}
       <svg class="folha-svg" viewBox="0 0 ${fw} ${fh}">
-        <rect x="${m}" y="${m}" width="${fw - 2 * m}" height="${fh - 2 * m}" fill="none" stroke="#1C1B19" stroke-width="1"/>
-        <text x="${m + 4}" y="${m + 6}" font-size="5" fill="#1C1B19">CONFERIR MEDIDAS NO LOCAL</text>
-        <rect x="${fw - m - 120}" y="${m}" width="120" height="${(p.cabecalho || 16) - 2}" fill="#E6E1D9"/>
-        <text x="${fw - m - 60}" y="${m + 9}" font-size="7" text-anchor="middle" fill="#1C1B19">${esc(String(p.ambiente || '').toUpperCase())}</text>
-        <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="${rod}" fill="#F2EFEA" stroke="#1C1B19" stroke-width="0.5"/>
-        <text x="${m + 4}" y="${fh - m - rod + 9}" font-size="5.5" font-weight="700" fill="#92623A">MAVIC</text>
-        <text x="${fw - m - 4}" y="${fh - m - rod + 9}" font-size="5.5" text-anchor="end" fill="#1C1B19">PRANCHA ${String(i + 1).padStart(2, '0')}</text>
+        <rect x="${m}" y="${m}" width="${fw - 2 * m}" height="${fh - 2 * m}" fill="#fff" stroke="#1C1B19" stroke-width="1"/>
+        <text x="${m + 4}" y="${m + 6}" font-size="4.8" font-weight="700" fill="#1C1B19">CONFERIR TODAS AS MEDIDAS NO LOCAL</text>
+        <rect x="${fw - m - 118}" y="${m}" width="118" height="${(p.cabecalho || 16) - 2}" fill="#F3EFE9"/>
+        <rect x="${fw - m - 118}" y="${m}" width="2.2" height="${(p.cabecalho || 16) - 2}" fill="#92623A"/>
+        <text x="${fw - m - 58}" y="${m + 9}" font-size="7" font-weight="700" text-anchor="middle" fill="#1C1B19">${esc(String(p.ambiente || '').toUpperCase())}</text>
+        <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="${rod}" fill="#FAF9F6" stroke="#1C1B19" stroke-width="0.5"/>
+        <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="1.4" fill="#92623A"/>
+        <text x="${m + 4}" y="${fh - m - rod + 9.5}" font-size="6.2" font-weight="700" fill="#754E2E">MAVIC</text>
+        <rect x="${fw - m - 32}" y="${fh - m - rod}" width="32" height="${rod}" fill="#92623A"/>
+        <text x="${fw - m - 16}" y="${fh - m - rod + 6}" font-size="4" font-weight="700" text-anchor="middle" fill="#fff">PRANCHA</text>
+        <text x="${fw - m - 16}" y="${fh - m - rod + 12.5}" font-size="6.8" font-weight="700" text-anchor="middle" fill="#fff">${String(i + 1).padStart(2, '0')}/${String(p.folhas.length).padStart(2, '0')}</text>
         ${seps}${secoes}${caixas}
       </svg>
       ${barraOcultas}

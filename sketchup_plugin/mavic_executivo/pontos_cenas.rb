@@ -117,6 +117,7 @@ module MAVIC
         pl = planta(cat)
         return [] unless pl
 
+        Marcenaria.aplicar_fundo_branco(m) if Marcenaria.respond_to?(:aplicar_fundo_branco)
         view = m.active_view
         c0 = view.camera
         cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)

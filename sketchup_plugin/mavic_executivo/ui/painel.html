@@ -722,11 +722,12 @@ const FN_ICO = {
   prateleira:'<path d="M4 4v16M20 4v16M4 12h16"/>',
   fundo:'<rect x="4" y="4" width="16" height="16"/><path d="M4 10l6-6M4 16l12-12M8 20l12-12M14 20l6-6"/>',
   tamponamento:'<rect x="4" y="4" width="16" height="16"/><path d="M7 4v16"/>',
+  painel:'<rect x="3" y="4" width="18" height="16"/><path d="M7 4v16M11 4v16M15 4v16M19 4v16"/>',
   ignorar:I.eyeoff,
   limpar:'<path d="M6 6l12 12M18 6L6 18"/>'
 };
 const fnIco = n => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${FN_ICO[n]}</svg>`;
-const ROT_FN = {caixaria:'Caixaria', porta_esq:'Porta (dobr. esq.)', porta_dir:'Porta (dobr. dir.)', basculante:'Basculante', correr:'Porta de correr', gaveta:'Gaveta', gavetao:'Gavetão', prateleira:'Prateleira', fundo:'Fundo', tamponamento:'Tamponamento'};
+const ROT_FN = {caixaria:'Caixaria', porta_esq:'Porta (dobr. esq.)', porta_dir:'Porta (dobr. dir.)', basculante:'Basculante', correr:'Porta de correr', gaveta:'Gaveta', gavetao:'Gavetão', prateleira:'Prateleira', fundo:'Fundo', tamponamento:'Tamponamento', painel:'Painel / Ripado'};
 const DICA_FN = {
   caixaria:'Laterais, base e tampo da caixa do móvel',
   porta_esq:'Porta de abrir com dobradiças à esquerda (olhando de frente)',
@@ -738,13 +739,15 @@ const DICA_FN = {
   prateleira:'Prateleira interna',
   fundo:'Painel de fundo do móvel',
   tamponamento:'Peça de acabamento lateral ou superior',
+  painel:'Painel de TV, cabeceira ou ripado',
   ignorar:'TV, plantas, quadros, puxadores ou objetos que não devem entrar em cotas/legendas'
 };
 const FRENTES = [['-y','Frente para -Y (padrão SketchUp)'],['+y','Frente para +Y'],['-x','Frente para -X'],['+x','Frente para +X']];
 const FN_BOL = {
   caixaria:['120,113,100','C'], porta_esq:['37,99,235','P'], porta_dir:['124,58,237','P'],
   basculante:['13,148,136','B'], correr:['22,163,74','CR'], gaveta:['234,88,12','G'],
-  gavetao:['180,83,9','GV'], prateleira:['202,138,4','PR'], fundo:['100,116,139','F'], tamponamento:['190,24,93','T']
+  gavetao:['180,83,9','GV'], prateleira:['202,138,4','PR'], fundo:['100,116,139','F'],
+  tamponamento:['190,24,93','T'], painel:['146,98,58','PN']
 };
 const bol = k => k && FN_BOL[k] ? `<span class="bol" style="background:rgb(${FN_BOL[k][0]})">${FN_BOL[k][1]}</span>` : '<span class="bol vazia"></span>';
 
@@ -895,7 +898,7 @@ function telaMarcenaria(){
       </div>`)}
     ${etapa(4, '', 'Gerar o executivo', 'Cria as cenas no SketchUp mantendo sua tela de trabalho limpa.', `
       <div class="card">
-        ${chk('so_marcadas', 'Usar só peças marcadas', 'Recomendado: evita cotar ou legendar TV, plantas e acessórios')}
+        ${chk('so_marcadas', 'Legendas só de peças marcadas', 'Cotas e cenas sempre pegam o móvel inteiro; só as legendas filtram pelas peças marcadas')}
         ${chk('cenas', 'Cenas do móvel', 'Planta, vista frontal, sem portas, corte lateral e perspectiva')}
         ${chk('cotas', 'Cotas automáticas', 'Medidas gerais e das peças (sem micro-cotas de folga)')}
         ${chk('simbologia', 'Simbologia de abertura', 'Traços de dobradiça, basculante e porta de correr')}

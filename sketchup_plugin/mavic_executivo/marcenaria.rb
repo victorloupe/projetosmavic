@@ -36,6 +36,7 @@ module MAVIC
         'prateleira'   => { 'nome' => 'Prateleira',                      'grupo' => 'Prateleiras',       'frente' => false, 'texto' => nil },
         'fundo'        => { 'nome' => 'Fundo',                           'grupo' => 'Fundo',             'frente' => false, 'texto' => nil },
         'tamponamento' => { 'nome' => 'Tamponamento',                    'grupo' => 'Tamponamento',      'frente' => false, 'texto' => nil },
+        'painel'       => { 'nome' => 'Painel / Ripado',                 'grupo' => 'Painel / Ripado',   'frente' => false, 'texto' => nil },
         'ignorar'      => { 'nome' => 'Ignorar (TV, decoração, etc.)',   'grupo' => 'Ignorar',           'frente' => false, 'texto' => nil }
       }.freeze
 
@@ -270,6 +271,61 @@ module MAVIC
         todas
       end
 
+      # Limites reais do móvel inteiro (no quadro local): inclui TODAS as peças
+      # não-ignoradas e também faces/geometria solta dentro do móvel ou subgrupos.
+      def self.acumular_limites(ents, tr, bb, nivel = 0)
+        return if nivel > 10
+        ents.each do |e|
+          next unless e.valid? && !e.hidden?
+          if e.is_a?(Sketchup::Face)
+            e.vertices.each { |v| bb.add(v.position.transform(tr)) }
+          elsif inst?(e)
+            next if gerado?(e)
+            next if e.get_attribute(DICT_PECA, 'funcao') == 'ignorar'
+            t = tr * e.transformation
+            if tem_filhos?(e) && !e.get_attribute(DICT_PECA, 'funcao')
+              acumular_limites(defn(e).entities, t, bb, nivel + 1)
+            else
+              db = defn(e).bounds
+              8.times { |i| bb.add(db.corner(i).transform(t)) } unless db.empty?
+            end
+          end
+        end
+      end
+
+      def self.limites_movel(movel)
+        inv = quadro(dados_movel(movel)['frente']).inverse
+        bb = Geom::BoundingBox.new
+        acumular_limites(defn(movel).entities, inv, bb, 0)
+        bb
+      end
+
+      # Coleta planos horizontais (Z) e verticais (X) de faces soltas grandes (tampo, nicho, laterais)
+      def self.planos_soltos(ents, tr, xs, zs, nivel = 0)
+        return if nivel > 10
+        min_vao = 180.mm.to_f
+        ents.each do |e|
+          next unless e.valid? && !e.hidden?
+          if e.is_a?(Sketchup::Face)
+            pts = e.vertices.map { |v| v.position.transform(tr) }
+            next if pts.size < 3
+            fbb = Geom::BoundingBox.new
+            pts.each { |pt| fbb.add(pt) }
+            if fbb.depth.to_f < 2.mm.to_f && fbb.width.to_f > min_vao && fbb.height.to_f > 80.mm.to_f
+              zs << fbb.min.z.to_f
+            elsif fbb.width.to_f < 2.mm.to_f && fbb.depth.to_f > min_vao && fbb.height.to_f > 80.mm.to_f
+              xs << fbb.min.x.to_f
+            end
+          elsif inst?(e)
+            next if gerado?(e)
+            next if e.get_attribute(DICT_PECA, 'funcao') == 'ignorar'
+            if tem_filhos?(e) && !e.get_attribute(DICT_PECA, 'funcao')
+              planos_soltos(defn(e).entities, tr * e.transformation, xs, zs, nivel + 1)
+            end
+          end
+        end
+      end
+
       # ---------------- materiais ----------------
       def self.materiais_cfg
         txt = model.get_attribute(DICT_CFG, 'materiais')
@@ -400,23 +456,25 @@ module MAVIC
 
         m.start_operation('MAVIC - Gerar executivo', true)
         limpar_gerados(movel)
-        lista = ler_pecas(movel, so_marcadas: so_marcadas)
-        if lista.empty?
+        geral = limites_movel(movel)
+        lista_todas = ler_pecas(movel, so_marcadas: false)
+        lista_leg = ler_pecas(movel, so_marcadas: so_marcadas)
+        if geral.empty? && lista_todas.empty?
           m.abort_operation
-          UI.messagebox('O móvel não tem peças (grupos ou componentes) dentro dele.')
+          UI.messagebox('O móvel está vazio ou todas as peças foram ignoradas.')
           return
         end
+        if geral.empty?
+          lista_todas.each { |x| geral.add(x['bb']) }
+        end
 
-        geral = Geom::BoundingBox.new
-        lista.each { |x| geral.add(x['bb']) }
-
-        gerar_simbologia(ents, tf, lista) if opts['simbologia']
+        gerar_simbologia(ents, tf, lista_todas) if opts['simbologia']
         sp = nil
         if opts['cotas']
-          gerar_cotas(ents, tf, lista, geral, cfg['inverter'])
+          gerar_cotas(ents, tf, lista_todas, geral, cfg['inverter'], movel)
         end
         sp = criar_corte(ents, tf, geral, cfg['inverter']) if opts['cenas']
-        gerar_legendas(ents, tf, lista, geral) if opts['legendas']
+        gerar_legendas(ents, tf, lista_leg, geral) if opts['legendas']
 
         nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter']) : []
         movel.set_attribute(DICT_MOVEL, 'cenas', JSON.generate(nomes))
@@ -476,25 +534,42 @@ module MAVIC
       end
 
       # ---- cotas ----
-      def self.gerar_cotas(ents, tf, lista, geral, inverter)
+      def self.gerar_cotas(ents, tf, lista, geral, inverter, movel = nil)
         off1 = 120.mm
         off2 = 240.mm
-        marcadas_frente = lista.select { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
-        frontais =
-          if !marcadas_frente.empty?
-            marcadas_frente
-          else
-            f = lista.select { |x| x['bb'].min.y <= geral.min.y + 25.mm }
-            f.empty? ? lista : f
-          end
-        us = unicos(frontais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 8.mm)
-        ws = unicos(frontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] }, 8.mm)
         u0 = geral.min.x
         u1 = geral.max.x
         v0 = geral.min.y
         v1 = geral.max.y
         w0 = geral.min.z
         w1 = geral.max.z
+
+        # Coleta bordas das peças marcadas (frentes + estruturais) e de faces soltas grandes
+        marcadas_frente = lista.select { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
+        estruturais = lista.select { |x| %w[caixaria tamponamento painel].include?(x['f']) }
+        soltas_x = []
+        soltas_z = []
+        planos_soltos(defn(movel).entities, tf.inverse, soltas_x, soltas_z, 0) if movel
+
+        base_front =
+          if !marcadas_frente.empty?
+            marcadas_frente + estruturais
+          elsif !estruturais.empty?
+            estruturais
+          else
+            f = lista.select { |x| x['bb'].min.y <= v0 + 40.mm && x['bb'].diagonal.to_f > 100.mm.to_f }
+            f.empty? ? lista.select { |x| x['bb'].diagonal.to_f > 100.mm.to_f } : f
+          end
+
+        raw_u = [u0, u1] + base_front.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x
+        raw_w = [w0, w1] + base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z
+        # Remove pontos fora dos limites reais e agrupa apenas folgas pequenas (<= 8 mm)
+        us = unicos(raw_u.select { |x| x >= u0 - 1.mm && x <= u1 + 1.mm }, 8.mm)
+        ws = unicos(raw_w.select { |z| z >= w0 - 1.mm && z <= w1 + 1.mm }, 8.mm)
+        us[0] = u0 unless us.empty?
+        us[-1] = u1 unless us.empty?
+        ws[0] = w0 unless ws.empty?
+        ws[-1] = w1 unless ws.empty?
 
         # Vista frontal
         g = grupo_aux(ents, 'Cotas frontal', TAG_COT_FRONTAL)

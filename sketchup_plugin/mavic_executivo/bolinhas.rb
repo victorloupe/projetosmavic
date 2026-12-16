@@ -20,7 +20,8 @@ module MAVIC
         'gavetao'      => [[180, 83, 9],    'GV', 'Gavetão'],
         'prateleira'   => [[202, 138, 4],   'PR', 'Prateleira'],
         'fundo'        => [[100, 116, 139], 'F',  'Fundo'],
-        'tamponamento' => [[190, 24, 93],   'T',  'Tamponamento']
+        'tamponamento' => [[190, 24, 93],   'T',  'Tamponamento'],
+        'painel'       => [[146, 98, 58],   'PN', 'Painel / Ripado']
       }.freeze
 
       def self.disponivel?
@@ -107,6 +108,8 @@ module MAVIC
         pecas_mundo(movel.definition.entities, filhos, ativo).each do |e, t|
           f = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
           bb = Marcenaria.caixa(e, qi * t)
+          # Não polui com bolinhas cinzas em mini peças não-marcadas (parafusos, botões de aparelho, etc.)
+          next if f.nil? && bb.diagonal.to_f < 60.mm.to_f
           x0, x1 = bb.min.x, bb.max.x
           y0 = bb.min.y
           z0, z1 = bb.min.z, bb.max.z

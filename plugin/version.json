@@ -1,8 +1,8 @@
 {
-    "version": "0.10.0",
+    "version": "0.10.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "27f01e437b2727b4100495e1edc186b5717e497ea17f1825bb03a27d26eba431",
-    "changelog": "Nova opção completa de limpeza (inclusive versões antigas), logo MAVIC dentro e fora do plugin (barra do SketchUp, painel, login e carimbo LayOut), nova interface com identidade MAVIC e correções nas cotas e legendas de marcenaria.",
+    "sha256": "2f16a2031ec4b72b5c6e8415d6c3731741b85ae1ca2b8eaa6d5a4162fb5e37a2",
+    "changelog": "Corrige dimensões totais, cotas e enquadramento das cenas para pegar o móvel inteiro (inclusive faces soltas, tampo, nicho e ripado), adiciona função Painel / Ripado e reduz bolinhas cinzas em mini peças decorativas.",
     "mandatory": false,
     "published_at": "2026-12-15"
 }

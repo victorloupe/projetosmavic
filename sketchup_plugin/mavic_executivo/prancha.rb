@@ -298,9 +298,10 @@ module MAVIC
       end
 
       def self.extensao(mv)
-        lista = Marcenaria.ler_pecas(mv)
-        bb = Geom::BoundingBox.new
-        lista.each { |x| bb.add(x['bb']) }
+        bb = Marcenaria.limites_movel(mv)
+        if bb.empty?
+          Marcenaria.ler_pecas(mv).each { |x| bb.add(x['bb']) }
+        end
         [bb.width.to_f * 25.4, bb.height.to_f * 25.4, bb.depth.to_f * 25.4]
       end
 
@@ -314,8 +315,7 @@ module MAVIC
         end
         dados = Marcenaria.dados_movel(mv)
         tf = Marcenaria.quadro(dados['frente'])
-        bb = Geom::BoundingBox.new
-        Marcenaria.ler_pecas(mv).each { |x| bb.add(x['bb']) }
+        bb = Marcenaria.limites_movel(mv)
         return if bb.empty?
         g = Marcenaria.grupo_aux(ents, 'Identificação', Marcenaria::TAG_ID)
         c = bb.center

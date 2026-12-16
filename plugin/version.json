@@ -1,8 +1,8 @@
 {
-    "version":  "0.16.0",
+    "version":  "0.17.0",
     "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "7ed5b0fb1cb9495c150a9efa130b92b534d9d754ceff4d1aa8fdd1a95172caf8",
-    "changelog":  "Performance muito mais leve (sem puxar plantas/decoracao/garrafas), novo Pincel 3D inteligente de portas com deteccao automatica de dobradica + preview ao vivo + Tab para nivel de grupo + menu no botao direito, e interface totalmente repaginada com modo claro/escuro.",
+    "sha256":  "e246cf18b23b56cce3e4d93b7a81ff5261ec194e4fb3271c954b9eb537375e80",
+    "changelog":  "Cotas arquitetonicas vetoriais nitidas no LayOut (sem sobreposicao e sem invadir o movel), chamadas de material sempre fora do desenho e linhas guias ocultadas automaticamente na exportacao.",
     "mandatory":  false,
     "published_at":  "2026-12-16"
 }

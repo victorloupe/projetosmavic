@@ -172,6 +172,7 @@ module MAVIC
           Marcenaria.tag(Marcenaria::TAG_IGNORAR).visible = true
           Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = false }
           ro['DisplaySectionPlanes'] = false
+          ro['HideConstructionGeometry'] = true if ro.key?('HideConstructionGeometry')
           ro['SectionCutFilled'] = true if ro.key?('SectionCutFilled')
           ro['SectionCutFillColor'] = Sketchup::Color.new(72, 70, 68) if ro.key?('SectionCutFillColor')
           asp = view.vpwidth.to_f / [view.vpheight, 1].max
@@ -186,7 +187,10 @@ module MAVIC
           cam.height = [pl['prof'], pl['larg'] / asp].max * 1.08
           view.camera = cam
           n = nome_cena(cat, 'Planta de pontos')
-          m.pages.add(n)
+          pg_pl = m.pages.add(n)
+          if pg_pl && pg_pl.respond_to?(:rendering_options) && pg_pl.rendering_options && pg_pl.rendering_options.key?('HideConstructionGeometry')
+            pg_pl.rendering_options['HideConstructionGeometry'] = true
+          end
           nomes << n
 
           # Vistas das paredes (aqui mantém os símbolos 3D visíveis para ver as alturas na parede)

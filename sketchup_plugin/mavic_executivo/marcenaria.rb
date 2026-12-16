@@ -500,7 +500,11 @@ module MAVIC
         d = ents.add_dimension_linear(a, b, off)
         if d
           d.arrow_type = Sketchup::Dimension::ARROW_SLASH if defined?(Sketchup::Dimension::ARROW_SLASH) && d.respond_to?(:arrow_type=)
-          d.aligned_text_position = Sketchup::Dimension::TEXT_CENTERED if defined?(Sketchup::Dimension::TEXT_CENTERED) && d.respond_to?(:aligned_text_position=)
+          if defined?(Sketchup::Dimension::TEXT_ABOVE) && d.respond_to?(:aligned_text_position=)
+            d.aligned_text_position = Sketchup::Dimension::TEXT_ABOVE
+          elsif defined?(Sketchup::Dimension::TEXT_CENTERED) && d.respond_to?(:aligned_text_position=)
+            d.aligned_text_position = Sketchup::Dimension::TEXT_CENTERED
+          end
         end
         d
       end
@@ -653,18 +657,24 @@ module MAVIC
         out
       end
 
-      # ---- cotas ----
-      def self.gerar_cotas(ents, tf, lista, geral, inverter, movel = nil)
-        off1 = 170.mm
-        off2 = 360.mm
-        u0 = geral.min.x
-        u1 = geral.max.x
-        v0 = geral.min.y
-        v1 = geral.max.y
-        w0 = geral.min.z
-        w1 = geral.max.z
+      # Calcula todas as cadeias de cotas limpas de um móvel (usado tanto no SketchUp quanto nas cotas vetoriais do LayOut)
+      def self.calcular_cadeias_cotas(movel, tf = nil, lista = nil, geral = nil)
+        cfg = dados_movel(movel)
+        tf ||= quadro(cfg['frente'])
+        geral ||= limites_movel(movel)
+        lista ||= ler_pecas(movel, so_marcadas: false)
+        if geral.empty?
+          lista.each { |x| geral.add(x['bb']) }
+        end
+        return nil if geral.empty?
 
-        # Coleta bordas das peças marcadas (frentes + estruturais) e de faces soltas estruturais
+        u0 = geral.min.x.to_f
+        u1 = geral.max.x.to_f
+        v0 = geral.min.y.to_f
+        v1 = geral.max.y.to_f
+        w0 = geral.min.z.to_f
+        w1 = geral.max.z.to_f
+
         marcadas_frente = lista.select { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
         estruturais = lista.select { |x| %w[caixaria tamponamento painel prateleira].include?(x['f']) }
         paineis = lista.select { |x| x['f'] == 'painel' }
@@ -682,31 +692,71 @@ module MAVIC
             f.empty? ? lista.select { |x| x['bb'].diagonal.to_f > 250.mm.to_f } : f
           end
 
-        # Larguras exatas das frentes (gavetas/portas): mantém cada gaveta exata (ex.: 0,58m)
-        # sem somar lateral de 4cm na última gaveta; só inclui u0/u1 na cadeia parcial se dist >= 12cm
         us_frente =
           if !marcadas_frente.empty?
-            pts_f = unicos(marcadas_frente.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 12.mm)
+            pts_f = unicos(marcadas_frente.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 15.mm)
             pts_f.unshift(u0) if !pts_f.empty? && (pts_f.first - u0) >= 120.mm.to_f
             pts_f << u1 if !pts_f.empty? && (u1 - pts_f.last) >= 120.mm.to_f
             pts_f
           else
-            cadeia_limpa(base_front.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, u0, u1, 120.mm)
+            cadeia_limpa(base_front.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, u0, u1, 130.mm)
           end
+
         us_topo = cadeia_limpa(
           paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x,
-          u0, u1, 160.mm
+          u0, u1, 180.mm
         )
-        # Alturas parciais (base, gavetas, nicho/tampo, painel) com passo mínimo legível (130 mm)
+        # Evita repetir no topo a mesma divisão já cotada embaixo
+        if us_topo.size > 2 && us_frente.size > 2
+          inter_t = us_topo[1...-1]
+          inter_f = us_frente[1...-1]
+          if inter_t.all? { |vt_x| inter_f.any? { |vf_x| (vt_x - vf_x).abs < 40.mm.to_f } }
+            us_topo = [u0, u1]
+          end
+        end
+
         ws = cadeia_limpa(
           base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z,
-          w0, w1, 130.mm
+          w0, w1, 140.mm
         )
-        # Profundidades parciais: só subdivide se cada trecho tiver >= 220 mm (evita 0,17m colado em 0,37m)
         vs = cadeia_limpa(
           (marcadas_frente + estruturais).flat_map { |x| [x['bb'].min.y, x['bb'].max.y] },
           v0, v1, 220.mm
         )
+
+        internas = lista.reject { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
+        lim = 45.mm.to_f
+        verticais = internas.select { |x| x['bb'].width.to_f < lim && x['bb'].depth.to_f > 100.mm.to_f }
+        horizontais = internas.select { |x| x['bb'].depth.to_f < lim && x['bb'].width.to_f > 100.mm.to_f }
+        ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 150.mm)
+        wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 130.mm)
+
+        {
+          'geral'     => geral,
+          'u0' => u0, 'u1' => u1, 'v0' => v0, 'v1' => v1, 'w0' => w0, 'w1' => w1,
+          'us_frente' => us_frente,
+          'us_topo'   => us_topo,
+          'ws'        => ws,
+          'vs'        => vs,
+          'ui'        => ui,
+          'wi'        => wi,
+          'inverter'  => cfg['inverter'] ? true : false
+        }
+      end
+
+      # ---- cotas (3D no SketchUp, com afastamento confortável para não invadir o móvel) ----
+      def self.gerar_cotas(ents, tf, lista, geral, inverter, movel = nil)
+        dc = calcular_cadeias_cotas(movel, tf, lista, geral)
+        return unless dc
+        off1 = 260.mm
+        off2 = 500.mm
+        u0, u1, v0, v1, w0, w1 = dc['u0'], dc['u1'], dc['v0'], dc['v1'], dc['w0'], dc['w1']
+        us_frente = dc['us_frente']
+        us_topo   = dc['us_topo']
+        ws        = dc['ws']
+        vs        = dc['vs']
+        ui        = dc['ui']
+        wi        = dc['wi']
 
         # Vista frontal
         g = grupo_aux(ents, 'Cotas frontal', TAG_COT_FRONTAL)
@@ -743,12 +793,6 @@ module MAVIC
         # Vista frontal interna (sem portas e frentes): divisões, nichos e prateleiras
         g = grupo_aux(ents, 'Cotas frontal interna', TAG_COT_INTERNA)
         e = g.entities
-        internas = lista.reject { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
-        lim = 45.mm.to_f
-        verticais = internas.select { |x| x['bb'].width.to_f < lim && x['bb'].depth.to_f > 100.mm.to_f }
-        horizontais = internas.select { |x| x['bb'].depth.to_f < lim && x['bb'].width.to_f > 100.mm.to_f }
-        ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 140.mm)
-        wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 110.mm)
         if ui.size > 2
           ui.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
         end
@@ -813,7 +857,7 @@ module MAVIC
           end
           bb = reg['x']['bb']
           alvo = p((bb.min.x + bb.max.x) / 2.0, bb.min.y - 1.mm, (bb.min.z + bb.max.z) / 2.0)
-          destino = p(geral.max.x + 350.mm, geral.min.y - 150.mm, geral.max.z - i * passo)
+          destino = p(geral.max.x + 520.mm, geral.min.y - 180.mm, geral.max.z - i * passo)
           e.add_text(texto, alvo, destino - alvo)
         end
         finalizar_aux(g, tf)
@@ -832,6 +876,8 @@ module MAVIC
         ro['DisplaySky'] = false if ro.key?('DisplaySky')
         ro['DisplayFog'] = false if ro.key?('DisplayFog')
         ro['DisplaySketchAxes'] = false if ro.key?('DisplaySketchAxes')
+        # Nunca exportar linhas guias / pontos guias nas cenas e pranchas
+        ro['HideConstructionGeometry'] = true if ro.key?('HideConstructionGeometry')
         # Traços mais suaves e elegantes: desliga perfis grossos e afina corte
         ro['DrawSilhouettes'] = false if ro.key?('DrawSilhouettes')
         ro['SectionCutWidth'] = 1 if ro.key?('SectionCutWidth')
@@ -892,7 +938,10 @@ module MAVIC
             n = "#{nome} - #{titulo}"
             pg_ant = m.pages[n]
             m.pages.erase(pg_ant) if pg_ant && pg_ant.valid?
-            m.pages.add(n)
+            pg_nova = m.pages.add(n)
+            if pg_nova && pg_nova.respond_to?(:rendering_options) && pg_nova.rendering_options && pg_nova.rendering_options.key?('HideConstructionGeometry')
+              pg_nova.rendering_options['HideConstructionGeometry'] = true
+            end
             nomes << n
           end
 

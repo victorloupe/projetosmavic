@@ -680,16 +680,64 @@ module MAVIC
         []
       end
 
-      # Quebra texto longo em 2 linhas curtas para ficar elegante à esquerda da chamada
+      # Quebra texto longo em linhas curtas (<= 22 chars) para caber com folga na coluna à esquerda
       def self.quebrar_chamada(t)
         s = t.to_s.strip
-        return s if s.size <= 26
-        meio = s.rindex(' ', 26) || s.index(' ', 26)
-        meio ? "#{s[0...meio]}\n#{s[(meio + 1)..-1]}" : s
+        return s if s.size <= 22
+        linhas = []
+        palavras = s.split(/\s+/)
+        atual = ''
+        palavras.each do |pal|
+          if atual.empty?
+            atual = pal
+          elsif (atual.size + 1 + pal.size) <= 22
+            atual = "#{atual} #{pal}"
+          else
+            linhas << atual
+            atual = pal
+          end
+        end
+        linhas << atual unless atual.empty?
+        linhas.join("\n")
       end
 
-      # Textos à esquerda da perspectiva (colados à linha, dentro da margem) + pontinho bronze na peça
-      def self.desenhar_chamadas(v, lista, x, y, h)
+      # Limites reais no papel (em mm) do móvel projetado no viewport, sem contar grupos gerados do MAVIC
+      def self.limites_papel_movel(vp, mv, incluir_ignorados: false)
+        return nil unless vp && mv && mv.valid?
+        cam = Marcenaria.encontrar_caminho(model.entities, mv)
+        return nil unless cam
+        w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        bb = Geom::BoundingBox.new
+        if incluir_ignorados
+          mv.definition.entities.each do |e|
+            next unless e.valid? && !e.hidden?
+            next if Marcenaria.gerado?(e)
+            next if e.is_a?(Sketchup::SectionPlane) || e.is_a?(Sketchup::ConstructionLine) || e.is_a?(Sketchup::ConstructionPoint)
+            b = e.bounds
+            8.times { |i| bb.add(b.corner(i).transform(w)) } unless b.empty?
+          end
+        else
+          tw = w * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
+          bl = Marcenaria.limites_movel(mv)
+          8.times { |i| bb.add(bl.corner(i).transform(tw)) } unless bl.empty?
+        end
+        return nil if bb.empty?
+        xs = []
+        ys = []
+        8.times do |i|
+          p2 = vp.model_to_paper_point(bb.corner(i)) rescue nil
+          next unless p2
+          xs << p2.x / MM
+          ys << p2.y / MM
+        end
+        return nil if xs.empty?
+        [xs.min, xs.max, ys.min, ys.max]
+      rescue StandardError
+        nil
+      end
+
+      # Textos SEMPRE na coluna branca à esquerda do móvel (nunca em cima do desenho) + cotovelo e pontinho bronze
+      def self.desenhar_chamadas(v, lista, x, y, h, mv = nil)
         alvos = lista.map do |t, p3|
           p2 = v.model_to_paper_point(p3) rescue nil
           p2 ? [t, p2] : nil
@@ -697,27 +745,35 @@ module MAVIC
         n = alvos.size
         return if n.zero?
 
-        min_px = alvos.map { |_, p2| p2.x / MM }.min
-        # Fim da linha (lado direito do texto) pertinho do móvel, mas garantindo folga para o texto não sair da folha
-        lx = [[min_px - 10.0, x + CHAMADA].max, MARGEM + 44.0].max
-        alt = [[h / n, 14.0].min, 8.5].max
+        lim = limites_papel_movel(v, mv, incluir_ignorados: true)
+        movel_min_x = lim ? lim[0] : (x + CHAMADA + 3.0)
+        # Mantém o texto estritamente na faixa branca à esquerda do móvel (folga mínima de 6 mm fora do móvel)
+        lx = x + CHAMADA - 1.5
+        lx = [lx, movel_min_x - 6.0].min
+        lx = [lx, MARGEM + 26.0].max
+
+        alt = [[h / n, 14.0].min, 9.0].max
         topo = y + (h - alt * n) / 2.0
         topo = [topo, y + 3.0].max
 
         alvos.each_with_index do |(t, p2), i|
           ty = topo + i * alt + alt / 2.0
           txt = quebrar_chamada(t)
-          ft = add(Layout::FormattedText.new(txt, Geom::Point2d.new((lx - 2.0) * MM, ty * MM),
+          ft = add(Layout::FormattedText.new(txt, Geom::Point2d.new((lx - 1.5) * MM, ty * MM),
                                              Layout::FormattedText::ANCHOR_TYPE_CENTER_RIGHT))
           estilo(ft) do |st|
-            st.font_size = 6.8
+            st.font_size = 6.2
             st.text_color = cor(PRETO)
             st.text_alignment = Layout::Style::TEXT_ALIGN_RIGHT if defined?(Layout::Style::TEXT_ALIGN_RIGHT) && st.respond_to?(:text_alignment=)
           end
-          # Linha curta saindo exatamente de 2 mm após o texto até a peça
-          l = add(Layout::Path.new(Geom::Point2d.new(lx * MM, ty * MM), p2))
+          # Linha com pequeno cotovelo horizontal saindo do texto até o pontinho na peça
+          cotovelo_x = [lx + 3.5, (p2.x / MM) - 1.0].min
+          cotovelo_x = lx if cotovelo_x < lx
+          l = Layout::Path.new(Geom::Point2d.new(lx * MM, ty * MM), Geom::Point2d.new(cotovelo_x * MM, ty * MM))
+          l.append_point(p2)
+          add(l)
           estilo(l) do |st|
-            st.stroke_width = 0.3
+            st.stroke_width = 0.28
             st.stroke_color = cor(CINZA)
           end
           # Pontinho bronze na peça
@@ -732,6 +788,236 @@ module MAVIC
         rescue StandardError => e
           puts "[MAVIC Executivo] Chamada '#{t}': #{e.message}"
         end
+      end
+
+      # ---------- cotas vetoriais arquitetônicas nativas no LayOut ----------
+      COR_COTA_LIN  = [118, 108, 98].freeze
+      COR_COTA_TIQ  = [78, 70, 62].freeze
+      COR_COTA_TXT  = [28, 27, 25].freeze
+
+      def self.fmt_metro_cota(pol)
+        format('%.2f', (pol.to_f * 0.0254)).tr('.', ',')
+      end
+
+      # Desenha uma cadeia de cotas limpa em mm no papel, com tiques 45°, folga do móvel e anti-colisão
+      def self.desenhar_cadeia_cota(vp, pts3_vals, dir_fora3, lim_papel, nivel, total: false)
+        return if pts3_vals.size < 2
+        # Projeta pontos e direção para fora no papel
+        proj = pts3_vals.map do |p3, val_pol|
+          q = vp.model_to_paper_point(p3) rescue nil
+          q ? [q.x / MM, q.y / MM, val_pol] : nil
+        end.compact
+        return if proj.size < 2
+
+        q_base = vp.model_to_paper_point(pts3_vals[0][0]) rescue nil
+        q_dir  = vp.model_to_paper_point(pts3_vals[0][0] + dir_fora3) rescue nil
+        return unless q_base && q_dir
+
+        vnx = (q_dir.x - q_base.x) / MM
+        vny = (q_dir.y - q_base.y) / MM
+        nlen = Math.hypot(vnx, vny)
+        return if nlen < 1e-4
+        nx = vnx / nlen
+        ny = vny / nlen
+
+        off_mm = nivel == 1 ? 6.8 : 13.4
+        gap_mm = 1.8
+        pass_mm = 1.4
+        eh_horiz = ny.abs >= nx.abs
+
+        if eh_horiz
+          # Cadeia horizontal (embaixo: ny > 0; em cima: ny < 0)
+          sinal = ny >= 0 ? 1.0 : -1.0
+          base_y =
+            if lim_papel
+              sinal > 0 ? [lim_papel[3], proj.map { |p| p[1] }.max].max : [lim_papel[2], proj.map { |p| p[1] }.min].min
+            else
+              sinal > 0 ? proj.map { |p| p[1] }.max : proj.map { |p| p[1] }.min
+            end
+          line_y = base_y + sinal * off_mm
+          pts = proj.sort_by { |p| p[0] }
+          return if (pts.last[0] - pts.first[0]).abs < 1.5
+
+          # Linha principal da cota
+          linha_cor(pts.first[0], line_y, pts.last[0], line_y, COR_COTA_LIN, total ? 0.30 : 0.24)
+
+          # Linhas de chamada + tiques 45°
+          pts.each do |px, py, _|
+            y_ini = (sinal > 0 ? [py, base_y].min : [py, base_y].max) + sinal * gap_mm
+            y_ini = base_y + sinal * gap_mm if (sinal > 0 && y_ini > base_y + gap_mm) || (sinal < 0 && y_ini < base_y - gap_mm)
+            linha_cor(px, y_ini, px, line_y + sinal * pass_mm, COR_COTA_LIN, 0.20)
+            sl = 1.05
+            linha_cor(px - sl, line_y + sl, px + sl, line_y - sl, COR_COTA_TIQ, 0.42)
+          end
+
+          # Textos centralizados acima da linha (com alternância automática em trechos muito estreitos)
+          ultimo_fim_cima = -1e9
+          ultimo_fim_baixo = -1e9
+          (0...(pts.size - 1)).each do |i|
+            ax, _, va = pts[i]
+            bx, _, vb = pts[i + 1]
+            dist_pol = (vb - va).abs
+            seg_mm = (bx - ax).abs
+            next if dist_pol < 10.mm.to_f || seg_mm < 1.5
+            txt = fmt_metro_cota(dist_pol)
+            tam = total ? 6.0 : (seg_mm < 7.0 ? 5.0 : 5.6)
+            meia_w = txt.size * (tam * 0.24) + 0.8
+            cx = (ax + bx) / 2.0
+
+            usar_baixo = false
+            if (cx - meia_w) < (ultimo_fim_cima + 0.6)
+              if (cx - meia_w) >= (ultimo_fim_baixo + 0.6)
+                usar_baixo = true
+              else
+                cx = ultimo_fim_cima + 0.8 + meia_w
+              end
+            end
+
+            if usar_baixo
+              ty = line_y + 1.7
+              ultimo_fim_baixo = cx + meia_w
+            else
+              ty = line_y - 1.55
+              ultimo_fim_cima = cx + meia_w
+            end
+            ft = texto_cor(txt, cx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+            estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
+          end
+        else
+          # Cadeia vertical (direita: nx > 0; esquerda: nx < 0)
+          sinal = nx >= 0 ? 1.0 : -1.0
+          base_x =
+            if lim_papel
+              sinal > 0 ? [lim_papel[1], proj.map { |p| p[0] }.max].max : [lim_papel[0], proj.map { |p| p[0] }.min].min
+            else
+              sinal > 0 ? proj.map { |p| p[0] }.max : proj.map { |p| p[0] }.min
+            end
+          line_x = base_x + sinal * off_mm
+          pts = proj.sort_by { |p| p[1] }
+          return if (pts.last[1] - pts.first[1]).abs < 1.5
+
+          # Linha principal da cota
+          linha_cor(line_x, pts.first[1], line_x, pts.last[1], COR_COTA_LIN, total ? 0.30 : 0.24)
+
+          # Linhas de chamada + tiques 45°
+          pts.each do |px, py, _|
+            x_ini = base_x + sinal * gap_mm
+            linha_cor(x_ini, py, line_x + sinal * pass_mm, py, COR_COTA_LIN, 0.20)
+            sl = 1.05
+            linha_cor(line_x - sl, py + sl, line_x + sl, py - sl, COR_COTA_TIQ, 0.42)
+          end
+
+          # Textos rotacionados -90° (leitura de baixo para cima, NBR 10126) com anti-colisão
+          ultimo_fim_esq = -1e9
+          ultimo_fim_dir = -1e9
+          (0...(pts.size - 1)).each do |i|
+            _, ay, va = pts[i]
+            _, by, vb = pts[i + 1]
+            dist_pol = (vb - va).abs
+            seg_mm = (by - ay).abs
+            next if dist_pol < 10.mm.to_f || seg_mm < 1.5
+            txt = fmt_metro_cota(dist_pol)
+            tam = total ? 6.0 : (seg_mm < 7.0 ? 5.0 : 5.6)
+            meia_h = txt.size * (tam * 0.24) + 0.8
+            cy = (ay + by) / 2.0
+
+            # Padrão NBR: texto à esquerda da linha vertical (para direita do móvel, fica entre móvel e linha com folga >4mm;
+            # para esquerda do móvel, fica do lado de fora à esquerda da linha!)
+            usar_outro_lado = false
+            if (cy - meia_h) < (ultimo_fim_esq + 0.6)
+              if (cy - meia_h) >= (ultimo_fim_dir + 0.6) && nivel == 1
+                usar_outro_lado = true
+              else
+                cy = ultimo_fim_esq + 0.8 + meia_h
+              end
+            end
+
+            if usar_outro_lado
+              tx = line_x + 1.65
+              ultimo_fim_dir = cy + meia_h
+            else
+              tx = line_x - 1.55
+              ultimo_fim_esq = cy + meia_h
+            end
+            ft = texto_cor(txt, tx, cy, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+            estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
+            if defined?(Geom::Transformation2d)
+              ft.transform!(Geom::Transformation2d.rotation(Geom::Point2d.new(tx * MM, cy * MM), -Math::PI / 2.0)) rescue nil
+            end
+          end
+        end
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Cadeia cota: #{e.message}"
+      end
+
+      # Desenha todas as cotas vetoriais limpas de uma vista ortogonal de marcenaria no LayOut
+      def self.desenhar_cotas_vista(vp, mv, k)
+        dc = Marcenaria.calcular_cadeias_cotas(mv)
+        return unless dc
+        cam = Marcenaria.encontrar_caminho(model.entities, mv)
+        return unless cam
+        w_tr = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        tw = w_tr * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
+        pt = ->(u, v, z) { Geom::Point3d.new(u, v, z).transform(tw) }
+        vt = ->(u, v, z) { Geom::Vector3d.new(u, v, z).transform(tw) }
+        lim = limites_papel_movel(vp, mv, incluir_ignorados: false)
+
+        u0, u1, v0, v1, w0, w1 = dc['u0'], dc['u1'], dc['v0'], dc['v1'], dc['w0'], dc['w1']
+        us_frente = dc['us_frente']
+        us_topo   = dc['us_topo']
+        ws        = dc['ws']
+        vs        = dc['vs']
+        ui        = dc['ui']
+        wi        = dc['wi']
+        uc        = (u0 + u1) / 2.0
+
+        case k
+        when 'frontal'
+          if us_frente.size > 2
+            desenhar_cadeia_cota(vp, us_frente.map { |u| [pt.call(u, v0, w0), u] }, vt.call(0, 0, -10.0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w0), u0], [pt.call(u1, v0, w0), u1]], vt.call(0, 0, -10.0), lim, us_frente.size > 2 ? 2 : 1, total: true)
+          if us_topo.size > 2
+            desenhar_cadeia_cota(vp, us_topo.map { |u| [pt.call(u, v0, w1), u] }, vt.call(0, 0, 10.0), lim, 1)
+          end
+          if ws.size > 2
+            desenhar_cadeia_cota(vp, ws.map { |z| [pt.call(u1, v0, z), z] }, vt.call(10.0, 0, 0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(u1, v0, w0), w0], [pt.call(u1, v0, w1), w1]], vt.call(10.0, 0, 0), lim, ws.size > 2 ? 2 : 1, total: true)
+
+        when 'sem'
+          if ui.size > 2
+            desenhar_cadeia_cota(vp, ui.map { |u| [pt.call(u, v0, w1), u] }, vt.call(0, 0, 10.0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w1), u0], [pt.call(u1, v0, w1), u1]], vt.call(0, 0, 10.0), lim, ui.size > 2 ? 2 : 1, total: true)
+          if wi.size > 2
+            desenhar_cadeia_cota(vp, wi.map { |z| [pt.call(u0, v0, z), z] }, vt.call(-10.0, 0, 0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w0), w0], [pt.call(u0, v0, w1), w1]], vt.call(-10.0, 0, 0), lim, wi.size > 2 ? 2 : 1, total: true)
+
+        when 'planta'
+          us_pl = us_topo.size > 2 ? us_topo : us_frente
+          if us_pl.size > 2
+            desenhar_cadeia_cota(vp, us_pl.map { |u| [pt.call(u, v0, w1), u] }, vt.call(0, -10.0, 0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w1), u0], [pt.call(u1, v0, w1), u1]], vt.call(0, -10.0, 0), lim, us_pl.size > 2 ? 2 : 1, total: true)
+          if vs.size > 2
+            desenhar_cadeia_cota(vp, vs.map { |v| [pt.call(u1, v, w1), v] }, vt.call(10.0, 0, 0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(u1, v0, w1), v0], [pt.call(u1, v1, w1), v1]], vt.call(10.0, 0, 0), lim, vs.size > 2 ? 2 : 1, total: true)
+
+        when 'corte'
+          if vs.size > 2
+            desenhar_cadeia_cota(vp, vs.map { |v| [pt.call(uc, v, w0), v] }, vt.call(0, 0, -10.0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(uc, v0, w0), v0], [pt.call(uc, v1, w0), v1]], vt.call(0, 0, -10.0), lim, vs.size > 2 ? 2 : 1, total: true)
+          if ws.size > 2
+            desenhar_cadeia_cota(vp, ws.map { |z| [pt.call(uc, v0, z), z] }, vt.call(0, -10.0, 0), lim, 1)
+          end
+          desenhar_cadeia_cota(vp, [[pt.call(uc, v0, w0), w0], [pt.call(uc, v0, w1), w1]], vt.call(0, -10.0, 0), lim, ws.size > 2 ? 2 : 1, total: true)
+        end
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Cotas vista #{k}: #{e.message}"
       end
 
       # Rótulos das frentes ("GAVETA", "PORTA DE ABRIR", etc.) em texto vetorial nativo do LayOut
@@ -803,7 +1089,7 @@ module MAVIC
       # ---------- tamanhos e empacotamento ----------
       def self.vistas(ext, s)
         larg, prof, alt = ext
-        mc = [640.0 / s, 21.0].max # folga ampla para cotas (off2 = 360mm) e textos verticais nunca cortarem
+        mc = 17.5 # folga fixa em mm no papel para as cotas vetoriais nativas (nivel 1 = 6.8mm, nivel 2 = 13.4mm)
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
         tam = {
@@ -1268,7 +1554,7 @@ module MAVIC
         bol_ant = defined?(Bolinhas) ? Bolinhas.temporario(m, false) : nil
 
         ro = m.rendering_options
-        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes]
+        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry]
         ro_orig = {}
         chaves_ro.each { |k| ro_orig[k] = ro[k] if ro.key?(k) }
         branco = Sketchup::Color.new(255, 255, 255)
@@ -1289,7 +1575,7 @@ module MAVIC
             pg = m.pages[nome]
             next unless pg && pg.valid?
             m.pages.selected_page = pg
-            # Força fundo branco puro e sem eixos em cada cena antes de capturar
+            # Força fundo branco puro, sem eixos e sem linhas guias em cada cena antes de capturar
             ro['BackgroundColor'] = branco if ro.key?('BackgroundColor')
             ro['SkyColor'] = branco if ro.key?('SkyColor')
             ro['GroundColor'] = branco if ro.key?('GroundColor')
@@ -1298,6 +1584,7 @@ module MAVIC
             ro['DisplaySky'] = false if ro.key?('DisplaySky')
             ro['DisplayFog'] = false if ro.key?('DisplayFog')
             ro['DisplaySketchAxes'] = false if ro.key?('DisplaySketchAxes')
+            ro['HideConstructionGeometry'] = true if ro.key?('HideConstructionGeometry')
             view.refresh if view.respond_to?(:refresh)
             tmp = File.join(Sketchup.temp_dir, "mavic_thumb_#{idx}_#{Time.now.to_i}.jpg")
             ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.80)
@@ -1409,6 +1696,34 @@ module MAVIC
           m.commit_operation
           op_ativa = false
         end
+
+        # Prepara as cenas para exportação limpa no LayOut:
+        # 1) Oculta linhas guias (ConstructionGeometry) no estilo e em todas as cenas do caderno
+        # 2) Desliga as cotas 3D do SketchUp nas cenas de marcenaria (o LayOut desenha cotas vetoriais nítidas)
+        m.start_operation('MAVIC - Preparar cenas para LayOut', true)
+        op_ativa = true
+        Marcenaria.aplicar_fundo_branco(m)
+        tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_INTERNA]
+                     .map { |tn| m.layers[tn] }.compact
+        moveis.each do |mv|
+          nome_mv = Marcenaria.dados_movel(mv)['nome']
+          Marcenaria::CENAS.each do |c|
+            pg = m.pages["#{nome_mv} - #{c}"]
+            next unless pg && pg.valid?
+            tags_cot.each { |t| pg.set_visibility(t, false) if pg.respond_to?(:set_visibility) }
+            if pg.respond_to?(:rendering_options) && pg.rendering_options && pg.rendering_options.key?('HideConstructionGeometry')
+              pg.rendering_options['HideConstructionGeometry'] = true
+            end
+          end
+        end
+        m.pages.each do |pg|
+          next unless pg && pg.valid?
+          if pg.respond_to?(:rendering_options) && pg.rendering_options && pg.rendering_options.key?('HideConstructionGeometry')
+            pg.rendering_options['HideConstructionGeometry'] = true
+          end
+        end
+        m.commit_operation
+        op_ativa = false
         m.save
 
         plano = planejar(cfg, moveis)
@@ -1456,15 +1771,18 @@ module MAVIC
               mv = moveis_cad[v['movel'].to_i]
               if mv
                 chamadas_cache[mv] ||= chamadas(mv)
-                desenhar_chamadas(vp, chamadas_cache[mv], x, y, v['h'])
+                desenhar_chamadas(vp, chamadas_cache[mv], x, y, v['h'], mv)
               end
               yt = [y + v['h'] + 0.5, fh - MARGEM - RODAPE - 10.5].min
               titulo_vista(v['nome'], nil, vx, yt)
             else
               vp = viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
-              if v['k'] == 'frontal' && !v['movel'].nil?
+              if !v['movel'].nil?
                 mv = moveis_cad[v['movel'].to_i]
-                desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if mv
+                if mv
+                  desenhar_cotas_vista(vp, mv, v['k']) if %w[frontal sem planta corte].include?(v['k'])
+                  desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if v['k'] == 'frontal'
+                end
               elsif v['planta_pontos']
                 desenhar_planta_pontos(vp, v['planta_pontos'])
               end
@@ -1497,7 +1815,7 @@ module MAVIC
         bw = 118.0
         bx = fw - MARGEM - bw
         bh = CABECALHO - 2.0
-        texto_cor('CONFERIR TODAS AS MEDIDAS NO LOCAL', x, MARGEM + bh / 2.0, 7.2, true, PRETO,
+        texto_cor('CONFERIR TODAS AS MEDIDAS NO LOCAL  ·  MEDIDAS EM METROS', x, MARGEM + bh / 2.0, 6.8, true, PRETO,
                   Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT)
         retangulo_cheio(bx, MARGEM, bw, bh, AREIA)
         retangulo_cheio(bx, MARGEM, 2.2, bh, BRONZE)

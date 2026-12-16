@@ -1,8 +1,8 @@
 {
-    "version": "0.11.0",
+    "version": "0.12.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "626cef8f4a2331683ccb6341f88ad3034a66d2f21c22758904d401d72ec95950",
-    "changelog": "Prévia interativa das pranchas com imagem real das vistas (arraste, redimensione, mude escala individual ou oculte vistas antes de gerar no LayOut), melhor aproveitamento da folha A3, Pincel 3D para marcar peças clicando direto no modelo sem duplo clique e detecção da frente clicando no 3D.",
+    "sha256": "7c1af3a15d2e5533fe375b50c0a2229a6d923125ea1bf97d5d6209884e50732a",
+    "changelog": "Distribuição automática equilibrada aproveitando a folha A3 inteira em escalas maiores (1:15, 1:20, 1:25, 1:30), perspectiva 3D mais próxima e cotas completas sem encavalamento em todas as vistas (frontal, interna, planta e corte).",
     "mandatory": false,
     "published_at": "2026-12-15"
 }

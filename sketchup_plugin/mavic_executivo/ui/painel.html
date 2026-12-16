@@ -1014,14 +1014,26 @@ function salvarMateriais(btn){
 }
 
 // ================= caderno =================
+const LAYOUT_VER = 2;
 function layoutCustom(){
   S.prancha = S.prancha || {};
-  if (!S.prancha.layout_custom || typeof S.prancha.layout_custom !== 'object') S.prancha.layout_custom = {};
+  if (!S.prancha.layout_custom || typeof S.prancha.layout_custom !== 'object' || S.prancha.layout_custom._v !== LAYOUT_VER){
+    S.prancha.layout_custom = { _v: LAYOUT_VER };
+  }
   return S.prancha.layout_custom;
 }
 
 function salvarCustom(){
-  sketchup.salvarLayoutCustom(JSON.stringify(layoutCustom()));
+  const lc = layoutCustom();
+  lc._v = LAYOUT_VER;
+  sketchup.salvarLayoutCustom(JSON.stringify(lc));
+}
+
+function limparCustomAoMudar(){
+  S.prancha = S.prancha || {};
+  S.prancha.layout_custom = { _v: LAYOUT_VER };
+  S.vistaSel = null;
+  salvarCustom();
 }
 
 function lerCaderno(){
@@ -1110,19 +1122,41 @@ function autoOrganizarFolha(fi){
   const p = S.previa, f = p && p.folhas[fi]; if (!f) return;
   const aw = p.aw || (p.fw - 2 * p.margem - 8);
   const ah = p.ah || (p.fh - 2 * p.margem - (p.cabecalho || 16) - (p.rodape || 15) - 6);
-  const gap = 6, tt = (f.secoes && f.secoes.length) ? 8 : 0;
-  let x = 0, y = tt, rowH = 0;
-  f.vistas.filter(v => !v.oculta).forEach(v => {
-    if (x > 0 && x + v.w > aw){
-      y += rowH + gap;
-      x = 0;
-      rowH = 0;
+  const gap = 8, tt = (f.secoes && f.secoes.length) ? 8 : 0;
+  const vis = f.vistas.filter(v => !v.oculta);
+  // Agrupa em linhas pelo tamanho atual
+  const linhas = [];
+  let atual = [], larg = 0;
+  vis.forEach(v => {
+    if (atual.length && larg + gap + v.w > aw){
+      linhas.push(atual);
+      atual = [v]; larg = v.w;
+    } else {
+      atual.push(v); larg += (atual.length > 1 ? gap : 0) + v.w;
     }
-    v.x = Math.round(x);
-    v.y = Math.round(Math.min(y, Math.max(0, ah - v.h - 8)));
-    gravarVistaCustom(fi, v);
-    x += v.w + gap;
-    rowH = Math.max(rowH, v.h + 9);
+  });
+  if (atual.length) linhas.push(atual);
+  const alts = linhas.map(l => Math.max(...l.map(v => v.h + 9)));
+  const totalH = alts.reduce((a, b) => a + b, 0) + Math.max(0, linhas.length - 1) * gap;
+  const sobraV = Math.max(0, (ah - tt) - totalH);
+  let y = tt + Math.min(sobraV * 0.35, 12);
+  const gapV = gap + (linhas.length > 1 ? Math.min(sobraV * 0.35 / (linhas.length - 1), 16) : 0);
+
+  linhas.forEach((l, li) => {
+    const somaW = l.reduce((a, v) => a + v.w, 0);
+    const sobraW = Math.max(0, aw - somaW);
+    let esp = l.length > 1 ? Math.min((sobraW * 0.72) / (l.length - 1), 26) : 0;
+    const largBloco = somaW + esp * Math.max(0, l.length - 1);
+    let x = Math.max(0, (aw - largBloco) / 2);
+    const maxH = Math.max(...l.map(v => v.h));
+    l.forEach(v => {
+      v.x = Math.round(x * 10) / 10;
+      v.y = Math.round((y + (maxH - v.h) / 2) * 10) / 10;
+      limitarVistaNaFolha(v, p);
+      gravarVistaCustom(fi, v);
+      x += v.w + esp;
+    });
+    y += alts[li] + gapV;
   });
   render();
 }
@@ -1293,8 +1327,8 @@ function telaCaderno(){
     <div class="card">
       <div class="campo"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Ex.: Sala de TV"></div>
       <div class="linha">
-        <div class="campo"><span class="sub">Tamanho da folha</span><select id="prFolha">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
-        <div class="campo"><span class="sub">Escala dos móveis</span><select id="prEscala">${op([['auto','Automática (legível)'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
+        <div class="campo"><span class="sub">Tamanho da folha</span><select id="prFolha" onchange="limparCustomAoMudar()">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
+        <div class="campo"><span class="sub">Escala dos móveis</span><select id="prEscala" onchange="limparCustomAoMudar()">${op([['auto','Automática (legível)'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
       </div>
       <div class="linha">
         <div class="campo"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}"></div>

@@ -533,10 +533,21 @@ module MAVIC
         finalizar_aux(g, tf)
       end
 
+      # Constrói cadeia de cotas limpa entre min_v e max_v, sem micro-cotas que encavalem texto
+      def self.cadeia_limpa(vals, min_v, max_v, tol_min = 35.mm)
+        tol = tol_min.to_f
+        return [min_v, max_v] if (max_v - min_v) <= tol
+        inter = vals.map(&:to_f).select { |v| v > min_v + tol && v < max_v - tol }.sort
+        out = [min_v]
+        inter.each { |v| out << v if (v - out.last) >= tol }
+        out << max_v
+        out
+      end
+
       # ---- cotas ----
       def self.gerar_cotas(ents, tf, lista, geral, inverter, movel = nil)
-        off1 = 120.mm
-        off2 = 240.mm
+        off1 = 160.mm
+        off2 = 340.mm
         u0 = geral.min.x
         u1 = geral.max.x
         v0 = geral.min.y
@@ -546,7 +557,8 @@ module MAVIC
 
         # Coleta bordas das peças marcadas (frentes + estruturais) e de faces soltas grandes
         marcadas_frente = lista.select { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
-        estruturais = lista.select { |x| %w[caixaria tamponamento painel].include?(x['f']) }
+        estruturais = lista.select { |x| %w[caixaria tamponamento painel prateleira].include?(x['f']) }
+        paineis = lista.select { |x| x['f'] == 'painel' }
         soltas_x = []
         soltas_z = []
         planos_soltos(defn(movel).entities, tf.inverse, soltas_x, soltas_z, 0) if movel
@@ -561,50 +573,67 @@ module MAVIC
             f.empty? ? lista.select { |x| x['bb'].diagonal.to_f > 100.mm.to_f } : f
           end
 
-        raw_u = [u0, u1] + base_front.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x
-        raw_w = [w0, w1] + base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z
-        # Remove pontos fora dos limites reais e agrupa apenas folgas pequenas (<= 8 mm)
-        us = unicos(raw_u.select { |x| x >= u0 - 1.mm && x <= u1 + 1.mm }, 8.mm)
-        ws = unicos(raw_w.select { |z| z >= w0 - 1.mm && z <= w1 + 1.mm }, 8.mm)
-        us[0] = u0 unless us.empty?
-        us[-1] = u1 unless us.empty?
-        ws[0] = w0 unless ws.empty?
-        ws[-1] = w1 unless ws.empty?
+        # Larguras das frentes (embaixo) e de painéis/volumes superiores (em cima)
+        us_frente = cadeia_limpa(
+          (marcadas_frente.empty? ? base_front : marcadas_frente).flat_map { |x| [x['bb'].min.x, x['bb'].max.x] },
+          u0, u1, 35.mm
+        )
+        us_topo = cadeia_limpa(
+          paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x,
+          u0, u1, 50.mm
+        )
+        # Alturas parciais (gavetas, nicho, tampo, painel)
+        ws = cadeia_limpa(
+          base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z,
+          w0, w1, 35.mm
+        )
+        # Profundidades parciais (ex.: painel atrás + rack na frente)
+        vs = cadeia_limpa(
+          (marcadas_frente + estruturais).flat_map { |x| [x['bb'].min.y, x['bb'].max.y] },
+          v0, v1, 35.mm
+        )
 
         # Vista frontal
         g = grupo_aux(ents, 'Cotas frontal', TAG_COT_FRONTAL)
         e = g.entities
         vf = v0 - 3.mm
-        if us.size > 2
-          us.each_cons(2) { |a, b| dim(e, p(a, vf, w0), p(b, vf, w0), vt(0, 0, -off1)) }
+        if us_frente.size > 2
+          us_frente.each_cons(2) { |a, b| dim(e, p(a, vf, w0), p(b, vf, w0), vt(0, 0, -off1)) }
         end
-        dim(e, p(u0, vf, w0), p(u1, vf, w0), vt(0, 0, us.size > 2 ? -off2 : -off1))
+        dim(e, p(u0, vf, w0), p(u1, vf, w0), vt(0, 0, us_frente.size > 2 ? -off2 : -off1))
+        if us_topo.size > 2
+          us_topo.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
+        end
         if ws.size > 2
           ws.each_cons(2) { |a, b| dim(e, p(u1, vf, a), p(u1, vf, b), vt(off1, 0, 0)) }
         end
         dim(e, p(u1, vf, w0), p(u1, vf, w1), vt(ws.size > 2 ? off2 : off1, 0, 0))
         finalizar_aux(g, tf)
 
-        # Planta
+        # Planta (Vista superior)
         g = grupo_aux(ents, 'Cotas planta', TAG_COT_PLANTA)
         e = g.entities
         wt = w1 + 3.mm
-        if us.size > 2
-          us.each_cons(2) { |a, b| dim(e, p(a, v0, wt), p(b, v0, wt), vt(0, -off1, 0)) }
+        us_pl = us_topo.size > 2 ? us_topo : us_frente
+        if us_pl.size > 2
+          us_pl.each_cons(2) { |a, b| dim(e, p(a, v0, wt), p(b, v0, wt), vt(0, -off1, 0)) }
         end
-        dim(e, p(u0, v0, wt), p(u1, v0, wt), vt(0, us.size > 2 ? -off2 : -off1, 0))
-        dim(e, p(u1, v0, wt), p(u1, v1, wt), vt(off1, 0, 0))
+        dim(e, p(u0, v0, wt), p(u1, v0, wt), vt(0, us_pl.size > 2 ? -off2 : -off1, 0))
+        if vs.size > 2
+          vs.each_cons(2) { |a, b| dim(e, p(u1, a, wt), p(u1, b, wt), vt(off1, 0, 0)) }
+        end
+        dim(e, p(u1, v0, wt), p(u1, v1, wt), vt(vs.size > 2 ? off2 : off1, 0, 0))
         finalizar_aux(g, tf)
 
-        # Vista frontal interna (sem portas e frentes): divisões e prateleiras
+        # Vista frontal interna (sem portas e frentes): divisões, nichos e prateleiras
         g = grupo_aux(ents, 'Cotas frontal interna', TAG_COT_INTERNA)
         e = g.entities
         internas = lista.reject { |x| x['f'] && FUNCOES[x['f']] && FUNCOES[x['f']]['frente'] }
-        lim = 40.mm.to_f
+        lim = 45.mm.to_f
         verticais = internas.select { |x| x['bb'].width.to_f < lim && x['bb'].depth.to_f > 100.mm.to_f }
         horizontais = internas.select { |x| x['bb'].depth.to_f < lim && x['bb'].width.to_f > 100.mm.to_f }
-        ui = unicos(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + [u0, u1], 8.mm)
-        wi = unicos(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + [w0, w1], 8.mm)
+        ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 45.mm)
+        wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 35.mm)
         if ui.size > 2
           ui.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
         end
@@ -619,7 +648,10 @@ module MAVIC
         g = grupo_aux(ents, 'Cotas corte', TAG_COT_CORTE)
         e = g.entities
         uc = (u0 + u1) / 2.0 + (inverter ? 5.mm : -5.mm)
-        dim(e, p(uc, v0, w0), p(uc, v1, w0), vt(0, 0, -off1))
+        if vs.size > 2
+          vs.each_cons(2) { |a, b| dim(e, p(uc, a, w0), p(uc, b, w0), vt(0, 0, -off1)) }
+        end
+        dim(e, p(uc, v0, w0), p(uc, v1, w0), vt(0, 0, vs.size > 2 ? -off2 : -off1))
         if ws.size > 2
           ws.each_cons(2) { |a, b| dim(e, p(uc, v0, a), p(uc, v0, b), vt(0, -off1, 0)) }
         end
@@ -711,10 +743,10 @@ module MAVIC
             cam = Sketchup::Camera.new(olho, cw, cima)
             if persp
               cam.perspective = true
-              cam.fov = 35
+              cam.fov = 30
             else
               cam.perspective = false
-              margem = 0.7.m.to_f
+              margem = 0.85.m.to_f
               cam.height = [ext_v + margem, (ext_h + margem) / asp].max * 1.08
             end
             view.camera = cam
@@ -731,13 +763,14 @@ module MAVIC
           lado = inverter ? escalar(rw, -d) : escalar(rw, d)
           cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], true)
 
-          dir = escalar(fw, -1.0) + escalar(rw, 0.8) + escalar(up, 0.7)
+          dir = escalar(fw, -1.0) + escalar(rw, 0.75) + escalar(up, 0.55)
           dir.normalize!
           raio = geral.diagonal.to_f / 2.0
-          dist = raio / Math.tan((35 / 2.0) * Math::PI / 180.0) * 1.25
+          dist = raio / Math.tan((30 / 2.0) * Math::PI / 180.0) * 1.05
           cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], false, true)
-          # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut
-          cena.call('Perspectiva caderno', cw + escalar(dir, dist), up, 0, 0, [], false, true)
+          # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut (enquadramento mais próximo)
+          dist_cad = raio / Math.tan((30 / 2.0) * Math::PI / 180.0) * 0.90
+          cena.call('Perspectiva caderno', cw + escalar(dir, dist_cad), up, 0, 0, [], false, true)
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
           ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)

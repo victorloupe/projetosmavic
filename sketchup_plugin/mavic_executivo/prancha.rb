@@ -234,7 +234,7 @@ module MAVIC
       # ---------- tamanhos e empacotamento ----------
       def self.vistas(ext, s)
         larg, prof, alt = ext
-        mc = 300.0 / s # espaço das cotas, no papel (mm)
+        mc = 360.0 / s # espaço das cotas (off2 = 340mm), no papel (mm)
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
         tam = {
@@ -247,6 +247,108 @@ module MAVIC
         ORDEM_VISTAS.map do |k, cena, num, nome|
           { 'k' => k, 'cena' => cena, 'num' => num, 'nome' => nome, 'w' => [tam[k][0], nome.size * 1.9 + 4].max, 'h' => tam[k][1] }
         end
+      end
+
+      # Distribui uma linha de vistas horizontalmente com margens equilibradas dentro de largura_disp
+      def self.distribuir_linha(itens, x_ini, largura_disp, y_topo)
+        return [] if itens.empty?
+        soma_w = itens.map { |v| v['w'] }.sum
+        sobra = [largura_disp - soma_w, 0.0].max
+        n = itens.size
+        if n == 1
+          margem = [sobra / 2.0, 18.0].min
+          return [itens[0].merge('x' => (x_ini + margem).round(1), 'y' => y_topo.round(1))]
+        end
+        # Coloca respiro confortável nas bordas e divide o resto entre as vistas
+        margem = [sobra * 0.14, 12.0].min
+        esp = [(sobra - 2 * margem) / (n - 1), 24.0].min
+        # Se sobrou espaço extra além do limite de 24 mm, centraliza o conjunto
+        larg_total = soma_w + esp * (n - 1)
+        x = x_ini + [(largura_disp - larg_total) / 2.0, 0.0].max
+        itens.map do |v|
+          res = v.merge('x' => x.round(1), 'y' => y_topo.round(1))
+          x += v['w'] + esp
+          res
+        end
+      end
+
+      # Composição arquitetônica completa de 1 móvel aproveitando toda a folha A3/A2
+      def self.compor_folha_unica(ext, aw, uh, nome, idx_mv, fixa)
+        escalas = fixa ? [fixa] : [15, 20, 25, 30, 50, 75, 100]
+        escalas.each do |s|
+          vs_map = vistas(ext, s).map { |v| [v['k'], v.merge('cena' => "#{nome} - #{v['cena']}", 'escala' => s)] }.to_h
+          fr = vs_map['frontal']
+          sem = vs_map['sem']
+          co = vs_map['corte']
+          pl = vs_map['planta']
+          base_persp = { 'num' => 'P', 'nome' => 'PERSPECTIVA', 'cena' => "#{nome} - Perspectiva caderno",
+                         'escala' => nil, 'persp' => true, 'movel' => idx_mv }
+
+          # Layout A: 3 vistas altas em cima (Frontal, Interna, Corte) + Perspectiva e Planta embaixo
+          w1 = fr['w'] + GAP + sem['w'] + GAP + co['w']
+          h1 = [fr['h'], sem['h'], co['h']].max + TITULO
+          rest_h = uh - h1 - GAP
+          if w1 <= aw && rest_h >= 66.0 && (pl['h'] + TITULO) <= rest_h
+            pw = [[aw - pl['w'] - GAP * 2, 185.0].min, 102.0].max
+            if pw + GAP + pl['w'] <= aw
+              ph = [[rest_h - TITULO, 120.0].min, 56.0].max
+              persp = base_persp.merge('w' => pw.round(1), 'h' => ph.round(1))
+              h2 = [ph, pl['h']].max + TITULO
+              sobra_v = [uh - (h1 + GAP + h2), 0.0].max
+              y1 = TT + [sobra_v * 0.35, 10.0].min
+              gap_v = GAP + [sobra_v * 0.35, 14.0].min
+              y2 = y1 + h1 + gap_v
+              l1 = distribuir_linha([fr, sem, co], 0.0, aw, y1)
+              l2 = distribuir_linha([persp, pl], 0.0, aw, y2)
+              # Alinha a planta verticalmente ao centro da linha 2
+              if pl['h'] < ph
+                l2[1] = l2[1].merge('y' => (y2 + (ph - pl['h']) / 2.0).round(1))
+              end
+              return [s, l1 + l2, (y2 + h2).round(1)]
+            end
+          end
+
+          # Layout B: Perspectiva grande à esquerda + vistas empacotadas e distribuídas à direita
+          pw = [[(aw * 0.33).round(1), 155.0].min, 105.0].max
+          rw = aw - pw - GAP * 1.5
+          pk = empacotar([fr, sem, co, pl], rw, uh)
+          if pk && pk.size == 1
+            itens = pk[0]
+            # Agrupa itens por linha (y) e distribui horizontalmente dentro de rw
+            linhas = itens.group_by { |v| v['y'].round(1) }.sort_by { |y, _| y }
+            alt_dir = itens.map { |v| v['y'] + v['h'] + TITULO }.max
+            sobra_v = [uh - alt_dir, 0.0].max
+            y_off = TT + [sobra_v / 2.0, 14.0].min
+            dist_dir = []
+            linhas.each do |y_l, l_vs|
+              dist_dir.concat(distribuir_linha(l_vs, pw + GAP * 1.5, rw, y_l + y_off))
+            end
+            hp = [[uh - TITULO, (pw - CHAMADA - 4) * 1.25].min, 76.0].max
+            hp = [hp, alt_dir - TITULO].min if alt_dir > 90.0
+            hp = [hp, 76.0].max
+            yp = TT + [(uh - hp - TITULO) / 2.0, 0.0].max
+            persp = base_persp.merge('x' => 0.0, 'y' => yp.round(1), 'w' => pw, 'h' => hp.round(1))
+            alt_final = [alt_dir + y_off, yp + hp + TITULO].max
+            return [s, [persp] + dist_dir, alt_final.round(1)]
+          end
+
+          # Layout C: Linha 1 [Perspectiva + Frontal], Linha 2 [Interna + Corte + Planta]
+          w2c = sem['w'] + GAP + co['w'] + GAP + pl['w']
+          h2c = [sem['h'], co['h'], pl['h']].max + TITULO
+          h1c = fr['h'] + TITULO
+          if w2c <= aw && (h1c + GAP + h2c) <= uh && (aw - fr['w'] - GAP) >= 102.0
+            pw_c = [[aw - fr['w'] - GAP * 2, 175.0].min, 102.0].max
+            ph_c = [[fr['h'], 125.0].min, 64.0].max
+            persp = base_persp.merge('w' => pw_c.round(1), 'h' => ph_c.round(1))
+            sobra_v = [uh - (h1c + GAP + h2c), 0.0].max
+            y1 = TT + [sobra_v * 0.35, 10.0].min
+            y2 = y1 + h1c + GAP + [sobra_v * 0.35, 14.0].min
+            l1 = distribuir_linha([persp, fr], 0.0, aw, y1)
+            l2 = distribuir_linha([sem, co, pl], 0.0, aw, y2)
+            return [s, l1 + l2, (y2 + h2c).round(1)]
+          end
+        end
+        nil
       end
 
       # Distribui as vistas em linhas e folhas. nil se alguma vista não cabe.
@@ -386,15 +488,16 @@ module MAVIC
         [fw, fh, fw - 2 * MARGEM - 8, fh - 2 * MARGEM - CABECALHO - RODAPE - 6]
       end
 
-      # Um bloco por móvel: perspectiva (com chamadas) à esquerda, vistas à direita
+      # Um bloco por móvel: aproveita toda a folha com distribuição equilibrada e maior escala legível
       def self.secoes_moveis(moveis, nomes, aw, ah, fixa)
         pw = (aw * 0.30).round(1)
         rw = aw - pw - GAP
         secs = []
         moveis.each_with_index do |mv, i|
           ext = extensao(mv)
+          cod = moveis.size > 1 ? "M#{i + 1}" : nil
+
           # Quando há mais de um móvel, tenta encaixar em meia folha (dois por prancha).
-          # Quando há apenas 1 móvel, aproveita a folha inteira em escala maior e mais legível.
           meia = (ah - SEP) / 2.0 - TT
           s = nil
           pacote = nil
@@ -407,13 +510,27 @@ module MAVIC
               break
             end
           end
+
+          # Se não coube em meia folha (ou é móvel único), usa o compositor inteligente de folha inteira
+          if pacote.nil?
+            comp = compor_folha_unica(ext, aw, ah - TT, nomes[i], i, fixa)
+            if comp
+              s_c, vs_c, alt_c = comp
+              secs << { 'nome' => [cod, nomes[i].to_s.upcase].compact.join(' - '), 'altura' => alt_c,
+                        'vistas' => vs_c, 'escala' => s_c, 'curto' => nomes[i] }
+              next
+            end
+          end
+
           s, pacote = escolher(ext, rw, ah - TT, fixa) unless pacote
-          cod = moveis.size > 1 ? "M#{i + 1}" : nil
           pacote.each_with_index do |itens, k|
             parte = pacote.size > 1 ? " (#{k + 1}/#{pacote.size})" : ''
             alt = itens.map { |v| v['y'] + v['h'] + TITULO }.max
-            vs = itens.map do |v|
-              v.merge('x' => v['x'] + pw + GAP, 'y' => v['y'] + TT, 'cena' => "#{nomes[i]} - #{v['cena']}", 'escala' => s)
+            linhas = itens.group_by { |v| v['y'].round(1) }.sort_by { |y, _| y }
+            vs = []
+            linhas.each do |y_l, l_vs|
+              l_m = l_vs.map { |v| v.merge('cena' => "#{nomes[i]} - #{v['cena']}", 'escala' => s) }
+              vs.concat(distribuir_linha(l_m, pw + GAP, rw, y_l + TT))
             end
             if k.zero?
               alt = [alt, 80.0].max
@@ -531,8 +648,11 @@ module MAVIC
         plano
       end
 
+      LAYOUT_VER = 2
+
       def self.aplicar_custom(plano, custom)
         return unless custom.is_a?(Hash) && !custom.empty?
+        return unless custom['_v'].to_i == LAYOUT_VER
         plano['folhas'].each_with_index do |f, idx|
           f['vistas'].each do |v|
             chave = "#{idx}|#{v['cena']}"

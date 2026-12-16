@@ -199,7 +199,7 @@ module MAVIC
         []
       end
 
-      # Textos à esquerda da perspectiva, com linha até a peça
+      # Textos à esquerda da perspectiva (sempre dentro da margem e pertinho do móvel) + linha com ponto
       def self.desenhar_chamadas(v, lista, x, y, h)
         alvos = lista.map do |t, p3|
           p2 = v.model_to_paper_point(p3) rescue nil
@@ -207,16 +207,39 @@ module MAVIC
         end.compact.sort_by { |_, p2| p2.y }
         n = alvos.size
         return if n.zero?
-        alt = [[h / n, 12.0].min, 6.0].max
+
+        min_px = alvos.map { |_, p2| p2.x / MM }.min
+        cw = 44.0
+        # Coloca o bloco de texto pertinho da peça 3D, sempre com folga mínima de 6 mm da margem esquerda
+        bx = [[min_px - cw - 12.0, x + 2.0].max, MARGEM + 6.0].max
+        alt = [[h / n, 13.0].min, 7.5].max
         topo = y + (h - alt * n) / 2.0
+        topo = [topo, y + 2.0].max
+
         alvos.each_with_index do |(t, p2), i|
-          bx = [x + 2.5, MARGEM + 4.5].max
-          b = Geom::Bounds2d.new(bx * MM, (topo + i * alt) * MM, (CHAMADA - 2.0) * MM, (alt - 1) * MM)
-          lb = Layout::Label.new(t, Layout::Label::LEADER_LINE_TYPE_SINGLE_SEGMENT, p2, b)
-          add(lb)
-          estilo(lb) do |st|
-            st.font_size = 6.5
-            st.stroke_width = 0.25
+          ty = topo + i * alt
+          ft = add(Layout::FormattedText.new(t.to_s, Geom::Bounds2d.new(bx * MM, ty * MM, cw * MM, (alt - 1.0) * MM)))
+          estilo(ft) do |st|
+            st.font_size = 6.8
+            st.text_color = cor(PRETO)
+            st.text_alignment = Layout::Style::TEXT_ALIGN_RIGHT if defined?(Layout::Style::TEXT_ALIGN_RIGHT) && st.respond_to?(:text_alignment=)
+          end
+          # Linha curta ligando a borda direita do texto até o ponto na peça
+          lx = bx + cw + 1.5
+          ly = ty + 2.5
+          l = add(Layout::Path.new(Geom::Point2d.new(lx * MM, ly * MM), p2))
+          estilo(l) do |st|
+            st.stroke_width = 0.35
+            st.stroke_color = cor(CINZA)
+          end
+          # Pontinho bronze na peça
+          r = 0.7
+          dot = add(Layout::Ellipse.new(Geom::Bounds2d.new(p2.x - r * MM, p2.y - r * MM, (2 * r) * MM, (2 * r) * MM)))
+          estilo(dot) do |st|
+            st.solid_filled = true
+            st.fill_color = cor(BRONZE)
+            st.stroke_width = 0.1
+            st.stroke_color = cor(BRONZE)
           end
         rescue StandardError => e
           puts "[MAVIC Executivo] Chamada '#{t}': #{e.message}"
@@ -885,11 +908,11 @@ module MAVIC
                 chamadas_cache[mv] ||= chamadas(mv)
                 desenhar_chamadas(vp, chamadas_cache[mv], x, y, v['h'])
               end
-              yt = [y + v['h'] + 1.0, fh - MARGEM - RODAPE - 9.0].min
+              yt = [y + v['h'] + 0.5, fh - MARGEM - RODAPE - 10.5].min
               titulo_vista(v['nome'], nil, vx, yt)
             else
               viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
-              yt = [y + v['h'] + 1.0, fh - MARGEM - RODAPE - 9.0].min
+              yt = [y + v['h'] + 0.5, fh - MARGEM - RODAPE - 10.5].min
               titulo_vista(v['nome'], v['escala'], x, yt)
             end
           end
@@ -912,21 +935,20 @@ module MAVIC
         puts e.backtrace.first(6).join("\n")
       end
 
-      # Faixa de cima: notas à esquerda e caixa elegante do ambiente à direita (identidade MAVIC)
+      # Faixa de cima: nota limpa à esquerda e caixa elegante do ambiente à direita (identidade MAVIC)
       def self.cabecalho_folha(fw, ambiente, f)
         x = MARGEM + 4
-        y = MARGEM + 2.8
-        texto_cor('CONFERIR TODAS AS MEDIDAS NO LOCAL', x, y, 6.8, true, PRETO)
-        texto_cor('QUALQUER DÚVIDA, CONTATAR O RESPONSÁVEL TÉCNICO', x, y + 4.2, 6.2, false, CINZA)
         bw = 118.0
         bx = fw - MARGEM - bw
         bh = CABECALHO - 2.0
+        texto_cor('CONFERIR TODAS AS MEDIDAS NO LOCAL', x, MARGEM + bh / 2.0, 7.2, true, PRETO,
+                  Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT)
         retangulo_cheio(bx, MARGEM, bw, bh, AREIA)
         retangulo_cheio(bx, MARGEM, 2.2, bh, BRONZE)
         texto_cor(ambiente.to_s.upcase, bx + bw / 2.0 + 1.0, MARGEM + bh / 2.0, 10, true, PRETO,
                   Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
-        texto_cor(f['cabecalho'].to_s, bx - 4, MARGEM + 3.5, 6.5, true, BRONZE,
-                  Layout::FormattedText::ANCHOR_TYPE_TOP_RIGHT)
+        texto_cor(f['cabecalho'].to_s, bx - 4, MARGEM + bh / 2.0, 6.5, true, BRONZE,
+                  Layout::FormattedText::ANCHOR_TYPE_CENTER_RIGHT)
         linha(MARGEM, MARGEM + bh, fw - MARGEM, MARGEM + bh, 0.3)
       end
 

@@ -1,8 +1,8 @@
 {
-    "version": "0.13.2",
+    "version": "0.13.3",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "35166134b6645750a64e00a91a5e8f186ffec76f2f1281472f80f651fc186b77",
-    "changelog": "Decoração/Ignorados ocultos nas vistas técnicas e fora das cotas, largura exata em todas as gavetas, texto GAVETA vetorial nítido em negrito, cota total sem cortar na borda e chamadas da perspectiva dentro da margem A3.",
+    "sha256": "86b01db880ed4942767269ab1dfee0b6d6799eb09c50f8cde815b7fffe472107",
+    "changelog": "Remove aviso secundário do cabeçalho, redesenha chamadas da Perspectiva com texto alinhado dentro da margem e linha curta com ponto bronze, e protege o título PERSPECTIVA acima do rodapé.",
     "mandatory": false,
     "published_at": "2026-12-15"
 }

@@ -1,8 +1,8 @@
 {
-    "version": "0.13.0",
+    "version": "0.13.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "eba629d2ad4d646966150a3bba7ee12e6bb0d58e49e39381b4ab438e6994790a",
-    "changelog": "Fundo branco puro em todas as cenas e miniaturas (sem céu/chão/eixos), texto GAVETA/PORTA vetorial perfeitamente centralizado no meio de cada frente, cotas arquitetônicas com traço 45° e sem encavalamento, e novo carimbo MAVIC no LayOut (sem data e com destaque bronze).",
+    "sha256": "f1bad8a22f15e50299dd4f7fba2b9fa157a034a6a85b963a6598b38b395aacaf",
+    "changelog": "Nova interface refinada (abas em cápsula, grade responsiva em 2 colunas, prévia sobre prancheta, toasts e botão Atualizar claro), fundo branco puro, texto GAVETA/PORTA vetorial centralizado, cotas arquitetônicas a 45° e novo carimbo MAVIC sem data.",
     "mandatory": false,
     "published_at": "2026-12-15"
 }

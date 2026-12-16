@@ -231,6 +231,19 @@ module MAVIC
           enviar('receberLimpeza', Limpeza.resumo) if defined?(Limpeza)
         end
 
+        dlg.add_action_callback('pincelMarcar') do |_c, funcao|
+          Sketchup.active_model.select_tool(FerramentaMarcar.new(funcao.to_s, Marcenaria.movel_da_selecao))
+        end
+
+        dlg.add_action_callback('definirFrente3d') do |_c, pid|
+          mv = (pid && !pid.to_s.empty?) ? Marcenaria.por_pid(pid) : nil
+          Sketchup.active_model.select_tool(FerramentaFrente.new(mv))
+        end
+
+        dlg.add_action_callback('salvarLayoutCustom') do |_c, txt|
+          Prancha.salvar_config('layout_custom' => json(txt))
+        end
+
         dlg.add_action_callback('lerMateriais') do |_c, txt|
           opts = (txt && !txt.to_s.empty?) ? (json(txt) rescue {}) : {}
           so_marcadas = opts.key?('so_marcadas') ? (opts['so_marcadas'] ? true : false) : true

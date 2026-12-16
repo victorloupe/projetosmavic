@@ -11,6 +11,7 @@ module MAVIC
     require File.join(PASTA, 'pontos')
     require File.join(PASTA, 'ferramenta')
     require File.join(PASTA, 'marcenaria')
+    require File.join(PASTA, 'ferramenta_marcenaria')
     require File.join(PASTA, 'pontos_cenas')
     require File.join(PASTA, 'prancha')
     require File.join(PASTA, 'bolinhas')

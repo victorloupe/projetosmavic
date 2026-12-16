@@ -215,6 +215,16 @@ module MAVIC
         ov.sujo! if ov && ov.valid?
       end
 
+      def self.temporario(model, ativo)
+        ov = (@overlays || {})[model]
+        return nil unless ov && ov.valid?
+        ant = ov.enabled?
+        ov.enabled = ativo
+        ant
+      rescue StandardError
+        nil
+      end
+
       if disponivel?
         class Desenho < Sketchup::Overlay
           def initialize

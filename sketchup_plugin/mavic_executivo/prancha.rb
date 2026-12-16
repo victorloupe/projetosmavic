@@ -1,5 +1,6 @@
 # encoding: UTF-8
 require 'json'
+require 'base64'
 
 module MAVIC
   module Executivo
@@ -22,8 +23,8 @@ module MAVIC
       ORDEM_VISTAS = [
         ['frontal', 'Vista frontal',      '02', 'VISTA FRONTAL'],
         ['sem',     'Frontal sem portas', '03', 'VISTA FRONTAL - INTERNA'],
-        ['planta',  'Planta',             '01', 'VISTA SUPERIOR'],
-        ['corte',   'Corte lateral',      '04', 'CORTE LATERAL']
+        ['corte',   'Corte lateral',      '04', 'CORTE LATERAL'],
+        ['planta',  'Planta',             '01', 'VISTA SUPERIOR']
       ].freeze
       CONFIG_PADRAO = { 'folha' => 'A3', 'escala' => 'auto', 'ambiente' => '', 'cliente' => '',
                         'responsavel' => 'Victor Lourenço Pereira - Eng. Civil',
@@ -279,18 +280,18 @@ module MAVIC
         folhas
       end
 
-      # Prioriza 1:20 ou 1:25 com todas as vistas juntas (como nas pranchas A3 de marcenaria);
+      # Prioriza 1:15, 1:20, 1:25 ou 1:30 com todas as vistas juntas (aproveitando melhor a A3);
       # se não couber, escalas menores ou mais de uma parte.
       def self.escolher(ext, aw, ah, fixa)
         if fixa
           pk = empacotar(vistas(ext, fixa), aw, ah)
           return [fixa, pk] if pk
         end
-        [20, 25, 50].each do |s|
+        [15, 20, 25, 30, 50].each do |s|
           pk = empacotar(vistas(ext, s), aw, ah)
           return [s, pk] if pk && pk.size == 1
         end
-        [20, 25, 50, 75, 100].each do |s|
+        [20, 25, 30, 50, 75, 100].each do |s|
           pk = empacotar(vistas(ext, s), aw, ah)
           return [s, pk] if pk
         end
@@ -392,11 +393,12 @@ module MAVIC
         secs = []
         moveis.each_with_index do |mv, i|
           ext = extensao(mv)
-          # se o móvel couber em meia folha em 1:20 ou 1:25, fica assim (dá para juntar dois por folha)
+          # Quando há mais de um móvel, tenta encaixar em meia folha (dois por prancha).
+          # Quando há apenas 1 móvel, aproveita a folha inteira em escala maior e mais legível.
           meia = (ah - SEP) / 2.0 - TT
           s = nil
           pacote = nil
-          unless fixa
+          if !fixa && moveis.size > 1
             [20, 25].each do |e|
               pk = empacotar(vistas(ext, e), rw, meia)
               next unless pk && pk.size == 1
@@ -523,13 +525,101 @@ module MAVIC
         end
 
         ambiente = 'Ambiente' if ambiente.empty?
-        { 'fw' => fw, 'fh' => fh, 'margem' => MARGEM, 'cabecalho' => CABECALHO, 'rodape' => RODAPE, 'tt' => TT,
-          'ambiente' => ambiente, 'folhas' => folhas }
+        plano = { 'fw' => fw, 'fh' => fh, 'margem' => MARGEM, 'cabecalho' => CABECALHO, 'rodape' => RODAPE, 'tt' => TT,
+                  'aw' => aw, 'ah' => ah, 'ambiente' => ambiente, 'folhas' => folhas }
+        aplicar_custom(plano, cfg['layout_custom'])
+        plano
+      end
+
+      def self.aplicar_custom(plano, custom)
+        return unless custom.is_a?(Hash) && !custom.empty?
+        plano['folhas'].each_with_index do |f, idx|
+          f['vistas'].each do |v|
+            chave = "#{idx}|#{v['cena']}"
+            c = custom[chave]
+            next unless c.is_a?(Hash)
+            v['x'] = c['x'].to_f if c.key?('x')
+            v['y'] = c['y'].to_f if c.key?('y')
+            v['w'] = c['w'].to_f if c.key?('w') && c['w'].to_f >= 20
+            v['h'] = c['h'].to_f if c.key?('h') && c['h'].to_f >= 15
+            v['escala'] = c['escala'].to_i if c.key?('escala') && !v['persp'] && c['escala'].to_i > 0
+            v['oculta'] = c['oculta'] ? true : false if c.key?('oculta')
+          end
+        end
+      end
+
+      # Captura miniaturas reais (JPEG base64) das cenas existentes no modelo para a prévia interativa
+      def self.capturar_miniaturas(plano)
+        m = model
+        view = m.active_view
+        cenas = plano['folhas'].flat_map { |f| f['vistas'].map { |v| v['cena'] } }.uniq
+        existentes = cenas.select { |n| m.pages[n] }
+        return {} if existentes.empty?
+
+        po = m.options['PageOptions']
+        trans_orig = po ? po['ShowTransition'] : nil
+        trans_t = po ? po['TransitionTime'] : nil
+        pg_orig = m.pages.selected_page
+        c0 = view.camera
+        cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
+        c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
+        vis_orig = m.layers.to_a.map { |l| [l, l.visible?] }.to_h
+        hid_orig = m.entities.to_a.select { |e| e.respond_to?(:hidden?) }.map { |e| [e, e.hidden?] }.to_h
+        sp_orig = m.entities.respond_to?(:active_section_plane) ? m.entities.active_section_plane : nil
+        bol_ant = defined?(Bolinhas) ? Bolinhas.temporario(m, false) : nil
+        thumbs = {}
+
+        begin
+          if po
+            po['ShowTransition'] = false
+            po['TransitionTime'] = 0
+          end
+          asp = view.vpheight.to_f / [view.vpwidth, 1].max
+          w_px = 380
+          h_px = (w_px * asp).round
+          h_px = 180 if h_px < 180
+          h_px = 380 if h_px > 380
+
+          existentes.each_with_index do |nome, idx|
+            pg = m.pages[nome]
+            next unless pg && pg.valid?
+            m.pages.selected_page = pg
+            view.refresh if view.respond_to?(:refresh)
+            tmp = File.join(Sketchup.temp_dir, "mavic_thumb_#{idx}_#{Time.now.to_i}.jpg")
+            ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.78)
+            if ok && File.exist?(tmp)
+              thumbs[nome] = 'data:image/jpeg;base64,' + Base64.strict_encode64(File.binread(tmp))
+            end
+            File.delete(tmp) rescue nil
+          end
+        ensure
+          Bolinhas.temporario(m, bol_ant) if !bol_ant.nil? && defined?(Bolinhas)
+          if po
+            po['ShowTransition'] = trans_orig unless trans_orig.nil?
+            po['TransitionTime'] = trans_t unless trans_t.nil?
+          end
+          if pg_orig && pg_orig.valid?
+            m.pages.selected_page = pg_orig
+          else
+            hid_orig.each { |e, h| e.hidden = h if e.valid? }
+            m.entities.active_section_plane = sp_orig if m.entities.respond_to?(:active_section_plane=)
+          end
+          vis_orig.each { |l, v| l.visible = v if l.valid? }
+          view.camera = cam_orig
+          view.invalidate
+        end
+        thumbs
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Miniaturas: #{e.message}"
+        {}
       end
 
       def self.previa(opts)
+        com_imgs = opts.delete('com_imagens')
         salvar_config(opts)
-        planejar(config)
+        plano = planejar(config)
+        plano['thumbs'] = capturar_miniaturas(plano) if com_imgs != false
+        plano
       rescue StandardError => e
         { 'erro' => e.message, 'folhas' => [] }
       end
@@ -640,6 +730,7 @@ module MAVIC
           end
           (f['separadores'] || []).each { |ys| linha_tracejada(MARGEM, fw - MARGEM, y0 + ys) }
           f['vistas'].each do |v|
+            next if v['oculta']
             x = x0 + v['x']
             y = y0 + v['y']
             if v['persp']

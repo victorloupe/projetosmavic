@@ -214,8 +214,23 @@
   .status.ok{background:var(--ok-soft);border-color:rgba(31,138,77,.25);color:var(--ok);font-weight:600}
 
   /* caderno, ajustes e limpeza */
-  .vista{cursor:pointer}
-  .vista:hover rect{fill:rgba(146,98,58,.2)}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:3px;margin-bottom:8px}
+  .seg button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;background:transparent;border-radius:6px;padding:6px 6px;font:inherit;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s}
+  .seg button.on{background:#fff;color:var(--accent-2);box-shadow:var(--sh)}
+  .fn.pincel-ativo{border-color:var(--accent);background:var(--accent);color:#fff;font-weight:700}
+  .fn.pincel-ativo .bol{border-color:rgba(255,255,255,.9)}
+  .vista{cursor:grab;user-select:none}
+  .vista:active{cursor:grabbing}
+  .vista:hover rect.vp-box{stroke:var(--accent-2);stroke-width:1.4}
+  .vista.sel rect.vp-box{stroke:#C81E1E;stroke-width:1.8;stroke-dasharray:none}
+  .resize-h{cursor:nwse-resize}
+  .prev-topo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .prev-topo h4{margin:0;flex:1;min-width:120px}
+  .vista-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px;padding:6px 8px;background:var(--accent-soft);border:1px solid var(--line2);border-radius:8px;font-size:11px}
+  .vista-bar b{color:var(--accent-2);margin-right:auto;font-size:11.5px}
+  .vista-bar select{width:auto;padding:3px 6px;font-size:11px;background:#fff}
+  .ocultas-bar{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}
+  .folha-svg{width:100%;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:6px;touch-action:none;display:block}
   .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .opcao{border:1px solid var(--line);border-radius:var(--r);padding:8px;cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:11px;transition:all .15s}
   .opcao input{display:none}
@@ -253,13 +268,13 @@
   <span class="pulso"></span>
   <div>
     <b id="bannerTxt"></b>
-    <ul>
+    <ul id="bannerDicas">
       <li>1. Clique na face da parede onde vai o ponto</li>
       <li>2. Altura: digite (ex.: <kbd>1,20</kbd>, <kbd>120</kbd> ou <kbd>8cm</kbd>) e <kbd>Enter</kbd></li>
-      <li>3. <kbd>Esc</kbd> para parar de inserir</li>
+      <li>3. <kbd>Esc</kbd> para parar</li>
     </ul>
   </div>
-  <button class="btn ico x" onclick="sketchup.sairFerramenta()" title="Parar de inserir">
+  <button class="btn ico x" onclick="sketchup.sairFerramenta()" title="Parar ferramenta">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
 </div>
@@ -441,7 +456,22 @@ function receberLimpeza(l){ S.limpeza = l || S.limpeza; atualizarTopo(); renderA
 function ferramenta(nome){
   const b = document.getElementById('banner');
   b.classList.toggle('on', !!nome);
-  document.getElementById('bannerTxt').textContent = nome ? `Inserindo: ${nome}` : '';
+  if (!nome){
+    if (S.pincelAtivo){ S.pincelAtivo = null; if (S.aba === 'marcenaria') render(); }
+    document.getElementById('bannerTxt').textContent = '';
+    return;
+  }
+  const dicas = document.getElementById('bannerDicas');
+  if (String(nome).startsWith('Marcando:')){
+    document.getElementById('bannerTxt').textContent = nome;
+    dicas.innerHTML = '<li>1. Clique direto nas peças do móvel no 3D (sem duplo clique!)</li><li>2. Segure <kbd>Shift</kbd> para alternar peça / bloco inteiro</li><li>3. <kbd>Esc</kbd> para parar o pincel</li>';
+  } else if (String(nome).startsWith('Clique na face')){
+    document.getElementById('bannerTxt').textContent = nome;
+    dicas.innerHTML = '<li>1. Aponte para a face da frente do móvel no 3D</li><li>2. Clique para definir o móvel e o lado da frente automaticamente</li><li>3. <kbd>Esc</kbd> para cancelar</li>';
+  } else {
+    document.getElementById('bannerTxt').textContent = `Inserindo: ${nome}`;
+    dicas.innerHTML = '<li>1. Clique na face da parede onde vai o ponto</li><li>2. Altura: digite (ex.: <kbd>1,20</kbd>, <kbd>120</kbd> ou <kbd>8cm</kbd>) e <kbd>Enter</kbd></li><li>3. <kbd>Esc</kbd> para parar de inserir</li>';
+  }
 }
 
 function abrirLimpeza(){
@@ -820,12 +850,40 @@ function limparMovel(pid, desmarcar){
   sketchup.limparMovel(JSON.stringify({pid, desmarcar: !!desmarcar}));
 }
 
+S.modoMarcar = 'pincel';
+S.pincelAtivo = null;
+S.vistaSel = null; // { fi, cena }
+
+function setModoMarcar(modo){
+  S.modoMarcar = modo;
+  if (modo !== 'pincel' && S.pincelAtivo){
+    S.pincelAtivo = null;
+    sketchup.sairFerramenta();
+  }
+  render();
+}
+
+function clicarFuncao(k){
+  if (S.modoMarcar === 'pincel'){
+    if (S.pincelAtivo === k){
+      S.pincelAtivo = null;
+      sketchup.sairFerramenta();
+    } else {
+      S.pincelAtivo = k;
+      sketchup.pincelMarcar(k);
+    }
+    render();
+  } else {
+    sketchup.marcar(k);
+  }
+}
+
 function telaMarcenaria(){
   const s = S.selecao, mv = s.movel, moveis = s.moveis || [];
   const optsFrente = sel => FRENTES.map(([v,t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
-  const blocoFrente = sel => `<div class="frente"><span style="text-align:center"><span id="mvFrenteDes">${desenhoFrente(sel)}</span><span class="sub" style="display:block;font-size:10px">vista de cima</span></span>
-    <div class="campo"><span class="sub">Lado da frente (eixos do grupo)</span><select id="mvFrente" onchange="trocarFrente()">${optsFrente(sel)}</select>
-    <span class="sub">A seta mostra para onde o móvel “olha”.</span></div></div>`;
+  const blocoFrente = (sel, pid) => `<div class="frente"><span style="text-align:center"><span id="mvFrenteDes">${desenhoFrente(sel)}</span><span class="sub" style="display:block;font-size:10px">vista de cima</span></span>
+    <div class="campo"><span class="sub">Lado da frente</span><select id="mvFrente" onchange="trocarFrente()">${optsFrente(sel)}</select>
+    <button class="btn sm" style="margin-top:4px" onclick="sketchup.definirFrente3d('${pid || ''}')" title="Clique na face frontal do móvel no 3D para detectar automaticamente">${ico('click', 12)}Detectar clicando no 3D</button></div></div>`;
 
   const listaMoveis = moveis.length ? `
     <div class="card">
@@ -846,7 +904,7 @@ function telaMarcenaria(){
     <div class="card">
       <div class="status ok">${ico('check', 13, 2.4)}Móvel selecionado: <b>${esc(mv.nome)}</b></div>
       <div class="campo" style="margin-top:8px"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(mv.nome)}"></div>
-      ${blocoFrente(mv.frente)}
+      ${blocoFrente(mv.frente, mv.pid)}
       <label class="chk"><input type="checkbox" id="mvInv" ${mv.inverter ? 'checked' : ''}><span>Inverter lado do corte lateral<small>Use se o corte cortar pelo lado errado</small></span></label>
       <div class="linha">
         <button class="btn" style="flex:1" onclick="configMovel()">${ico('save', 13)}Salvar alterações</button>
@@ -856,16 +914,26 @@ function telaMarcenaria(){
   else if (s.pode_definir) movel = `
     <div class="card">
       <div class="campo"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(s.nome_sugerido || '')}" placeholder="Ex.: Painel TV"></div>
-      ${blocoFrente('-y')}
+      ${blocoFrente('-y', '')}
       <button class="btn prim larga" style="margin-top:8px" onclick="definirMovel()">${ico('check', 13)}Definir este grupo como móvel</button>
     </div>`;
-  else movel = `<div class="aviso" style="margin-top:0">${ico('click', 14)}<span>No SketchUp, clique <b>uma vez</b> no grupo do móvel inteiro (por fora dele) para defini-lo.</span></div>`;
+  else movel = `
+    <div class="card">
+      <button class="btn prim larga" onclick="sketchup.definirFrente3d('')">${ico('click', 14)}Definir móvel clicando na frente (3D)</button>
+      <div class="sub" style="margin-top:6px;text-align:center">Ou clique uma vez no grupo do móvel no SketchUp para nomear aqui.</div>
+    </div>`;
 
-  const temSel = s.n > 0;
+  const modoPincel = S.modoMarcar === 'pincel';
+  const podeMarcar = modoPincel ? (moveis.length > 0) : (s.n > 0);
+  const classeFn = k => {
+    if (modoPincel && S.pincelAtivo === k) return 'pincel-ativo';
+    if (!modoPincel && s.funcoes.includes(k)) return 'on';
+    return '';
+  };
   const botoes = Object.keys(ROT_FN).map(k => `
-    <button class="fn ${s.funcoes.includes(k) ? 'on' : ''}" title="${esc(DICA_FN[k])}" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('${k}')">${fnIco(k)}${ROT_FN[k]}${bol(k)}</button>`).join('')
-    + `<button class="fn ignorar ${s.funcoes.includes('ignorar') ? 'on' : ''}" title="${esc(DICA_FN.ignorar)}" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('ignorar')">${fnIco('ignorar')}Ignorar (TV, decoração, puxadores)</button>`
-    + `<button class="fn limpar" title="Tira a marcação das peças selecionadas" ${temSel ? '' : 'disabled'} onclick="sketchup.marcar('limpar')">${fnIco('limpar')}Limpar marcação</button>`;
+    <button class="fn ${classeFn(k)}" title="${esc(DICA_FN[k])}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('${k}')">${fnIco(k)}${ROT_FN[k]}${bol(k)}</button>`).join('')
+    + `<button class="fn ignorar ${classeFn('ignorar')}" title="${esc(DICA_FN.ignorar)}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('ignorar')">${fnIco('ignorar')}Ignorar (TV, decoração, puxadores)</button>`
+    + `<button class="fn limpar ${classeFn('limpar')}" title="Tira a marcação das peças" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('limpar')">${fnIco('limpar')}Limpar marcação</button>`;
 
   let mats = '';
   if (S.mats) mats = S.mats.length ? `<div class="sub" style="margin-top:8px">Desmarque o que não deve sair nas legendas:</div>` + S.mats.map((m,i) => `
@@ -881,14 +949,24 @@ function telaMarcenaria(){
   const e1 = mv ? 'feita' : 'atual', e2 = mv ? 'atual' : '';
 
   return `
-    ${guia('marcenaria', 'Como gerar o executivo limpo', [['armario', '1. Defina', 'o grupo do móvel'], ['click', '2. Marque', 'portas, gavetas e caixaria'], ['folhas', '3. Gere', 'cotas, legendas e cenas']])}
+    ${guia('marcenaria', 'Como gerar o executivo rápido', [['click', '1. Defina', 'clicando na frente no 3D'], ['armario', '2. Pincel 3D', 'clique direto nas peças'], ['folhas', '3. Gere', 'cotas, legendas e cenas']])}
     ${listaMoveis}
-    ${etapa(1, e1, 'Definir o móvel', 'Escolha o grupo do móvel e o lado da frente.', movel)}
-    ${etapa(2, e2, 'Marcar as peças', 'Entre no móvel (duplo clique), selecione as peças e defina o tipo. Objetos decorativos podem ser marcados como Ignorar.', `
+    ${etapa(1, e1, 'Definir o móvel', 'Clique direto na frente do móvel no 3D ou selecione o grupo.', movel)}
+    ${etapa(2, e2, 'Colocar o que é cada peça', 'Escolha o tipo abaixo e clique direto nas peças no 3D — sem precisar dar duplo clique!', `
       <div class="card">
-        <div class="status ${temSel ? 'ok' : ''}">${ico(temSel ? 'check' : 'click', 13)}${temSel ? `${s.n} peça(s) selecionada(s): clique no tipo` : 'Entre no móvel e selecione peças'}</div>
+        <div class="seg">
+          <button class="${modoPincel ? 'on' : ''}" onclick="setModoMarcar('pincel')">${ico('click', 12)}Pincel 3D (clique direto)</button>
+          <button class="${!modoPincel ? 'on' : ''}" onclick="setModoMarcar('selecao')">${ico('target', 12)}Por seleção (${s.n})</button>
+        </div>
+        <div class="status ${podeMarcar ? 'ok' : ''}">
+          ${modoPincel
+            ? (moveis.length
+                ? (S.pincelAtivo ? `${ico('click', 13)}Pincel ativo: clique direto no modelo (Esc para parar)` : `${ico('check', 13)}Escolha um tipo abaixo e clique direto nas peças no 3D`)
+                : `${ico('info', 13)}Defina um móvel na etapa 1 para usar o pincel`)
+            : (s.n > 0 ? `${ico('check', 13)}${s.n} peça(s) selecionada(s): clique no tipo` : `${ico('click', 13)}Entre no móvel e selecione peças no SketchUp`)}
+        </div>
         <div class="grade">${botoes}</div>
-        <div class="aviso">${ico('info', 13)}<span>Dobradiça esquerda/direita é sempre olhando o móvel de frente.</span></div>
+        <div class="aviso">${ico('info', 13)}<span>No <b>Pincel 3D</b>, clicar em um objeto com <b>Ignorar</b> ignora o bloco inteiro (planta, TV, aparelho). Segure <b>Shift</b> para inverter peça/bloco.</span></div>
       </div>
       ${cartaoBolinhas(s, mv)}`)}
     ${etapa(3, '', 'Materiais das legendas', 'Renomeie os materiais e desmarque acessórios/decoração que não devem aparecer nas legendas.', `
@@ -936,15 +1014,33 @@ function salvarMateriais(btn){
 }
 
 // ================= caderno =================
+function layoutCustom(){
+  S.prancha = S.prancha || {};
+  if (!S.prancha.layout_custom || typeof S.prancha.layout_custom !== 'object') S.prancha.layout_custom = {};
+  return S.prancha.layout_custom;
+}
+
+function salvarCustom(){
+  sketchup.salvarLayoutCustom(JSON.stringify(layoutCustom()));
+}
+
 function lerCaderno(){
   const g = id => document.getElementById(id);
-  S.prancha = {ambiente: g('prAmb').value, folha: g('prFolha').value, escala: g('prEscala').value,
+  S.prancha = {
+    ambiente: g('prAmb').value, folha: g('prFolha').value, escala: g('prEscala').value,
     cliente: g('prCliente').value, responsavel: g('prResp').value,
     marcenaria: g('prMarc').checked, eletrica: g('prElet').checked, hidraulica: g('prHid').checked,
-    vistas_paredes: g('prVistas').checked, inverter_cortes: g('prInv').checked};
+    vistas_paredes: g('prVistas').checked, inverter_cortes: g('prInv').checked,
+    layout_custom: layoutCustom()
+  };
   return JSON.stringify(S.prancha);
 }
-function receberPrevia(p){ S.previa = p; if (S.aba === 'caderno') render(); }
+
+function receberPrevia(p){
+  S.previa = p;
+  if (S.aba === 'caderno') render();
+}
+
 function textoAlvo(){
   const a = (S.selecao && S.selecao.alvo) || {todos:true, qtd:0, nomes:[]};
   return a.todos ? 'Nada selecionado: entram todos os móveis do arquivo.'
@@ -955,27 +1051,211 @@ function atualizarAlvoCaderno(){
   if (el) el.innerHTML = textoAlvo();
 }
 
+function gravarVistaCustom(fi, v){
+  const lc = layoutCustom();
+  lc[`${fi}|${v.cena}`] = {
+    x: Math.round(v.x * 10) / 10,
+    y: Math.round(v.y * 10) / 10,
+    w: Math.round(v.w * 10) / 10,
+    h: Math.round(v.h * 10) / 10,
+    escala: v.escala || null,
+    oculta: !!v.oculta
+  };
+  salvarCustom();
+}
+
+function mudarEscalaVista(fi, vi, novaEsc){
+  const f = S.previa && S.previa.folhas[fi]; if (!f) return;
+  const v = f.vistas[vi]; if (!v || v.persp) return;
+  const escAnt = v.escala || 25;
+  const n = parseInt(novaEsc, 10); if (!n || n <= 0) return;
+  const fator = escAnt / n;
+  v.w = Math.max(24, Math.round(v.w * fator * 10) / 10);
+  v.h = Math.max(18, Math.round(v.h * fator * 10) / 10);
+  v.escala = n;
+  limitarVistaNaFolha(v, S.previa);
+  gravarVistaCustom(fi, v);
+  render();
+}
+
+function redimensionarVista(fi, vi, fator){
+  const f = S.previa && S.previa.folhas[fi]; if (!f) return;
+  const v = f.vistas[vi]; if (!v) return;
+  v.w = Math.max(30, Math.round(v.w * fator * 10) / 10);
+  v.h = Math.max(24, Math.round(v.h * fator * 10) / 10);
+  limitarVistaNaFolha(v, S.previa);
+  gravarVistaCustom(fi, v);
+  render();
+}
+
+function alternarOcultaVista(fi, vi, oculta){
+  const f = S.previa && S.previa.folhas[fi]; if (!f) return;
+  const v = f.vistas[vi]; if (!v) return;
+  v.oculta = !!oculta;
+  if (oculta && S.vistaSel && S.vistaSel.fi === fi && S.vistaSel.vi === vi) S.vistaSel = null;
+  gravarVistaCustom(fi, v);
+  render();
+}
+
+function limitarVistaNaFolha(v, p){
+  const aw = p.aw || (p.fw - 2 * p.margem - 8);
+  const ah = p.ah || (p.fh - 2 * p.margem - (p.cabecalho || 16) - (p.rodape || 15) - 6);
+  v.w = Math.min(v.w, aw);
+  v.h = Math.min(v.h, ah - 9);
+  v.x = Math.max(0, Math.min(aw - v.w, v.x));
+  v.y = Math.max(0, Math.min(ah - v.h - 8, v.y));
+}
+
+function autoOrganizarFolha(fi){
+  const p = S.previa, f = p && p.folhas[fi]; if (!f) return;
+  const aw = p.aw || (p.fw - 2 * p.margem - 8);
+  const ah = p.ah || (p.fh - 2 * p.margem - (p.cabecalho || 16) - (p.rodape || 15) - 6);
+  const gap = 6, tt = (f.secoes && f.secoes.length) ? 8 : 0;
+  let x = 0, y = tt, rowH = 0;
+  f.vistas.filter(v => !v.oculta).forEach(v => {
+    if (x > 0 && x + v.w > aw){
+      y += rowH + gap;
+      x = 0;
+      rowH = 0;
+    }
+    v.x = Math.round(x);
+    v.y = Math.round(Math.min(y, Math.max(0, ah - v.h - 8)));
+    gravarVistaCustom(fi, v);
+    x += v.w + gap;
+    rowH = Math.max(rowH, v.h + 9);
+  });
+  render();
+}
+
+function restaurarFolha(fi){
+  const lc = layoutCustom();
+  Object.keys(lc).forEach(k => { if (k.startsWith(`${fi}|`)) delete lc[k]; });
+  S.vistaSel = null;
+  salvarCustom();
+  sketchup.previa(lerCaderno());
+}
+
+// Drag & Drop + Resize interativo nas vistas do SVG
+let DRAG = null;
+function svgPonto(svg, ev){
+  const r = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  return { x: (ev.clientX - r.left) / r.width * vb.width, y: (ev.clientY - r.top) / r.height * vb.height };
+}
+
+function iniciarArrasteVista(ev, fi, vi, modo){
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const svg = ev.currentTarget.closest('svg');
+  const f = S.previa && S.previa.folhas[fi];
+  const v = f && f.vistas[vi];
+  if (!svg || !v) return;
+  const pt = svgPonto(svg, ev);
+  DRAG = { svg, fi, vi, v, modo, x0: pt.x, y0: pt.y, vx0: v.x, vy0: v.y, vw0: v.w, vh0: v.h, moveu: false };
+}
+
+document.addEventListener('pointermove', ev => {
+  if (!DRAG) return;
+  const pt = svgPonto(DRAG.svg, ev);
+  const dx = pt.x - DRAG.x0, dy = pt.y - DRAG.y0;
+  if (Math.abs(dx) > 1.2 || Math.abs(dy) > 1.2) DRAG.moveu = true;
+  if (!DRAG.moveu) return;
+  const p = S.previa, v = DRAG.v;
+  const snap = n => Math.round(n / 2) * 2;
+  if (DRAG.modo === 'resize'){
+    const prop = DRAG.vh0 / Math.max(DRAG.vw0, 1);
+    const nw = Math.max(30, snap(DRAG.vw0 + dx));
+    v.w = nw;
+    v.h = Math.max(20, Math.round(nw * prop));
+  } else {
+    v.x = snap(DRAG.vx0 + dx);
+    v.y = snap(DRAG.vy0 + dy);
+  }
+  limitarVistaNaFolha(v, p);
+  if (DRAG.modo === 'move'){
+    const g = DRAG.svg.querySelector(`g.vista[data-vi="${DRAG.vi}"]`);
+    if (g) g.setAttribute('transform', `translate(${v.x - DRAG.vx0}, ${v.y - DRAG.vy0})`);
+  } else {
+    render();
+    DRAG.svg = document.querySelectorAll('.folha-svg')[DRAG.fi] || DRAG.svg;
+  }
+});
+
+document.addEventListener('pointerup', () => {
+  if (!DRAG) return;
+  const d = DRAG;
+  DRAG = null;
+  S.vistaSel = { fi: d.fi, vi: d.vi };
+  if (d.moveu) gravarVistaCustom(d.fi, d.v);
+  render();
+});
+
 function miniatura(f, i, p){
   const m = p.margem, x0 = m + 4, y0 = m + (p.cabecalho || 16) + 2, rod = p.rodape || 15, fw = p.fw, fh = p.fh;
-  const caixas = f.vistas.map(v => {
+  const thumbs = p.thumbs || {};
+  const visiveis = f.vistas.map((v, vi) => ({v, vi})).filter(o => !o.v.oculta);
+  const ocultas = f.vistas.map((v, vi) => ({v, vi})).filter(o => o.v.oculta);
+  const temCustom = Object.keys(layoutCustom()).some(k => k.startsWith(`${i}|`));
+
+  const caixas = visiveis.map(({v, vi}) => {
     const x = x0 + v.x, y = y0 + v.y;
+    const sel = S.vistaSel && S.vistaSel.fi === i && S.vistaSel.vi === vi;
     const ch = v.persp ? `<rect x="${x}" y="${y}" width="36" height="${v.h}" fill="#fff" stroke="#C9B9A6" stroke-width="0.5" stroke-dasharray="2 2"/>
-      <text x="${x + 18}" y="${y + v.h / 2}" font-size="5.5" text-anchor="middle" fill="#6B655D">chamadas</text>` : '';
-    const vx = v.persp ? x + 40 : x, vw = v.persp ? v.w - 40 : v.w;
+      <text x="${x + 18}" y="${y + v.h / 2}" font-size="5" text-anchor="middle" fill="#6B655D">chamadas</text>` : '';
+    const vx = v.persp ? x + 40 : x, vw = Math.max(12, v.persp ? v.w - 40 : v.w);
+    const img = thumbs[v.cena];
+    const conteudoImg = img
+      ? `<image href="${img}" x="${vx + 0.6}" y="${y + 0.6}" width="${Math.max(2, vw - 1.2)}" height="${Math.max(2, v.h - 1.2)}" preserveAspectRatio="xMidYMid meet"/>`
+      : `<text x="${vx + vw / 2}" y="${y + v.h / 2}" font-size="${Math.min(9, Math.max(5, vw / 14))}" text-anchor="middle" dominant-baseline="middle" fill="#754E2E" font-weight="600">${v.persp ? '3D' : 'Sem cena'}</text>`;
+    const alca = sel ? `<rect class="resize-h" x="${vx + vw - 4.5}" y="${y + v.h - 4.5}" width="5.5" height="5.5" rx="1" fill="#C81E1E" stroke="#fff" stroke-width="0.6" onpointerdown="iniciarArrasteVista(event, ${i}, ${vi}, 'resize')"/>` : '';
     return `
-    <g class="vista" data-cena="${esc(v.cena)}" onclick="sketchup.irCena(this.dataset.cena)">
-      <title>${esc(v.nome)} - clique para abrir a cena</title>${ch}
-      <rect x="${vx}" y="${y}" width="${vw}" height="${v.h}" fill="${v.persp ? '#F4F1EA' : 'rgba(146,98,58,.11)'}" stroke="#92623A" stroke-width="0.7"/>
-      <text x="${vx + vw / 2}" y="${y + v.h / 2}" font-size="${Math.min(10, Math.max(5.5, vw / 12))}" text-anchor="middle" dominant-baseline="middle" fill="#754E2E" font-weight="600">${v.persp ? '3D' : ''}</text>
-      <text x="${vx}" y="${y + v.h + 6}" font-size="6" font-weight="700" fill="#1C1B19">${esc(v.nome)}</text>
+    <g class="vista ${sel ? 'sel' : ''}" data-vi="${vi}" data-cena="${esc(v.cena)}" onpointerdown="iniciarArrasteVista(event, ${i}, ${vi}, 'move')" ondblclick="sketchup.irCena(this.dataset.cena)">
+      <title>${esc(v.nome)} · arraste para reorganizar · duplo clique para abrir no SketchUp</title>${ch}
+      <rect class="vp-box" x="${vx}" y="${y}" width="${vw}" height="${v.h}" fill="${img ? '#fff' : (v.persp ? '#F4F1EA' : 'rgba(146,98,58,.08)')}" stroke="#92623A" stroke-width="0.7"/>
+      ${conteudoImg}
+      <text x="${vx}" y="${y + v.h + 5.8}" font-size="5.8" font-weight="700" fill="#1C1B19">${esc(v.nome)}${v.escala ? ' · 1:' + v.escala : ''}</text>
+      ${alca}
     </g>`;
   }).join('');
+
   const secoes = (f.secoes || []).map(sc => `<text x="${x0}" y="${y0 + sc.y + 5}" font-size="7.5" font-weight="700" fill="#C81E1E">${esc(sc.nome)}</text>`).join('');
   const seps = (f.separadores || []).map(ys => `<line x1="${m}" x2="${fw - m}" y1="${y0 + ys}" y2="${y0 + ys}" stroke="#1C1B19" stroke-width="0.6" stroke-dasharray="3 2"/>`).join('');
+
+  let barraSel = '';
+  if (S.vistaSel && S.vistaSel.fi === i && f.vistas[S.vistaSel.vi] && !f.vistas[S.vistaSel.vi].oculta){
+    const vi = S.vistaSel.vi, v = f.vistas[vi];
+    const controleTam = v.persp
+      ? `<button class="btn sm" onclick="redimensionarVista(${i}, ${vi}, 0.88)" title="Diminuir 3D">−</button>
+         <button class="btn sm" onclick="redimensionarVista(${i}, ${vi}, 1.14)" title="Aumentar 3D">+</button>`
+      : `<select title="Escala desta vista" onchange="mudarEscalaVista(${i}, ${vi}, this.value)">
+          ${[10,15,20,25,30,50,75].map(s => `<option value="${s}" ${v.escala === s ? 'selected' : ''}>1:${s}</option>`).join('')}
+        </select>`;
+    barraSel = `
+      <div class="vista-bar">
+        <b>${esc(v.nome)}</b>
+        ${controleTam}
+        <button class="btn sm" data-cena="${esc(v.cena)}" onclick="sketchup.irCena(this.dataset.cena)" title="Abrir esta cena no SketchUp">${ico('target', 11)}Abrir</button>
+        <button class="btn sm perigo" onclick="alternarOcultaVista(${i}, ${vi}, true)" title="Tirar esta vista da folha">${ico('eyeoff', 11)}</button>
+      </div>`;
+  }
+
+  const barraOcultas = ocultas.length ? `
+    <div class="ocultas-bar">
+      <span class="sub">Ocultas:</span>
+      ${ocultas.map(({v, vi}) => `<button class="btn sm" onclick="alternarOcultaVista(${i}, ${vi}, false)">+ ${esc(v.nome)}</button>`).join('')}
+    </div>` : '';
+
   return `
     <div class="card">
-      <div class="pcab"><h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4><span class="sub">${esc(f.escala_txt || '')}</span></div>
-      <svg viewBox="0 0 ${fw} ${fh}" style="width:100%;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:6px">
+      <div class="prev-topo">
+        <h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4>
+        <span class="sub">${esc(f.escala_txt || '')}</span>
+        <button class="btn sm" onclick="autoOrganizarFolha(${i})" title="Reorganizar vistas automaticamente na folha">Auto</button>
+        ${temCustom ? `<button class="btn sm" onclick="restaurarFolha(${i})" title="Voltar posições originais">Reset</button>` : ''}
+      </div>
+      ${barraSel}
+      <svg class="folha-svg" viewBox="0 0 ${fw} ${fh}">
         <rect x="${m}" y="${m}" width="${fw - 2 * m}" height="${fh - 2 * m}" fill="none" stroke="#1C1B19" stroke-width="1"/>
         <text x="${m + 4}" y="${m + 6}" font-size="5" fill="#1C1B19">CONFERIR MEDIDAS NO LOCAL</text>
         <rect x="${fw - m - 120}" y="${m}" width="120" height="${(p.cabecalho || 16) - 2}" fill="#E6E1D9"/>
@@ -985,6 +1265,7 @@ function miniatura(f, i, p){
         <text x="${fw - m - 4}" y="${fh - m - rod + 9}" font-size="5.5" text-anchor="end" fill="#1C1B19">PRANCHA ${String(i + 1).padStart(2, '0')}</text>
         ${seps}${secoes}${caixas}
       </svg>
+      ${barraOcultas}
     </div>`;
 }
 
@@ -994,13 +1275,13 @@ function telaCaderno(){
   const op = (lista, sel) => lista.map(([v,t]) => `<option value="${v}" ${String(v) === String(sel) ? 'selected' : ''}>${t}</option>`).join('');
   const ck = (id, v, t, d, icone, subId) => `<label class="chk"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span>${icone ? `<span style="color:var(--accent);vertical-align:-2px">${ico(icone, 12)}</span> ` : ''}${t}${d ? `<small ${subId ? `id="${subId}"` : ''}>${d}</small>` : ''}</span></label>`;
   const p = S.previa;
-  let previa = `<div class="vazio">${ico('folhas', 26, 1.4)}<b>Veja antes de gerar</b>Clique em “Prévia” para conferir as folhas. Clicando numa vista, a cena abre no SketchUp.</div>`;
+  let previa = `<div class="vazio">${ico('folhas', 26, 1.4)}<b>Veja e reorganize antes de gerar</b>Clique em “Prévia” para ver a imagem real de cada vista e arrastar as caixas na folha.</div>`;
   if (p && p.erro) previa = `<div class="card sub">Erro na prévia: ${esc(p.erro)}</div>`;
   else if (p) previa = p.folhas.length
-    ? `<div class="sub" style="margin:0 2px 6px">${p.folhas.length} folha(s) · ${esc(p.ambiente)} · clique numa vista para abrir a cena</div>` + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
+    ? `<div class="sub" style="margin:0 2px 6px">${p.folhas.length} folha(s) · ${esc(p.ambiente)} · <b>arraste</b> para mover · <b>clique</b> para escala/ocultar · <b>2x clique</b> abre cena</div>` + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
     : '<div class="card sub">Nada para colocar no caderno: defina móveis ou insira pontos.</div>';
   return `
-    ${guia('caderno', 'Como montar o caderno no LayOut', [['list', '1. Escolha', 'o que entra'], ['search', '2. Confira', 'na prévia'], ['folhas', '3. Gere', 'o arquivo LayOut']])}
+    ${guia('caderno', 'Como montar o caderno no LayOut', [['list', '1. Escolha', 'o que entra'], ['search', '2. Reorganize', 'arraste as vistas'], ['folhas', '3. Gere', 'igual à prévia']])}
     <div class="sec">O que entra no caderno</div>
     <div class="card">
       ${ck('prMarc', c.marcenaria !== false, 'Marcenaria', textoAlvo(), 'armario', 'cadernoAlvo')}
@@ -1013,7 +1294,7 @@ function telaCaderno(){
       <div class="campo"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Ex.: Sala de TV"></div>
       <div class="linha">
         <div class="campo"><span class="sub">Tamanho da folha</span><select id="prFolha">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
-        <div class="campo"><span class="sub">Escala dos móveis</span><select id="prEscala">${op([['auto','Automática (legível)'],['10','1:10'],['20','1:20'],['25','1:25']], c.escala || 'auto')}</select></div>
+        <div class="campo"><span class="sub">Escala dos móveis</span><select id="prEscala">${op([['auto','Automática (legível)'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
       </div>
       <div class="linha">
         <div class="campo"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}"></div>
@@ -1022,10 +1303,10 @@ function telaCaderno(){
       ${ck('prInv', !!c.inverter_cortes, 'Inverter cortes das cenas de pontos', 'Use se a planta de pontos sair cortada pelo lado errado')}
     </div>
     <div class="linha" style="margin:10px 0">
-      <button class="btn" style="flex:1" onclick="sketchup.previa(lerCaderno())">${ico('search', 13)}Prévia</button>
+      <button class="btn" style="flex:1" onclick="sketchup.previa(lerCaderno())">${ico('search', 13)}Prévia com vistas</button>
       <button class="btn prim" style="flex:1.4" onclick="sketchup.gerarPrancha(lerCaderno())">${ico('download', 13)}Gerar no LayOut</button>
     </div>
-    <div class="sec">Prévia das folhas</div>
+    <div class="sec">Prévia das folhas (interativa)</div>
     ${previa}`;
 }
 

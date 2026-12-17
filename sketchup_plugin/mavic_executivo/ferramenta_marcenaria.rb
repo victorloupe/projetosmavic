@@ -157,6 +157,8 @@ module MAVIC
           Sketchup.status_text = "MAVIC Pincel [#{rotulo_curto}]: Aponte no lado da dobradiça e clique · Ctrl ou ←/→ inverte · Tab ou ↑/↓ ajusta grupo · Botão dir.: menu · Esc sai."
         elsif @funcao == 'ignorar'
           Sketchup.status_text = 'MAVIC Pincel [Ignorar]: Clique no bloco (planta, adega, TV) para ignorar inteiro · Tab/Shift ajusta nível · Esc sai.'
+        elsif @funcao == 'decoracao'
+          Sketchup.status_text = 'MAVIC Pincel [Decoração]: Clique no objeto (vaso, livro, quadro...) · sai das vistas e cortes, fica só na perspectiva · Tab/↑↓ ajusta peça/grupo · Esc sai.'
         else
           Sketchup.status_text = "MAVIC Pincel [#{rotulo_curto}]: Clique na peça · Tab/↑↓ ajusta peça/grupo · Botão direito: escolher tipo · Esc sai."
         end
@@ -360,7 +362,7 @@ module MAVIC
           peca.set_attribute(Marcenaria::DICT_PECA, 'funcao', fn)
           if Marcenaria::FUNCOES[fn]['frente']
             peca.layer = tf
-          elsif fn == 'ignorar'
+          elsif Marcenaria.fora_do_executivo?(fn)
             peca.layer = ti
           elsif peca.layer == tf || peca.layer == ti
             peca.layer = padrao
@@ -406,6 +408,7 @@ module MAVIC
         menu.add_item('Tamponamento')           { aplicar_marcacao(peca_alvo, 'tamponamento', view, idx_alvo) }
         menu.add_item('Fundo')                  { aplicar_marcacao(peca_alvo, 'fundo', view, idx_alvo) }
         menu.add_separator
+        menu.add_item('Decoração (só na perspectiva)') { aplicar_marcacao(peca_alvo, 'decoracao', view, idx_alvo) }
         menu.add_item('Ignorar bloco inteiro (decoração/aparelho)') { aplicar_marcacao(bloco_pai, 'ignorar', view, 0) }
         menu.add_item('Limpar marcação') { aplicar_marcacao(peca_alvo, 'limpar', view, idx_alvo) }
 
@@ -420,7 +423,7 @@ module MAVIC
       end
 
       def desenhar_previa_abertura(view, fn, cor)
-        return unless %w[porta_esq porta_dir basculante correr gaveta gavetao ignorar].include?(fn)
+        return unless %w[porta_esq porta_dir basculante correr gaveta gavetao ignorar decoracao].include?(fn)
         return unless @q_mv && @bb_loc && !@bb_loc.empty?
         q = @q_mv
         bb = @bb_loc
@@ -486,6 +489,12 @@ module MAVIC
           view.line_width = 4
           view.drawing_color = cor
           view.draw(GL_LINES, [w.call(xm - a, y0, zm), w.call(xm + a, y0, zm)])
+        when 'decoracao'
+          # contorno tracejado: "aparece só na perspectiva, fora das vistas e cortes"
+          view.line_stipple = '-'
+          view.line_width = 2
+          view.drawing_color = cor
+          view.draw(GL_LINE_LOOP, [w.call(x0, y0, z0), w.call(x1, y0, z0), w.call(x1, y0, z1), w.call(x0, y0, z1)])
         when 'ignorar'
           view.line_stipple = ''
           view.line_width = 3

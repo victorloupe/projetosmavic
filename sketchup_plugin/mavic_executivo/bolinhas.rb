@@ -28,7 +28,8 @@ module MAVIC
         'prateleira'   => [[202, 138, 4],   'PR', 'Prateleira'],
         'fundo'        => [[100, 116, 139], 'F',  'Fundo'],
         'tamponamento' => [[190, 24, 93],   'T',  'Tamponamento'],
-        'painel'       => [[146, 98, 58],   'PN', 'Painel / Ripado']
+        'painel'       => [[146, 98, 58],   'PN', 'Painel / Ripado'],
+        'decoracao'    => [[192, 38, 211],  'D',  'Decoração']
       }.freeze
 
       def self.disponivel?

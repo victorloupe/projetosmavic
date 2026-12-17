@@ -38,8 +38,18 @@ module MAVIC
         'fundo'        => { 'nome' => 'Fundo',                           'grupo' => 'Fundo',             'frente' => false, 'texto' => nil },
         'tamponamento' => { 'nome' => 'Tamponamento',                    'grupo' => 'Tamponamento',      'frente' => false, 'texto' => nil },
         'painel'       => { 'nome' => 'Painel / Ripado',                 'grupo' => 'Painel / Ripado',   'frente' => false, 'texto' => nil },
+        'decoracao'    => { 'nome' => 'Decoração (só na perspectiva)',   'grupo' => 'Decoração',         'frente' => false, 'texto' => nil },
         'ignorar'      => { 'nome' => 'Ignorar (TV, decoração, etc.)',   'grupo' => 'Ignorar',           'frente' => false, 'texto' => nil }
       }.freeze
+
+      # Funções que ficam FORA do executivo (sem cotas, sem legenda, ocultas na planta, vistas e cortes)
+      # e aparecem só na perspectiva: "ignorar" pega o bloco inteiro; "decoracao" é escolhida peça a peça
+      # (como uma gaveta). Ambas vão para a tag TAG_IGNORAR, que as cenas só ligam na perspectiva.
+      FORA_DO_EXECUTIVO = %w[ignorar decoracao].freeze
+
+      def self.fora_do_executivo?(fn)
+        fn ? FORA_DO_EXECUTIVO.include?(fn) : false
+      end
 
       # direção "para dentro do móvel", a partir da frente
       FRENTES = { '-y' => [0, 1, 0], '+y' => [0, -1, 0], '-x' => [1, 0, 0], '+x' => [-1, 0, 0] }.freeze
@@ -205,7 +215,7 @@ module MAVIC
             e.set_attribute(DICT_PECA, 'funcao', funcao)
             if FUNCOES[funcao]['frente']
               e.layer = tf
-            elsif funcao == 'ignorar'
+            elsif fora_do_executivo?(funcao)
               e.layer = ti
             elsif e.layer == tf || e.layer == ti
               e.layer = padrao
@@ -261,8 +271,8 @@ module MAVIC
         d.entities.each do |c|
           next unless inst?(c) && !gerado?(c) && !c.hidden?
           fn = c.get_attribute(DICT_PECA, 'funcao')
-          return true if fn && fn != 'ignorar'
-          next if fn == 'ignorar'
+          next if fora_do_executivo?(fn)
+          return true if fn
           return true if contem_marcadas?(c, sem_marcadas, nivel + 1)
         end
         sem_marcadas[d.object_id] = true
@@ -277,7 +287,7 @@ module MAVIC
           next unless inst?(e)
           next if gerado?(e) || e.hidden?
           fn = e.get_attribute(DICT_PECA, 'funcao')
-          next if fn == 'ignorar'
+          next if fora_do_executivo?(fn)
           t = tr * e.transformation
           if so_marcadas
             if fn
@@ -302,6 +312,11 @@ module MAVIC
 
       def self.caixa(e, t)
         bb = Geom::BoundingBox.new
+        # peça com decoração/ignorados dentro (ex.: vaso agrupado na prateleira): mede sem eles
+        if tem_filhos?(e) && contem_filtro_limites?(e)
+          acumular_limites(defn(e).entities, t, bb, 1)
+          return bb unless bb.empty?
+        end
         db = defn(e).bounds
         8.times { |i| bb.add(db.corner(i).transform(t)) }
         bb
@@ -315,7 +330,7 @@ module MAVIC
             contador[0] += 1
             mat = x.material || herdado
             areas[mat] += x.area if mat
-          elsif inst?(x) && nivel < 3 && !gerado?(x) && x.get_attribute(DICT_PECA, 'funcao') != 'ignorar'
+          elsif inst?(x) && nivel < 3 && !gerado?(x) && !fora_do_executivo?(x.get_attribute(DICT_PECA, 'funcao'))
             somar_areas(defn(x).entities, areas, x.material || herdado, nivel + 1, contador)
           end
         end
@@ -363,7 +378,7 @@ module MAVIC
             achei = true
             break
           elsif inst?(c)
-            if gerado?(c) || c.hidden? || c.get_attribute(DICT_PECA, 'funcao') == 'ignorar' || contem_filtro_limites?(c, cache, nivel + 1)
+            if gerado?(c) || c.hidden? || fora_do_executivo?(c.get_attribute(DICT_PECA, 'funcao')) || contem_filtro_limites?(c, cache, nivel + 1)
               achei = true
               break
             end
@@ -384,9 +399,11 @@ module MAVIC
             8.times { |i| bb.add(fb.corner(i).transform(tr)) } unless fb.empty?
           elsif inst?(e)
             next if gerado?(e)
-            next if e.get_attribute(DICT_PECA, 'funcao') == 'ignorar'
+            fn_e = e.get_attribute(DICT_PECA, 'funcao')
+            next if fora_do_executivo?(fn_e)
             t = tr * e.transformation
-            if !e.get_attribute(DICT_PECA, 'funcao') && contem_filtro_limites?(e, filtro_cache, nivel + 1)
+            # peça marcada com decoração dentro também é varrida, para a decoração não aumentar as cotas
+            if contem_filtro_limites?(e, filtro_cache, nivel + 1)
               acumular_limites(defn(e).entities, t, bb, nivel + 1, filtro_cache)
             else
               db = defn(e).bounds
@@ -432,7 +449,7 @@ module MAVIC
           elsif inst?(e) && nivel < 2
             next if gerado?(e)
             fn = e.get_attribute(DICT_PECA, 'funcao')
-            next if fn == 'ignorar'
+            next if fora_do_executivo?(fn)
             if tem_filhos?(e) && !fn && !bloco_decorativo?(e)
               db = defn(e).bounds
               next if db.empty? || db.diagonal.to_f < 700.mm.to_f

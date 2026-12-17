@@ -1,8 +1,8 @@
 {
-    "version":  "0.22.0",
-    "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "6a02a74a324c193305eae611086fe29d1f589983c55ae9cf21acd4f243ec0a81",
-    "changelog":  "Cortes NBR 6492 (simbologia A/01 e B/01 na Planta e Vista Frontal), titulo CORTE AA/BB, preenchimento escuro nos cortes, posicao configuravel com clique direto no 3D e 2o corte opcional (CORTE BB).",
-    "mandatory":  false,
-    "published_at":  "2026-12-16"
+    "version": "0.23.0",
+    "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
+    "sha256": "e8dbb19bb131d543d5e76d65168991251e457b314fe2e2d712d8dfbfb4fca34e",
+    "changelog": "Nova marcacao Decoracao: marque vaso, livro, quadro etc. peca a peca (igual a gaveta). Some da planta, vistas e cortes (sem cotas e sem legenda) e aparece so na perspectiva. Decoracao agrupada dentro de uma prateleira nao aumenta mais as medidas.",
+    "mandatory": false,
+    "published_at": "2026-12-17"
 }

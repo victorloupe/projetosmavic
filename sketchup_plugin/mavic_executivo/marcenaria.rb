@@ -289,20 +289,23 @@ module MAVIC
         bb
       end
 
-      def self.somar_areas(ents, areas, herdado, nivel)
+      def self.somar_areas(ents, areas, herdado, nivel, contador = nil)
+        contador ||= [0]
         ents.each do |x|
+          break if contador[0] >= 250
           if x.is_a?(Sketchup::Face)
+            contador[0] += 1
             mat = x.material || herdado
             areas[mat] += x.area if mat
           elsif inst?(x) && nivel < 3 && !gerado?(x) && x.get_attribute(DICT_PECA, 'funcao') != 'ignorar'
-            somar_areas(defn(x).entities, areas, x.material || herdado, nivel + 1)
+            somar_areas(defn(x).entities, areas, x.material || herdado, nivel + 1, contador)
           end
         end
       end
 
       def self.material_de(e)
         areas = Hash.new(0.0)
-        somar_areas(defn(e).entities, areas, e.material, 0)
+        somar_areas(defn(e).entities, areas, e.material, 0, [0])
         par = areas.max_by { |_, a| a }
         par ? par[0] : nil
       end
@@ -328,20 +331,45 @@ module MAVIC
         end
       end
 
-      # Limites reais do móvel inteiro (no quadro local): inclui TODAS as peças
-      # não-ignoradas e também faces/geometria solta dentro do móvel ou subgrupos.
-      def self.acumular_limites(ents, tr, bb, nivel = 0)
+      # Verifica (com cache por definição) se há algum filho ignorado ou gerado dentro de e.
+      # Se NÃO houver, acumular_limites pode usar defn(e).bounds direto (8 cantos em vez de 50.000 vértices!).
+      def self.contem_filtro_limites?(e, cache = {}, nivel = 0)
+        return false if nivel > 10
+        d = defn(e)
+        return false unless d
+        return cache[d.object_id] if cache.key?(d.object_id)
+        achei = false
+        d.entities.each do |c|
+          next unless c.valid?
+          if c.is_a?(Sketchup::SectionPlane) || c.is_a?(Sketchup::ConstructionLine) || c.is_a?(Sketchup::ConstructionPoint)
+            achei = true
+            break
+          elsif inst?(c)
+            if gerado?(c) || c.hidden? || c.get_attribute(DICT_PECA, 'funcao') == 'ignorar' || contem_filtro_limites?(c, cache, nivel + 1)
+              achei = true
+              break
+            end
+          end
+        end
+        cache[d.object_id] = achei
+      end
+
+      # Limites reais do móvel inteiro (no quadro local): ultra-rápido — usa bounds da definição
+      # sempre que não houver filhos ignorados/gerados dentro, evitando varrer milhares de vértices.
+      def self.acumular_limites(ents, tr, bb, nivel = 0, filtro_cache = nil)
         return if nivel > 10
+        filtro_cache ||= {}
         ents.each do |e|
           next unless e.valid? && !e.hidden?
           if e.is_a?(Sketchup::Face)
-            e.vertices.each { |v| bb.add(v.position.transform(tr)) }
+            fb = e.bounds
+            8.times { |i| bb.add(fb.corner(i).transform(tr)) } unless fb.empty?
           elsif inst?(e)
             next if gerado?(e)
             next if e.get_attribute(DICT_PECA, 'funcao') == 'ignorar'
             t = tr * e.transformation
-            if tem_filhos?(e) && !e.get_attribute(DICT_PECA, 'funcao')
-              acumular_limites(defn(e).entities, t, bb, nivel + 1)
+            if !e.get_attribute(DICT_PECA, 'funcao') && contem_filtro_limites?(e, filtro_cache, nivel + 1)
+              acumular_limites(defn(e).entities, t, bb, nivel + 1, filtro_cache)
             else
               db = defn(e).bounds
               8.times { |i| bb.add(db.corner(i).transform(t)) } unless db.empty?
@@ -353,34 +381,42 @@ module MAVIC
       def self.limites_movel(movel)
         inv = quadro(dados_movel(movel)['frente']).inverse
         bb = Geom::BoundingBox.new
-        acumular_limites(defn(movel).entities, inv, bb, 0)
+        acumular_limites(defn(movel).entities, inv, bb, 0, {})
         bb
       end
 
       # Coleta planos horizontais (Z) e verticais (X) apenas de faces soltas estruturais
-      # (ignora objetos decorativos pequenos como vasos, quadrinhos e aparelhos eletrônicos)
+      # (pula blocos decorativos e malhas high-poly com centenas de faces curvas)
       def self.planos_soltos(ents, tr, xs, zs, nivel = 0)
         return if nivel > 2
         min_vao = 350.mm.to_f
+        faces_vistas = 0
         ents.each do |e|
           next unless e.valid? && !e.hidden?
           if e.is_a?(Sketchup::Face)
-            pts = e.vertices.map { |v| v.position.transform(tr) }
-            next if pts.size < 3
+            faces_vistas += 1
+            break if faces_vistas > 350
+            # Filtra rapidamente pela normal antes de transformar vértices
+            n = e.normal.transform(tr)
+            next if n.length.zero?
+            n.normalize!
+            eh_horiz = n.z.abs > 0.99
+            eh_vert_x = n.x.abs > 0.99
+            next unless eh_horiz || eh_vert_x
+            fb = e.bounds
             fbb = Geom::BoundingBox.new
-            pts.each { |pt| fbb.add(pt) }
-            if fbb.depth.to_f < 2.mm.to_f && fbb.width.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
+            8.times { |i| fbb.add(fb.corner(i).transform(tr)) }
+            if eh_horiz && fbb.depth.to_f < 2.mm.to_f && fbb.width.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
               zs << fbb.min.z.to_f
-            elsif fbb.width.to_f < 2.mm.to_f && fbb.depth.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
+            elsif eh_vert_x && fbb.width.to_f < 2.mm.to_f && fbb.depth.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
               xs << fbb.min.x.to_f
             end
           elsif inst?(e) && nivel < 2
             next if gerado?(e)
             fn = e.get_attribute(DICT_PECA, 'funcao')
             next if fn == 'ignorar'
-            if tem_filhos?(e) && !fn
+            if tem_filhos?(e) && !fn && !bloco_decorativo?(e)
               db = defn(e).bounds
-              # Só entra em subgrupos grandes (ex.: carcaça do rack), nunca em decoração/aparelhos
               next if db.empty? || db.diagonal.to_f < 700.mm.to_f
               planos_soltos(defn(e).entities, tr * e.transformation, xs, zs, nivel + 1)
             end
@@ -1003,8 +1039,27 @@ module MAVIC
         ocultos
       end
 
-      # Todos os móveis dentro de um conjunto de entidades (com cache de definições vazias)
+      # Todos os móveis dentro de um conjunto de entidades.
+      # Quando chamado na raiz (model.entities), faz varredura plana em model.definitions (O(definições), instantâneo!).
       def self.buscar_moveis(ents, out = [], nivel = 0, sem_movel = nil, vistos = nil)
+        if nivel.zero? && out.empty? && model && ents.equal?(model.entities)
+          vistos = {}
+          model.entities.each do |e|
+            next unless inst?(e) && e.get_attribute(DICT_MOVEL, 'nome')
+            vistos[e.object_id] = true
+            out << e
+          end
+          model.definitions.each do |d|
+            next if d.image? || d.count_used_instances.zero?
+            d.entities.each do |e|
+              next unless inst?(e) && e.get_attribute(DICT_MOVEL, 'nome')
+              next if vistos[e.object_id]
+              vistos[e.object_id] = true
+              out << e
+            end
+          end
+          return out
+        end
         return out if nivel > 8
         sem_movel ||= {}
         vistos ||= {}

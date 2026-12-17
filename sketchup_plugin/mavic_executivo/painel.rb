@@ -90,12 +90,23 @@ module MAVIC
         m = Sketchup.active_model
         moveis = m ? Marcenaria.buscar_moveis(m.entities) : []
         movel = Marcenaria.movel_da_selecao
+        marcadas = (defined?(Bolinhas) && movel) ? Bolinhas.listar_marcadas(movel) : []
+        contagem =
+          if movel
+            h = Hash.new(0)
+            marcadas.each { |it| h[it['f']] += 1 }
+            h
+          elsif defined?(Bolinhas)
+            Bolinhas.contagem(nil, moveis)
+          else
+            {}
+          end
         Marcenaria.info_selecao(moveis).merge(
           'alvo' => Prancha.info_alvo,
           'imovel' => Pontos.info_imovel,
           'tem_selecao' => m ? !m.selection.empty? : false,
-          'contagem' => defined?(Bolinhas) ? Bolinhas.contagem(movel, moveis) : {},
-          'marcadas' => defined?(Bolinhas) && movel ? Bolinhas.listar_marcadas(movel) : []
+          'contagem' => contagem,
+          'marcadas' => marcadas
         )
       end
 

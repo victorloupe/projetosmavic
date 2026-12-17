@@ -63,20 +63,14 @@ module MAVIC
         e && e.valid? && e.is_a?(Sketchup::Group) && !e.get_attribute(Pontos::DICT, 'dados').nil?
       end
 
+      # Varredura plana em model.entities + model.definitions (O(definições), muito mais rápida que recursão)
       def self.percorrer_contextos(&bloco)
         m = model
-        visitados = {}
-        andar = lambda do |ents|
-          bloco.call(ents)
-          ents.to_a.each do |e|
-            next unless e.valid? && inst?(e)
-            d = e.definition
-            next if d.nil? || visitados[d.object_id]
-            visitados[d.object_id] = true
-            andar.call(d.entities)
-          end
+        bloco.call(m.entities)
+        m.definitions.each do |d|
+          next if d.nil? || d.image? || d.count_used_instances.zero?
+          bloco.call(d.entities)
         end
-        andar.call(m.entities)
       end
 
       def self.coletar_gerados

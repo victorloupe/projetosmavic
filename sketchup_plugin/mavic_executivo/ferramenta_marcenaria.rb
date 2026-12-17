@@ -37,14 +37,9 @@ module MAVIC
       end
 
       def detectar_lado_porta
-        return 'porta_esq' unless @peca && @peca.valid? && @tr && @movel_hit && @movel_hit.valid? && @tr_movel && @hit_pt
-        frente = @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
-        q = @tr_movel * Marcenaria.quadro(frente)
-        qi = q.inverse
-        bb = Marcenaria.caixa(@peca, qi * @tr)
-        return 'porta_esq' if bb.empty?
-        pt_loc = @hit_pt.transform(qi)
-        xm = (bb.min.x + bb.max.x) / 2.0
+        return 'porta_esq' unless @bb_loc && !@bb_loc.empty? && @qi_mv && @hit_pt
+        pt_loc = @hit_pt.transform(@qi_mv)
+        xm = (@bb_loc.min.x + @bb_loc.max.x) / 2.0
         pt_loc.x <= xm ? 'porta_esq' : 'porta_dir'
       rescue StandardError
         'porta_esq'
@@ -226,6 +221,26 @@ module MAVIC
         return if @niveis.empty?
         @idx_nivel = clamp_idx(idx)
         @peca, @tr = @niveis[@idx_nivel]
+        atualizar_cache_peca
+      end
+
+      def atualizar_cache_peca
+        @q_mv = nil
+        @qi_mv = nil
+        @bb_loc = nil
+        @dims_txt = ''
+        return unless @peca && @peca.valid? && @tr && @movel_hit && @movel_hit.valid? && @tr_movel
+        frente = @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
+        @q_mv = @tr_movel * Marcenaria.quadro(frente)
+        @qi_mv = @q_mv.inverse
+        @bb_loc = Marcenaria.caixa(@peca, @qi_mv * @tr)
+        unless @bb_loc.empty?
+          l = (@bb_loc.width.to_f * 2.54).round
+          a = (@bb_loc.depth.to_f * 2.54).round
+          @dims_txt = "#{l}×#{a} cm"
+        end
+      rescue StandardError
+        @dims_txt = ''
       end
 
       def recalcular_nivel
@@ -234,6 +249,7 @@ module MAVIC
       end
 
       def escolher_alvo(view, x, y)
+        ant_peca = @peca
         @peca = nil
         @tr = nil
         @movel_hit = nil
@@ -246,7 +262,10 @@ module MAVIC
 
         ph = view.pick_helper
         ph.do_pick(x, y)
-        return if ph.count.zero?
+        if ph.count.zero?
+          @bb_loc = nil; @q_mv = nil; @qi_mv = nil; @dims_txt = ''
+          return
+        end
 
         ph.count.times do |i|
           path = ph.path_at(i)
@@ -276,9 +295,12 @@ module MAVIC
           @movel_hit = mv
           @tr_movel = tr_mv
           @niveis = niveis
-          recalcular_nivel
+          @idx_nivel = clamp_idx(indice_padrao + @offset_nivel)
+          @peca, @tr = @niveis[@idx_nivel]
+          atualizar_cache_peca if @peca != ant_peca || @bb_loc.nil?
           return
         end
+        @bb_loc = nil; @q_mv = nil; @qi_mv = nil; @dims_txt = ''
       end
 
       def onMouseMove(flags, x, y, view)
@@ -394,25 +416,14 @@ module MAVIC
       end
 
       def dimensoes_peca_txt
-        return '' unless @peca && @peca.valid? && @tr && @movel_hit && @movel_hit.valid? && @tr_movel
-        frente = @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
-        q = @tr_movel * Marcenaria.quadro(frente)
-        bb = Marcenaria.caixa(@peca, q.inverse * @tr)
-        return '' if bb.empty?
-        l = (bb.width.to_f * 2.54).round
-        a = (bb.depth.to_f * 2.54).round
-        "#{l}×#{a} cm"
-      rescue StandardError
-        ''
+        @dims_txt || ''
       end
 
       def desenhar_previa_abertura(view, fn, cor)
         return unless %w[porta_esq porta_dir basculante correr gaveta gavetao ignorar].include?(fn)
-        return unless @movel_hit && @movel_hit.valid? && @tr_movel
-        frente = @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') || '-y'
-        q = @tr_movel * Marcenaria.quadro(frente)
-        bb = Marcenaria.caixa(@peca, q.inverse * @tr)
-        return if bb.empty?
+        return unless @q_mv && @bb_loc && !@bb_loc.empty?
+        q = @q_mv
+        bb = @bb_loc
 
         x0, x1 = bb.min.x, bb.max.x
         y0 = bb.min.y - 3.mm.to_f

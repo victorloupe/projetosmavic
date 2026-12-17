@@ -42,6 +42,7 @@ module MAVIC
       def self.salvar_imovel_cfg(h)
         atual = imovel_cfg.merge(h)
         model.set_attribute(DICT_CFG, 'imovel', JSON.generate(atual))
+        @imovel_bb_cache = nil
         atual
       end
 
@@ -54,16 +55,28 @@ module MAVIC
         entidades_imovel.map { |e| Marcenaria.encontrar_caminho(model.entities, e) }.compact
       end
 
-      def self.limites_imovel
+      def self.limites_imovel(forcar: false)
+        m = model
+        pids = imovel_cfg['pids'] || []
+        return nil if pids.empty?
+        chave = [m.guid, pids]
+        if !forcar && @imovel_bb_cache && @imovel_bb_cache[0] == chave
+          return @imovel_bb_cache[1]
+        end
         caminhos = caminhos_imovel
-        return nil if caminhos.empty?
+        if caminhos.empty?
+          @imovel_bb_cache = [chave, nil]
+          return nil
+        end
         bb = Geom::BoundingBox.new
         caminhos.each do |cam|
           w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
           db = cam.last.definition.bounds
           8.times { |i| bb.add(db.corner(i).transform(w)) }
         end
-        bb.empty? ? nil : bb
+        res = bb.empty? ? nil : bb
+        @imovel_bb_cache = [chave, res]
+        res
       end
 
       def self.definir_imovel(opts = {})
@@ -308,6 +321,10 @@ module MAVIC
 
       # ---------- leitura dos pontos do modelo ----------
       def self.coletar(ents = model.entities, tr = Geom::Transformation.new, saida = [], nivel = 0, sem_ponto = nil)
+        # Atalho instantâneo: se nenhuma tag de pontos MAVIC existe no arquivo, retorna [] em 0ms!
+        if nivel.zero? && saida.empty? && model && ents.equal?(model.entities)
+          return saida unless model.layers[TAG_ELET] || model.layers[TAG_HID]
+        end
         return saida if nivel > 8
         sem_ponto ||= {}
         ents.each do |e|

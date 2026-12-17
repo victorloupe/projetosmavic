@@ -951,10 +951,10 @@ module MAVIC
       end
 
       # Desenha todas as cotas vetoriais limpas de uma vista ortogonal de marcenaria no LayOut
-      def self.desenhar_cotas_vista(vp, mv, k)
-        dc = Marcenaria.calcular_cadeias_cotas(mv)
+      def self.desenhar_cotas_vista(vp, mv, k, dc = nil, cam = nil)
+        dc ||= Marcenaria.calcular_cadeias_cotas(mv)
         return unless dc
-        cam = Marcenaria.encontrar_caminho(model.entities, mv)
+        cam ||= Marcenaria.encontrar_caminho(model.entities, mv)
         return unless cam
         w_tr = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
         tw = w_tr * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
@@ -1549,7 +1549,7 @@ module MAVIC
         cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
         c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
         vis_orig = m.layers.to_a.map { |l| [l, l.visible?] }.to_h
-        hid_orig = m.entities.to_a.select { |e| e.respond_to?(:hidden?) }.map { |e| [e, e.hidden?] }.to_h
+        hid_orig = pg_orig ? nil : m.entities.to_a.select { |e| e.respond_to?(:hidden?) }.map { |e| [e, e.hidden?] }.to_h
         sp_orig = m.entities.respond_to?(:active_section_plane) ? m.entities.active_section_plane : nil
         bol_ant = defined?(Bolinhas) ? Bolinhas.temporario(m, false) : nil
 
@@ -1596,11 +1596,11 @@ module MAVIC
             bh = vinfo ? [vinfo['h'].to_f, 40.0].max : 90.0
             box_asp = bw / bh
             if box_asp >= 1.0
-              w_px = 460
-              h_px = [(w_px / box_asp).round, 160].max
+              w_px = 340
+              h_px = [(w_px / box_asp).round, 130].max
             else
-              h_px = 460
-              w_px = [(h_px * box_asp).round, 150].max
+              h_px = 340
+              w_px = [(h_px * box_asp).round, 120].max
             end
 
             begin
@@ -1614,9 +1614,8 @@ module MAVIC
               nil
             end
 
-            view.refresh if view.respond_to?(:refresh)
             tmp = File.join(Sketchup.temp_dir, "mavic_thumb_#{idx}_#{Time.now.to_i}.jpg")
-            ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.82)
+            ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: false, compression: 0.78)
             if ok && File.exist?(tmp)
               thumbs[nome] = 'data:image/jpeg;base64,' + Base64.strict_encode64(File.binread(tmp))
             end
@@ -1630,7 +1629,7 @@ module MAVIC
           end
           if pg_orig && pg_orig.valid?
             m.pages.selected_page = pg_orig
-          else
+          elsif hid_orig
             hid_orig.each { |e, h| e.hidden = h if e.valid? }
             m.entities.active_section_plane = sp_orig if m.entities.respond_to?(:active_section_plane=)
           end
@@ -1776,6 +1775,8 @@ module MAVIC
         y0 = MARGEM + CABECALHO + 2
         moveis_cad = moveis
         chamadas_cache = {}
+        cadeias_cache = {}
+        caminhos_cache = {}
 
         folhas.each_with_index do |f, idx|
           @pagina = idx.zero? ? @doc.pages.first : @doc.pages.add(f['titulo'].to_s.empty? ? "Folha #{idx + 1}" : f['titulo'])
@@ -1809,7 +1810,11 @@ module MAVIC
               if !v['movel'].nil?
                 mv = moveis_cad[v['movel'].to_i]
                 if mv
-                  desenhar_cotas_vista(vp, mv, v['k']) if %w[frontal sem planta corte].include?(v['k'])
+                  if %w[frontal sem planta corte].include?(v['k'])
+                    cadeias_cache[mv] ||= Marcenaria.calcular_cadeias_cotas(mv)
+                    caminhos_cache[mv] ||= Marcenaria.encontrar_caminho(model.entities, mv)
+                    desenhar_cotas_vista(vp, mv, v['k'], cadeias_cache[mv], caminhos_cache[mv])
+                  end
                   desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if v['k'] == 'frontal'
                 end
               elsif v['planta_pontos']

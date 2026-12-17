@@ -1,8 +1,8 @@
 {
-    "version":  "0.20.0",
+    "version":  "0.21.0",
     "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "55e4594df3dbdb5275e69d0c0dc8ddabba5253a42ecdbf9fb653dace679ef37b",
-    "changelog":  "Enquadramento muito mais proximo nas cenas e miniaturas da previa (proporcionais a cada caixa e sem cotas 3D vermelhas), margens mais enxutas para escalas maiores na prancha, e interface completa repaginada em todas as abas (Caderno, Eletrica, Hidraulica e Ajustes).",
+    "sha256":  "af187032706805566cdc16f207ba0426984f678a7ece269972baecf38836ca21",
+    "changelog":  "Grande ganho de velocidade: varredura plana por definicoes (sem percorrer milhares de folhas/vertices), limites e planos estruturais otimizados, Pincel 3D com cache de caixa, previa 3x mais rapida e cache na geracao do LayOut.",
     "mandatory":  false,
     "published_at":  "2026-12-16"
 }

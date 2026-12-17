@@ -1554,7 +1554,7 @@ module MAVIC
         bol_ant = defined?(Bolinhas) ? Bolinhas.temporario(m, false) : nil
 
         ro = m.rendering_options
-        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry]
+        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry DisplaySectionPlanes]
         ro_orig = {}
         chaves_ro.each { |k| ro_orig[k] = ro[k] if Marcenaria.ro_tem?(ro, k) }
         branco = Sketchup::Color.new(255, 255, 255)
@@ -1589,6 +1589,7 @@ module MAVIC
             Marcenaria.ro_set(ro, 'DisplayFog', false)
             Marcenaria.ro_set(ro, 'DisplaySketchAxes', false)
             Marcenaria.ro_set(ro, 'HideConstructionGeometry', true)
+            Marcenaria.ro_set(ro, 'DisplaySectionPlanes', false)
 
             # Aproxima o enquadramento para preencher bem a caixa da prévia
             vinfo = vista_por_cena[nome]
@@ -1741,6 +1742,7 @@ module MAVIC
             tags_cot.each { |t| pg.set_visibility(t, false) if pg.respond_to?(:set_visibility) }
             if pg.respond_to?(:rendering_options)
               Marcenaria.ro_set(pg.rendering_options, 'HideConstructionGeometry', true)
+              Marcenaria.ro_set(pg.rendering_options, 'DisplaySectionPlanes', false)
             end
           end
         end
@@ -1748,6 +1750,7 @@ module MAVIC
           next unless pg && pg.valid?
           if pg.respond_to?(:rendering_options)
             Marcenaria.ro_set(pg.rendering_options, 'HideConstructionGeometry', true)
+            Marcenaria.ro_set(pg.rendering_options, 'DisplaySectionPlanes', false)
           end
         end
         m.commit_operation

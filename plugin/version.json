@@ -1,8 +1,8 @@
 {
-    "version":  "0.21.0",
+    "version":  "0.21.1",
     "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "af187032706805566cdc16f207ba0426984f678a7ece269972baecf38836ca21",
-    "changelog":  "Grande ganho de velocidade: varredura plana por definicoes (sem percorrer milhares de folhas/vertices), limites e planos estruturais otimizados, Pincel 3D com cache de caixa, previa 3x mais rapida e cache na geracao do LayOut.",
+    "sha256":  "b782a0bf84b62e3ae8c10565b9686a676582e65281894dcceb4d4e8b5ba1f87e",
+    "changelog":  "Grande ganho de velocidade (varredura plana, bounds O(1), cache no Pincel 3D, previa 3x mais rapida e cache no LayOut) + ocultamento automatico das setas de plano de corte nas vistas e pranchas.",
     "mandatory":  false,
     "published_at":  "2026-12-16"
 }

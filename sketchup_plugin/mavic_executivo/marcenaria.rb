@@ -926,8 +926,9 @@ module MAVIC
         ro_set(ro, 'DisplaySky', false)
         ro_set(ro, 'DisplayFog', false)
         ro_set(ro, 'DisplaySketchAxes', false)
-        # Nunca exportar linhas guias / pontos guias nas cenas e pranchas
+        # Nunca exportar linhas guias / pontos guias nem setas de plano de corte nas cenas e pranchas
         ro_set(ro, 'HideConstructionGeometry', true)
+        ro_set(ro, 'DisplaySectionPlanes', false)
         # Traços mais suaves e elegantes: desliga perfis grossos e afina corte
         ro_set(ro, 'DrawSilhouettes', false)
         ro_set(ro, 'SectionCutWidth', 1)
@@ -991,6 +992,7 @@ module MAVIC
             pg_nova = m.pages.add(n)
             if pg_nova && pg_nova.respond_to?(:rendering_options)
               ro_set(pg_nova.rendering_options, 'HideConstructionGeometry', true)
+              ro_set(pg_nova.rendering_options, 'DisplaySectionPlanes', false)
             end
             nomes << n
           end

@@ -925,6 +925,7 @@ const FN_ICO = {
   tamponamento:'<rect x="4" y="4" width="16" height="16"/><path d="M7 4v16"/>',
   painel:'<rect x="3" y="4" width="18" height="16"/><path d="M7 4v16M11 4v16M15 4v16M19 4v16"/>',
   decoracao:'<path d="M9 21h6M10 21l-1.2-6h6.4L14 21"/><path d="M12 15V9"/><path d="M12 11c-2.5 0-4-1.6-4-4 2.5 0 4 1.6 4 4zM12 9c0-2.4 1.5-4 4-4 0 2.4-1.5 4-4 4z"/>',
+  eletro:'<rect x="6" y="2.5" width="12" height="19" rx="1.5"/><path d="M6 9h12M9 5v2M9 12v3"/>',
   ignorar:I.eyeoff,
   limpar:'<path d="M6 6l12 12M18 6L6 18"/>'
 };
@@ -934,13 +935,13 @@ const ROT_FN = {
   porta_esq:'Porta esq.', porta_dir:'Porta dir.', basculante:'Basculante', correr:'Correr',
   gaveta:'Gaveta', gavetao:'Gavetão',
   caixaria:'Caixaria', prateleira:'Prateleira', painel:'Painel / Ripado', tamponamento:'Tamponamento', fundo:'Fundo',
-  decoracao:'Decoração'
+  decoracao:'Decoração', eletro:'Eletrodoméstico'
 };
 const FN_BOL = {
   caixaria:['120,113,100','C'], porta_esq:['37,99,235','P'], porta_dir:['124,58,237','P'],
   basculante:['13,148,136','B'], correr:['22,163,74','CR'], gaveta:['234,88,12','G'],
   gavetao:['180,83,9','GV'], prateleira:['202,138,4','PR'], fundo:['100,116,139','F'],
-  tamponamento:['190,24,93','T'], painel:['146,98,58','PN'], decoracao:['192,38,211','D'], ignorar:['183,121,31','✕']
+  tamponamento:['190,24,93','T'], painel:['146,98,58','PN'], decoracao:['192,38,211','D'], eletro:['41,37,36','EL'], ignorar:['183,121,31','✕']
 };
 const FRENTES = [['-y','Frente para -Y (padrão)'],['+y','Frente para +Y'],['-x','Frente para -X'],['+x','Frente para +X']];
 const bol = k => k && FN_BOL[k] ? `<span class="bol" style="background:rgb(${FN_BOL[k][0]})">${FN_BOL[k][1]}</span>` : '';
@@ -1261,11 +1262,11 @@ function telaMarcenaria(){
         ${tileFn('caixaria')}${tileFn('prateleira')}${tileFn('painel','Painel')}${tileFn('tamponamento','Tamp.')}${tileFn('fundo')}
       </div>
 
-      <div class="grupo-lbl"><span>Decoração</span></div>
+      <div class="grupo-lbl"><span>Decoração e eletros</span></div>
       <div class="tile-grid">
-        ${tileFn('decoracao')}
+        ${tileFn('decoracao')}${tileFn('eletro','Eletro')}
       </div>
-      <div class="sub" style="margin:4px 2px 0;font-size:10.5px">Vaso, livro, quadro… marque como a gaveta: some da planta, vistas e cortes (sem cotas) e aparece só na perspectiva.</div>
+      <div class="sub" style="margin:4px 2px 0;font-size:10.5px"><b>Decoração</b> (vaso, livro, quadro…): some da planta, vistas e cortes e aparece só na perspectiva.<br><b>Eletro</b> (geladeira, forno…): ao marcar, você escolhe se aparece nos desenhos; se não, informa o nome e ele fica escrito no vão.</div>
 
       <div class="util-row">
         <button class="util-btn warn ${classeFn('ignorar')}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('ignorar')" title="1 clique ignora decoração/planta/adega inteira">${fnIco('ignorar', 14)}Ignorar bloco</button>
@@ -1890,6 +1891,8 @@ function telaAjustes(){
     'MAVIC - Etiquetas de pontos':['Etiquetas de pontos','list'],
     'MAVIC - Portas e frentes':['Portas e frentes','armario'],
     'MAVIC - Decoração / Ignorados':['Decoração / Ignorados','eyeoff'],
+    'MAVIC - Eletrodomésticos':['Eletrodomésticos','armario'],
+    'MAVIC - Eletrodomésticos ocultos':['Eletrodomésticos ocultos','eyeoff'],
     'MAVIC - Simbologia de abertura':['Simbologia de abertura','armario'],
     'MAVIC - Legendas de material':['Legendas de material','info'],
     'MAVIC - Cotas planta':['Cotas (planta)','ruler'],

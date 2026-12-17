@@ -1119,13 +1119,13 @@ module MAVIC
       end
 
       # Rótulos das frentes ("GAVETA", "PORTA DE ABRIR", etc.) em texto vetorial nativo do LayOut
-      def self.rotulos_frentes(mv)
+      def self.rotulos_frentes(mv, so_eletros: false)
         cam = Marcenaria.encontrar_caminho(model.entities, mv)
         return [] unless cam
         w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
         tw = w * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
         out = []
-        Marcenaria.ler_pecas(mv, so_marcadas: false).each do |x|
+        (so_eletros ? [] : Marcenaria.ler_pecas(mv, so_marcadas: false)).each do |x|
           f = x['f']
           next unless f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente']
           txt = Marcenaria::FUNCOES[f]['texto']
@@ -1135,6 +1135,14 @@ module MAVIC
           larg_mm = bb.width.to_f * 25.4
           alt_mm = bb.depth.to_f * 25.4
           out << [txt, pt, larg_mm, alt_mm]
+        end
+        # eletrodomésticos que não aparecem: o nome fica escrito no vão
+        Marcenaria.eletros_ocultos(mv).each do |x|
+          nome = x['nome'].to_s.strip
+          next if nome.empty?
+          bb = x['bb']
+          pt = Geom::Point3d.new((bb.min.x + bb.max.x) / 2.0, bb.min.y, (bb.min.z + bb.max.z) / 2.0).transform(tw)
+          out << [nome, pt, bb.width.to_f * 25.4, bb.depth.to_f * 25.4]
         end
         out
       rescue StandardError
@@ -1943,6 +1951,7 @@ module MAVIC
                     y_extra = desenhar_linhas_corte(vp, mv, v['k'], cadeias_cache[mv], caminhos_cache[mv], format('%02d', idx + 1))
                   end
                   desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if v['k'] == 'frontal'
+                  desenhar_rotulos_frentes(vp, rotulos_frentes(mv, so_eletros: true), v['escala']) if v['k'] == 'sem'
                 end
               elsif v['planta_pontos']
                 desenhar_planta_pontos(vp, v['planta_pontos'])

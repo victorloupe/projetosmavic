@@ -29,7 +29,8 @@ module MAVIC
         'fundo'        => [[100, 116, 139], 'F',  'Fundo'],
         'tamponamento' => [[190, 24, 93],   'T',  'Tamponamento'],
         'painel'       => [[146, 98, 58],   'PN', 'Painel / Ripado'],
-        'decoracao'    => [[192, 38, 211],  'D',  'Decoração']
+        'decoracao'    => [[192, 38, 211],  'D',  'Decoração'],
+        'eletro'       => [[41, 37, 36],    'EL', 'Eletrodoméstico']
       }.freeze
 
       def self.disponivel?
@@ -240,6 +241,11 @@ module MAVIC
               a = (bb.depth.to_f * 2.54).round
               nm = e.name.to_s.strip
               nm = '' if nm =~ /\AGroup#\d+\z/i
+              if fn == 'eletro'
+                en = e.get_attribute(Marcenaria::DICT_PECA, 'eletro_nome').to_s
+                nm = en unless en.empty?
+                nm = [nm, e.get_attribute(Marcenaria::DICT_PECA, 'eletro_mostrar') == false ? 'oculto (nome no vão)' : 'aparece'].reject(&:empty?).join(' · ')
+              end
               itens << {
                 'pid'  => e.persistent_id,
                 'f'    => fn,
@@ -300,10 +306,7 @@ module MAVIC
         e = m.find_entity_by_persistent_id(pid.to_i)
         return unless e && e.valid?
         m.start_operation('MAVIC - Remover marcação', true)
-        tf = m.layers[Marcenaria::TAG_FRENTES]
-        ti = m.layers[Marcenaria::TAG_IGNORAR]
-        e.delete_attribute(Marcenaria::DICT_PECA)
-        e.layer = m.layers[0] if (tf && e.layer == tf) || (ti && e.layer == ti)
+        Marcenaria.aplicar_funcao(e, 'limpar')
         m.commit_operation
         sujar(m)
         m.active_view.invalidate
@@ -339,7 +342,7 @@ module MAVIC
             next unless inst?(e) && !Marcenaria.gerado?(e)
             if e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
               e.delete_attribute(Marcenaria::DICT_PECA)
-              e.layer = padrao if (tf && e.layer == tf) || (ti && e.layer == ti)
+              e.layer = padrao if Marcenaria.tag_de_peca?(e.layer)
             else
               d = e.definition
               next if d.nil? || sem_marc[d.object_id]

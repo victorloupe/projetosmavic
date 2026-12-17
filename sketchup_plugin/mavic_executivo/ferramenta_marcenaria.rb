@@ -157,6 +157,8 @@ module MAVIC
           Sketchup.status_text = "MAVIC Pincel [#{rotulo_curto}]: Aponte no lado da dobradiça e clique · Ctrl ou ←/→ inverte · Tab ou ↑/↓ ajusta grupo · Botão dir.: menu · Esc sai."
         elsif @funcao == 'ignorar'
           Sketchup.status_text = 'MAVIC Pincel [Ignorar]: Clique no bloco (planta, adega, TV) para ignorar inteiro · Tab/Shift ajusta nível · Esc sai.'
+        elsif @funcao == 'eletro'
+          Sketchup.status_text = 'MAVIC Pincel [Eletrodoméstico]: Clique no aparelho (geladeira, forno, cooktop...) · escolha se aparece nos desenhos ou só o nome no vão · Tab/↑↓ ajusta · Esc sai.'
         elsif @funcao == 'decoracao'
           Sketchup.status_text = 'MAVIC Pincel [Decoração]: Clique no objeto (vaso, livro, quadro...) · sai das vistas e cortes, fica só na perspectiva · Tab/↑↓ ajusta peça/grupo · Esc sai.'
         else
@@ -360,28 +362,23 @@ module MAVIC
       def aplicar_marcacao(peca, fn, view, idx_alvo = nil)
         return unless peca && peca.valid?
         m = Sketchup.active_model
+        tr_alvo = @tr
+        q_movel = nil
+        if @tr_movel
+          frente = (@movel_hit && @movel_hit.valid? ? @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') : nil) || '-y'
+          q_movel = @tr_movel * Marcenaria.quadro(frente)
+        end
+        extra = {}
+        if fn == 'eletro'
+          extra = Marcenaria.perguntar_eletro(peca)
+          return unless extra
+        end
         m.start_operation("MAVIC - Marcar #{rotulo_curto(fn)}", true)
         peca = desacoplar_ancestrais(idx_alvo) if idx_alvo && idx_alvo > 0 && fn != 'limpar'
-        tf = Marcenaria.tag(Marcenaria::TAG_FRENTES)
-        ti = Marcenaria.tag(Marcenaria::TAG_IGNORAR)
-        padrao = m.layers[0]
-        if fn == 'limpar'
-          peca.delete_attribute(Marcenaria::DICT_PECA)
-          peca.layer = padrao if peca.layer == tf || peca.layer == ti
-        elsif Marcenaria::FUNCOES[fn]
-          peca.set_attribute(Marcenaria::DICT_PECA, 'funcao', fn)
-          if Marcenaria::FUNCOES[fn]['frente']
-            peca.layer = tf
-            # guarda para onde a frente olha (o lado que você está vendo ao marcar)
-            if @tr && @tr_movel && view
-              frente = (@movel_hit && @movel_hit.valid? ? @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') : nil) || '-y'
-              Marcenaria.gravar_normal_frente(peca, @tr, @tr_movel * Marcenaria.quadro(frente), view.camera.direction)
-            end
-          elsif Marcenaria.fora_do_executivo?(fn)
-            peca.layer = ti
-          elsif peca.layer == tf || peca.layer == ti
-            peca.layer = padrao
-          end
+        Marcenaria.aplicar_funcao(peca, fn, extra)
+        # guarda para onde a frente olha (o lado que você está vendo ao marcar)
+        if Marcenaria::FUNCOES[fn] && Marcenaria::FUNCOES[fn]['frente'] && tr_alvo && q_movel && view
+          Marcenaria.gravar_normal_frente(peca, tr_alvo, q_movel, view.camera.direction)
         end
         m.commit_operation
         Bolinhas.sujar(m) if defined?(Bolinhas)
@@ -424,6 +421,7 @@ module MAVIC
         menu.add_item('Fundo')                  { aplicar_marcacao(peca_alvo, 'fundo', view, idx_alvo) }
         menu.add_separator
         menu.add_item('Decoração (só na perspectiva)') { aplicar_marcacao(peca_alvo, 'decoracao', view, idx_alvo) }
+        menu.add_item('Eletrodoméstico (aparece ou não)') { aplicar_marcacao(peca_alvo, 'eletro', view, idx_alvo) }
         menu.add_item('Ignorar bloco inteiro (decoração/aparelho)') { aplicar_marcacao(bloco_pai, 'ignorar', view, 0) }
         menu.add_item('Limpar marcação') { aplicar_marcacao(peca_alvo, 'limpar', view, idx_alvo) }
 
@@ -438,7 +436,7 @@ module MAVIC
       end
 
       def desenhar_previa_abertura(view, fn, cor)
-        return unless %w[porta_esq porta_dir basculante correr gaveta gavetao ignorar decoracao].include?(fn)
+        return unless %w[porta_esq porta_dir basculante correr gaveta gavetao ignorar decoracao eletro].include?(fn)
         return unless @q_mv && @bb_loc && !@bb_loc.empty?
         q = @q_mv
         bb = @bb_loc
@@ -504,7 +502,7 @@ module MAVIC
           view.line_width = 4
           view.drawing_color = cor
           view.draw(GL_LINES, [w.call(xm - a, y0, zm), w.call(xm + a, y0, zm)])
-        when 'decoracao'
+        when 'decoracao', 'eletro'
           # contorno tracejado: "aparece só na perspectiva, fora das vistas e cortes"
           view.line_stipple = '-'
           view.line_width = 2

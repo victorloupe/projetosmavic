@@ -35,7 +35,8 @@ module MAVIC
       ].freeze
 
       TODAS_TAGS = (
-        [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ, Marcenaria::TAG_FRENTES, Marcenaria::TAG_IGNORAR] +
+        [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ, Marcenaria::TAG_FRENTES, Marcenaria::TAG_IGNORAR,
+         Marcenaria::TAG_ELETRO, Marcenaria::TAG_ELETRO_OCULTO] +
         Marcenaria::TAGS_GERADAS
       ).freeze
 
@@ -245,7 +246,7 @@ module MAVIC
             ents.to_a.each do |e|
               next unless e.valid? && inst?(e)
               e.delete_attribute(Marcenaria::DICT_PECA)
-              e.layer = padrao if tf && e.layer == tf
+              e.layer = padrao if Marcenaria.tag_de_peca?(e.layer)
               limpar_pecas.call(e.definition.entities, nivel + 1)
             end
           end
@@ -306,7 +307,7 @@ module MAVIC
           pecas.each do |e|
             next unless e.valid?
             e.delete_attribute(Marcenaria::DICT_PECA)
-            e.layer = padrao if (tf && e.layer == tf) || (ti && e.layer == ti)
+            e.layer = padrao if Marcenaria.tag_de_peca?(e.layer)
           end
           moveis.each do |mv|
             next unless mv.valid?
@@ -344,7 +345,7 @@ module MAVIC
           pecas.each do |e|
             next unless e.valid?
             e.delete_attribute(Marcenaria::DICT_PECA)
-            e.layer = padrao if (tf && e.layer == tf) || (ti && e.layer == ti)
+            e.layer = padrao if Marcenaria.tag_de_peca?(e.layer)
           end
           moveis.each { |mv| mv.delete_attribute(Marcenaria::DICT_MOVEL) if mv.valid? }
           m.attribute_dictionaries.delete(Marcenaria::DICT_CFG) if m.attribute_dictionaries && m.attribute_dictionaries[Marcenaria::DICT_CFG]

@@ -20,6 +20,10 @@ module MAVIC
       TAG_COT_CORTE   = 'MAVIC - Cotas corte'.freeze
       TAG_COT_INTERNA = 'MAVIC - Cotas frontal interna'.freeze
       TAG_ID          = 'MAVIC - Identificação de móveis'.freeze
+      TAG_ELETRO      = 'MAVIC - Eletrodomésticos'.freeze
+      TAG_ELETRO_OCULTO = 'MAVIC - Eletrodomésticos ocultos'.freeze
+      # tags em que o MAVIC coloca as peças marcadas (ao desmarcar, a peça volta para a tag padrão)
+      TAGS_PECAS = [TAG_FRENTES, TAG_IGNORAR, TAG_ELETRO, TAG_ELETRO_OCULTO].freeze
       TAGS_GERADAS = [TAG_SIMB, TAG_LEG, TAG_COT_PLANTA, TAG_COT_FRONTAL, TAG_COT_CORTE, TAG_COT_INTERNA, TAG_ID].freeze
       # cenas que o executivo cria (o caderno confere se todas existem)
       CENAS = ['Planta', 'Vista frontal', 'Frontal sem portas', 'Corte lateral', 'Perspectiva', 'Perspectiva caderno'].freeze
@@ -39,13 +43,16 @@ module MAVIC
         'tamponamento' => { 'nome' => 'Tamponamento',                    'grupo' => 'Tamponamento',      'frente' => false, 'texto' => nil },
         'painel'       => { 'nome' => 'Painel / Ripado',                 'grupo' => 'Painel / Ripado',   'frente' => false, 'texto' => nil },
         'decoracao'    => { 'nome' => 'Decoração (só na perspectiva)',   'grupo' => 'Decoração',         'frente' => false, 'texto' => nil },
+        'eletro'       => { 'nome' => 'Eletrodoméstico',                 'grupo' => 'Eletrodoméstico',   'frente' => false, 'texto' => nil },
         'ignorar'      => { 'nome' => 'Ignorar (TV, decoração, etc.)',   'grupo' => 'Ignorar',           'frente' => false, 'texto' => nil }
       }.freeze
 
       # Funções que ficam FORA do executivo (sem cotas, sem legenda, ocultas na planta, vistas e cortes)
       # e aparecem só na perspectiva: "ignorar" pega o bloco inteiro; "decoracao" é escolhida peça a peça
       # (como uma gaveta). Ambas vão para a tag TAG_IGNORAR, que as cenas só ligam na perspectiva.
-      FORA_DO_EXECUTIVO = %w[ignorar decoracao].freeze
+      # "eletro" também fica fora das cotas e legendas; se aparece ou não nos desenhos depende da tag
+      # (TAG_ELETRO sempre visível / TAG_ELETRO_OCULTO oculta em todas as cenas, com o nome escrito no vão).
+      FORA_DO_EXECUTIVO = %w[ignorar decoracao eletro].freeze
 
       def self.fora_do_executivo?(fn)
         fn ? FORA_DO_EXECUTIVO.include?(fn) : false
@@ -203,26 +210,94 @@ module MAVIC
           UI.messagebox('Entre no móvel (duplo clique) e selecione as peças.')
           return
         end
+        extra = {}
+        if funcao == 'eletro'
+          extra = perguntar_eletro(sel.first)
+          return unless extra
+        end
         model.start_operation('MAVIC - Marcar peças', true)
-        tf = tag(TAG_FRENTES)
-        ti = tag(TAG_IGNORAR)
+        sel.each { |e| aplicar_funcao(e, funcao, extra) }
+        model.commit_operation
+      end
+
+      def self.tag_de_peca?(layer)
+        layer && TAGS_PECAS.include?(layer.name)
+      end
+
+      # Grava a função na peça e põe na tag certa. fn = 'limpar' remove a marcação.
+      def self.aplicar_funcao(e, fn, extra = {})
         padrao = model.layers[0]
-        sel.each do |e|
-          if funcao == 'limpar'
-            e.delete_attribute(DICT_PECA)
-            e.layer = padrao if e.layer == tf || e.layer == ti
-          elsif FUNCOES[funcao]
-            e.set_attribute(DICT_PECA, 'funcao', funcao)
-            if FUNCOES[funcao]['frente']
-              e.layer = tf
-            elsif fora_do_executivo?(funcao)
-              e.layer = ti
-            elsif e.layer == tf || e.layer == ti
-              e.layer = padrao
+        if fn == 'limpar'
+          e.delete_attribute(DICT_PECA)
+          e.layer = padrao if tag_de_peca?(e.layer)
+          return
+        end
+        return unless FUNCOES[fn]
+        e.set_attribute(DICT_PECA, 'funcao', fn)
+        %w[eletro_mostrar eletro_nome].each { |k| e.delete_attribute(DICT_PECA, k) } unless fn == 'eletro'
+        if FUNCOES[fn]['frente']
+          e.layer = tag(TAG_FRENTES)
+        elsif fn == 'eletro'
+          mostrar = extra['mostrar'] != false
+          e.set_attribute(DICT_PECA, 'eletro_mostrar', mostrar)
+          e.set_attribute(DICT_PECA, 'eletro_nome', extra['nome'].to_s)
+          e.layer = tag(mostrar ? TAG_ELETRO : TAG_ELETRO_OCULTO)
+        elsif fora_do_executivo?(fn)
+          e.layer = tag(TAG_IGNORAR)
+        elsif tag_de_peca?(e.layer)
+          e.layer = padrao
+        end
+      end
+
+      # Pergunta se o eletrodoméstico aparece nos desenhos; se não, pede o nome que vai escrito no vão.
+      # Devolve { 'mostrar' => bool, 'nome' => texto } ou nil se cancelar.
+      def self.perguntar_eletro(e = nil)
+        r = UI.messagebox("Eletrodoméstico\n\nMostrar este eletrodoméstico nos desenhos (planta, vistas, cortes e perspectiva)?\n\n" \
+                          "Sim: aparece desenhado, sem cotas.\nNão: some dos desenhos e o nome dele fica escrito no vão.", MB_YESNOCANCEL)
+        return nil if r == IDCANCEL
+        return { 'mostrar' => true, 'nome' => nome_sugerido(e) } if r == IDYES
+        res = UI.inputbox(['Nome do eletrodoméstico (ex.: GELADEIRA, FORNO, COOKTOP)'], [nome_sugerido(e)], 'Eletrodoméstico')
+        return nil unless res
+        nome = res[0].to_s.strip.upcase
+        nome = 'ELETRODOMÉSTICO' if nome.empty?
+        { 'mostrar' => false, 'nome' => nome }
+      end
+
+      def self.nome_sugerido(e)
+        return '' unless e && e.valid?
+        atual = e.get_attribute(DICT_PECA, 'eletro_nome').to_s
+        return atual unless atual.empty?
+        n = e.name.to_s.strip
+        n = e.definition.name.to_s.strip if n.empty? && e.is_a?(Sketchup::ComponentInstance)
+        n = '' if n =~ /\A(Group|Grupo|Component|Componente)#?\s*\d*\z/i
+        n.sub(/#\d+\z/, '').upcase
+      rescue StandardError
+        ''
+      end
+
+      # Eletrodomésticos marcados como "não aparece" dentro do móvel (para escrever o nome no vão)
+      def self.eletros_ocultos(movel)
+        tf = quadro(dados_movel(movel)['frente'])
+        inv = tf.inverse
+        out = []
+        andar = lambda do |ents, tr, nivel|
+          return if nivel > 10
+          ents.each do |e|
+            next unless inst?(e) && !gerado?(e) && !e.hidden?
+            t = tr * e.transformation
+            fn = e.get_attribute(DICT_PECA, 'funcao')
+            if fn == 'eletro'
+              next if e.get_attribute(DICT_PECA, 'eletro_mostrar') != false
+              out << { 'e' => e, 'bb' => caixa(e, inv * t), 'nome' => e.get_attribute(DICT_PECA, 'eletro_nome').to_s }
+            elsif fn.nil?
+              andar.call(defn(e).entities, t, nivel + 1)
             end
           end
         end
-        model.commit_operation
+        andar.call(defn(movel).entities, Geom::Transformation.new, 0)
+        out
+      rescue StandardError
+        []
       end
 
       # ---------------- leitura das peças ----------------
@@ -1094,7 +1169,7 @@ module MAVIC
         cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
         c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
 
-        todas_tags = TAGS_GERADAS + [TAG_FRENTES, TAG_IGNORAR]
+        todas_tags = TAGS_GERADAS + [TAG_FRENTES, TAG_IGNORAR] + [TAG_ELETRO, TAG_ELETRO_OCULTO].select { |n| m.layers[n] }
         vis_orig = todas_tags.map { |n| [n, tag(n).visible?] }.to_h
         ro = m.rendering_options
         fill_orig = ro_tem?(ro, 'SectionCutFilled') ? ro['SectionCutFilled'] : nil
@@ -1122,6 +1197,8 @@ module MAVIC
             TAGS_GERADAS.each { |n| tag(n).visible = tags_on.include?(n) }
             tag(TAG_FRENTES).visible = !tags_on.include?(:sem_frentes)
             tag(TAG_IGNORAR).visible = persp ? true : false
+            (le = m.layers[TAG_ELETRO]) && le.visible = true
+            (lo = m.layers[TAG_ELETRO_OCULTO]) && lo.visible = false
             if sp_ativo
               sp_ativo.activate
               ro_set(ro, 'SectionCutFilled', true)

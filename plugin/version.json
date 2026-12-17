@@ -1,8 +1,8 @@
 {
-    "version": "0.23.0",
+    "version": "0.24.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "e8dbb19bb131d543d5e76d65168991251e457b314fe2e2d712d8dfbfb4fca34e",
-    "changelog": "Nova marcacao Decoracao: marque vaso, livro, quadro etc. peca a peca (igual a gaveta). Some da planta, vistas e cortes (sem cotas e sem legenda) e aparece so na perspectiva. Decoracao agrupada dentro de uma prateleira nao aumenta mais as medidas.",
+    "sha256": "6932d10b47d86270732f21677996f235364e05bd912d57b73dfa4db603b183a4",
+    "changelog": "Eletrodomestico: marque peca a peca e escolha se aparece nos desenhos; se nao, o nome fica escrito no vao. Abertura (triangulo) em todas as portas, inclusive no lado de moveis em L. Material ja vem com o nome da textura (editavel) e e lido/salvo sozinho. Planta geral ocupa a folha inteira.",
     "mandatory": false,
     "published_at": "2026-12-17"
 }

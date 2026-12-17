@@ -173,8 +173,9 @@ module MAVIC
 
       # Escolhe automaticamente o melhor nível dentro do móvel:
       # - "ignorar" pega o bloco externo (planta/adega/TV inteira).
-      # - demais funções evitam travar em puxadores/vidros/detalhes pequenos (< 18cm)
-      #   e sobem automaticamente para o grupo da porta/gaveta!
+      # - demais funções sobem acima de puxadores/detalhes pequenos, subgrupos redundantes
+      #   e também preferem a instância externa de componentes repetidos (ex.: 2 portas iguais)
+      #   para que cada porta possa ter dobradiça para um lado diferente!
       def indice_padrao
         return 0 if @niveis.empty?
         pegar_pai = (@funcao == 'ignorar') ? !@shift : @shift
@@ -184,7 +185,7 @@ module MAVIC
         idx_marc = @niveis.rindex { |e, _tr| e.get_attribute(Marcenaria::DICT_PECA, 'funcao') }
         return idx_marc if idx_marc
 
-        # 2. Começa da folha mais interna e sobe caso seja um detalhe pequeno dentro de uma peça
+        # 2. Começa da folha mais interna e sobe inteligentemente para a peça real (porta/gaveta)
         idx = @niveis.size - 1
         mv_diag = (@movel_hit && @movel_hit.valid?) ? @movel_hit.definition.bounds.diagonal.to_f : 0.0
         while idx > 0
@@ -194,9 +195,15 @@ module MAVIC
           d_pai = diag_mundo(e_pai, tr_pai)
           # Não sobe se o pai for praticamente o móvel inteiro (>= 82% da diagonal do móvel)
           break if mv_diag > 0 && d_pai >= mv_diag * 0.82
-          # Sobe se a subpeça for um detalhe pequeno (puxador, friso, dobradiça < 18 cm)
-          # ou muito menor que o grupo pai (ex.: puxador dentro do grupo da porta)
-          if d_atual < 180.mm.to_f || (d_pai > 0 && d_atual < d_pai * 0.35 && d_pai < 1.6.m.to_f)
+          pai_repetido = e_pai.definition && e_pai.definition.count_used_instances > 1
+          # Sobe se:
+          # - subpeça é detalhe pequeno (puxador, friso, vidro < 18cm ou < 35% do pai), OU
+          # - subpeça tem quase o mesmo tamanho do pai (ex.: folha de MDF dentro do componente Porta), OU
+          # - pai é um componente/grupo copiado de tamanho de peça (garante marcação independente por porta!)
+          if d_atual < 180.mm.to_f ||
+             (d_pai > 0 && d_atual < d_pai * 0.35 && d_pai < 1.6.m.to_f) ||
+             (d_pai > 0 && d_atual >= d_pai * 0.82) ||
+             (pai_repetido && d_pai < 1.8.m.to_f)
             idx -= 1
           else
             break
@@ -289,10 +296,38 @@ module MAVIC
         view.invalidate
       end
 
-      def aplicar_marcacao(peca, fn, view)
+      # Garante que ancestrais compartilhados entre o móvel e a peça virem únicos antes de marcar
+      # uma subpeça interna — assim marcar 1 porta NUNCA altera outras cópias do mesmo grupo/componente.
+      def desacoplar_ancestrais(idx_alvo)
+        return @peca unless idx_alvo && idx_alvo > 0 && @niveis.size > idx_alvo
+        caminho = @niveis[0..idx_alvo].map(&:first)
+        return @peca unless caminho[0...-1].any? { |a| a.valid? && a.definition && a.definition.count_used_instances > 1 }
+
+        indices = []
+        (0...(caminho.size - 1)).each do |i|
+          pos = caminho[i].definition.entities.to_a.index(caminho[i + 1])
+          return @peca unless pos
+          indices << pos
+        end
+
+        atual = caminho[0]
+        indices.each do |pos|
+          if atual.respond_to?(:make_unique) && atual.definition && atual.definition.count_used_instances > 1
+            atual.make_unique
+          end
+          atual = atual.definition.entities.to_a[pos]
+          return @peca unless atual && atual.valid?
+        end
+        atual
+      rescue StandardError
+        @peca
+      end
+
+      def aplicar_marcacao(peca, fn, view, idx_alvo = nil)
         return unless peca && peca.valid?
         m = Sketchup.active_model
         m.start_operation("MAVIC - Marcar #{rotulo_curto(fn)}", true)
+        peca = desacoplar_ancestrais(idx_alvo) if idx_alvo && idx_alvo > 0 && fn != 'limpar'
         tf = Marcenaria.tag(Marcenaria::TAG_FRENTES)
         ti = Marcenaria.tag(Marcenaria::TAG_IGNORAR)
         padrao = m.layers[0]
@@ -322,7 +357,7 @@ module MAVIC
           UI.beep
           return
         end
-        aplicar_marcacao(@peca, funcao_efetiva, view)
+        aplicar_marcacao(@peca, funcao_efetiva, view, @idx_nivel)
       end
 
       # Menu rápido no botão direito direto sobre a peça no 3D!
@@ -332,24 +367,25 @@ module MAVIC
         return unless @peca && @peca.valid?
 
         peca_alvo = @peca
+        idx_alvo = @idx_nivel
         bloco_pai = @niveis.first ? @niveis.first[0] : @peca
 
-        menu.add_item('Porta · dobradiça esq.') { aplicar_marcacao(peca_alvo, 'porta_esq', view) }
-        menu.add_item('Porta · dobradiça dir.') { aplicar_marcacao(peca_alvo, 'porta_dir', view) }
-        menu.add_item('Porta basculante')       { aplicar_marcacao(peca_alvo, 'basculante', view) }
-        menu.add_item('Porta de correr')        { aplicar_marcacao(peca_alvo, 'correr', view) }
+        menu.add_item('Porta · dobradiça esq.') { aplicar_marcacao(peca_alvo, 'porta_esq', view, idx_alvo) }
+        menu.add_item('Porta · dobradiça dir.') { aplicar_marcacao(peca_alvo, 'porta_dir', view, idx_alvo) }
+        menu.add_item('Porta basculante')       { aplicar_marcacao(peca_alvo, 'basculante', view, idx_alvo) }
+        menu.add_item('Porta de correr')        { aplicar_marcacao(peca_alvo, 'correr', view, idx_alvo) }
         menu.add_separator
-        menu.add_item('Gaveta')                 { aplicar_marcacao(peca_alvo, 'gaveta', view) }
-        menu.add_item('Gavetão')                { aplicar_marcacao(peca_alvo, 'gavetao', view) }
+        menu.add_item('Gaveta')                 { aplicar_marcacao(peca_alvo, 'gaveta', view, idx_alvo) }
+        menu.add_item('Gavetão')                { aplicar_marcacao(peca_alvo, 'gavetao', view, idx_alvo) }
         menu.add_separator
-        menu.add_item('Caixaria')               { aplicar_marcacao(peca_alvo, 'caixaria', view) }
-        menu.add_item('Prateleira')             { aplicar_marcacao(peca_alvo, 'prateleira', view) }
-        menu.add_item('Painel / Ripado')        { aplicar_marcacao(peca_alvo, 'painel', view) }
-        menu.add_item('Tamponamento')           { aplicar_marcacao(peca_alvo, 'tamponamento', view) }
-        menu.add_item('Fundo')                  { aplicar_marcacao(peca_alvo, 'fundo', view) }
+        menu.add_item('Caixaria')               { aplicar_marcacao(peca_alvo, 'caixaria', view, idx_alvo) }
+        menu.add_item('Prateleira')             { aplicar_marcacao(peca_alvo, 'prateleira', view, idx_alvo) }
+        menu.add_item('Painel / Ripado')        { aplicar_marcacao(peca_alvo, 'painel', view, idx_alvo) }
+        menu.add_item('Tamponamento')           { aplicar_marcacao(peca_alvo, 'tamponamento', view, idx_alvo) }
+        menu.add_item('Fundo')                  { aplicar_marcacao(peca_alvo, 'fundo', view, idx_alvo) }
         menu.add_separator
-        menu.add_item('Ignorar bloco inteiro (decoração/aparelho)') { aplicar_marcacao(bloco_pai, 'ignorar', view) }
-        menu.add_item('Limpar marcação') { aplicar_marcacao(peca_alvo, 'limpar', view) }
+        menu.add_item('Ignorar bloco inteiro (decoração/aparelho)') { aplicar_marcacao(bloco_pai, 'ignorar', view, 0) }
+        menu.add_item('Limpar marcação') { aplicar_marcacao(peca_alvo, 'limpar', view, idx_alvo) }
 
         if @niveis.size > 1
           menu.add_separator

@@ -5,39 +5,39 @@
 <title>MAVIC Executivo</title>
 <style>
   :root{
-    --bg:#FAF9F6; --card:#FFFFFF; --surface2:#F4F1EB; --track:#ECE8E0;
-    --line:rgba(146,98,58,.13); --line2:rgba(146,98,58,.26);
-    --txt:#1C1B19; --muted:#635D55; --muted2:#978F84;
-    --accent:#92623A; --accent-2:#754E2E; --accent-soft:rgba(146,98,58,.09); --accent-ring:rgba(146,98,58,.18);
-    --danger:#C53030; --danger-soft:#FDF2F2;
-    --ok:#1F8A4D; --ok-soft:#EAF7EE;
-    --warn:#B7791F; --warn-soft:#FEF9E7;
-    --blue:#2563EB; --blue-soft:rgba(37,99,235,.09);
-    --wall:#F5F2EB; --floor:#9B8E7E;
-    --header-bg:rgba(250,249,246,.92);
-    --sh:0 2px 10px rgba(146,98,58,.04),0 1px 2px rgba(28,27,25,.03);
-    --sh2:0 10px 26px rgba(146,98,58,.09),0 2px 6px rgba(28,27,25,.04);
+    --bg:#F2F1EE; --card:#FFFFFF; --surface2:#F6F5F2; --track:#EAE8E3;
+    --line:rgba(24,23,22,.08); --line2:rgba(24,23,22,.15);
+    --txt:#181716; --muted:#63605B; --muted2:#94908A;
+    --ink:#181716; --ink-h:#2D2B29;
+    --accent:#A46E42; --accent-2:#82542F; --accent-soft:rgba(164,110,66,.10); --accent-ring:rgba(164,110,66,.20);
+    --danger:#DC2626; --danger-soft:#FEF2F2;
+    --ok:#16A34A; --ok-soft:#F0FDF4;
+    --warn:#D97706; --warn-soft:#FFFBEB;
+    --blue:#2563EB; --blue-soft:#EFF6FF;
+    --wall:#F5F4F1; --floor:#9B948B;
+    --sh:0 1px 3px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.03);
+    --sh2:0 8px 24px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.04);
     --r:14px; --r-sm:10px;
   }
   [data-theme="dark"]{
-    --bg:#11100F; --card:#1A1816; --surface2:#24211E; --track:#201E1B;
-    --line:rgba(200,152,100,.14); --line2:rgba(200,152,100,.28);
-    --txt:#F5F2EC; --muted:#B0A99E; --muted2:#7D766C;
-    --accent:#C89864; --accent-2:#DBA976; --accent-soft:rgba(200,152,100,.13); --accent-ring:rgba(200,152,100,.22);
-    --danger:#E55353; --danger-soft:rgba(229,83,83,.14);
-    --ok:#2BBD6E; --ok-soft:rgba(43,189,110,.14);
-    --warn:#E3A038; --warn-soft:rgba(227,160,56,.14);
-    --blue:#60A5FA; --blue-soft:rgba(96,165,250,.14);
-    --wall:#24211E; --floor:#6B6258;
-    --header-bg:rgba(17,16,15,.92);
-    --sh:0 2px 10px rgba(0,0,0,.22);
-    --sh2:0 10px 26px rgba(0,0,0,.35);
+    --bg:#0E0D0C; --card:#171615; --surface2:#211F1D; --track:#22201E;
+    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
+    --txt:#F5F4F1; --muted:#A6A29B; --muted2:#76726C;
+    --ink:#F5F4F1; --ink-h:#FFFFFF;
+    --accent:#D29B6B; --accent-2:#E4B488; --accent-soft:rgba(210,155,107,.14); --accent-ring:rgba(210,155,107,.24);
+    --danger:#F87171; --danger-soft:rgba(248,113,113,.14);
+    --ok:#4ADE80; --ok-soft:rgba(74,222,128,.13);
+    --warn:#FBBF24; --warn-soft:rgba(251,191,36,.13);
+    --blue:#60A5FA; --blue-soft:rgba(96,165,250,.13);
+    --wall:#211F1D; --floor:#6B655D;
+    --sh:0 2px 10px rgba(0,0,0,.28);
+    --sh2:0 10px 26px rgba(0,0,0,.42);
   }
   *{box-sizing:border-box}
   ::-webkit-scrollbar{width:6px;height:6px}
   ::-webkit-scrollbar-track{background:transparent}
-  ::-webkit-scrollbar-thumb{background:rgba(146,98,58,.24);border-radius:999px}
-  ::-webkit-scrollbar-thumb:hover{background:rgba(146,98,58,.42)}
+  ::-webkit-scrollbar-thumb{background:rgba(120,114,106,.28);border-radius:999px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(120,114,106,.48)}
   body{
     margin:0;
     font:12.5px/1.45 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
@@ -46,124 +46,122 @@
     transition:background .2s,color .2s;
   }
 
-  /* ===== HEADER ===== */
+  /* ===== STUDIO DARK HEADER ===== */
   header{
     position:sticky; top:0; z-index:30;
-    background:var(--header-bg);
-    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    padding:10px 14px 10px;
-    border-bottom:1px solid var(--line);
+    background:#161514; color:#F5F4F1;
+    padding:11px 16px 11px;
+    border-bottom:1px solid rgba(255,255,255,.08);
+    box-shadow:0 4px 18px rgba(0,0,0,.16);
   }
-  .marca{display:flex;align-items:center;gap:8px;margin-bottom:9px;max-width:920px;margin-left:auto;margin-right:auto}
-  .brand-left{display:flex;align-items:center;gap:9px;min-width:0}
+  .marca{display:flex;align-items:center;gap:9px;margin-bottom:10px;max-width:560px;margin-left:auto;margin-right:auto}
+  .brand-left{display:flex;align-items:center;gap:10px;min-width:0}
   .logo-box{
-    width:32px;height:32px;border-radius:10px;
-    background:var(--card);border:1px solid var(--line2);
-    display:grid;place-items:center;padding:4px;flex:none;box-shadow:var(--sh);
+    width:32px;height:32px;border-radius:9px;
+    background:rgba(255,255,255,.95);border:1px solid rgba(255,255,255,.15);
+    display:grid;place-items:center;padding:4px;flex:none;
   }
   .logo-box img{width:100%;height:100%;object-fit:contain;display:block}
   .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
-  .brand-txt b{font-size:13.5px;letter-spacing:.08em;color:var(--txt);display:flex;align-items:center;gap:6px;font-weight:800}
+  .brand-txt b{font-size:13.5px;letter-spacing:.1em;color:#FFFFFF;display:flex;align-items:center;gap:7px;font-weight:800}
   .brand-txt .ver{
-    font-weight:700;font-size:9.5px;color:var(--accent-2);
-    background:var(--accent-soft);border:1px solid var(--line);
-    border-radius:999px;padding:1.5px 7px;letter-spacing:.02em;font-variant-numeric:tabular-nums;
+    font-weight:700;font-size:9.5px;color:#E2B387;
+    background:rgba(210,155,107,.16);border:1px solid rgba(210,155,107,.28);
+    border-radius:999px;padding:1.5px 7px;letter-spacing:.03em;font-variant-numeric:tabular-nums;
   }
-  .brand-txt small{font-size:10px;color:var(--muted2);letter-spacing:.04em;text-transform:uppercase;margin-top:1px}
+  .brand-txt small{font-size:9.5px;color:rgba(255,255,255,.48);letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
   .brand-acoes{margin-left:auto;display:flex;align-items:center;gap:5px}
 
   .ico-btn{
-    border:1px solid var(--line);background:var(--card);color:var(--muted);
+    border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:rgba(255,255,255,.76);
     font:inherit;cursor:pointer;width:29px;height:29px;border-radius:999px;
     display:inline-flex;align-items:center;justify-content:center;
-    transition:all .16s;position:relative;
+    transition:all .15s;position:relative;
   }
-  .ico-btn:hover{color:var(--accent-2);border-color:var(--accent);background:var(--accent-soft)}
-  .ico-btn.warn-on{border-color:rgba(197,48,48,.35);color:var(--danger);background:var(--danger-soft)}
+  .ico-btn:hover{color:#fff;border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.14)}
+  .ico-btn.warn-on{border-color:rgba(248,113,113,.45);color:#FCA5A5;background:rgba(220,38,38,.22)}
   .ico-btn .dot-cnt{
     position:absolute;top:-3px;right:-3px;min-width:14px;height:14px;padding:0 3.5px;
-    border-radius:999px;background:var(--danger);color:#fff;font-size:8.5px;font-weight:700;
+    border-radius:999px;background:#EF4444;color:#fff;font-size:8.5px;font-weight:700;
     display:inline-flex;align-items:center;justify-content:center;
   }
   .nova-versao{
     display:inline-flex;align-items:center;gap:4px;
-    border:1px solid var(--line);background:var(--card);color:var(--muted);
-    font:inherit;font-size:10.5px;font-weight:600;padding:4.5px 9px;border-radius:999px;
-    cursor:pointer;white-space:nowrap;transition:all .16s;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:rgba(255,255,255,.8);
+    font:inherit;font-size:10.5px;font-weight:600;padding:4.5px 10px;border-radius:999px;
+    cursor:pointer;white-space:nowrap;transition:all .15s;
   }
-  .nova-versao:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
-  .nova-versao.on{border-color:var(--warn);background:var(--warn);color:#fff;box-shadow:0 2px 8px rgba(183,121,31,.28)}
+  .nova-versao:hover{border-color:rgba(255,255,255,.32);color:#fff;background:rgba(255,255,255,.14)}
+  .nova-versao.on{border-color:#D97706;background:#D97706;color:#fff;box-shadow:0 2px 10px rgba(217,119,6,.4)}
   .nova-versao.girando svg{animation:girar 1s linear infinite}
   @keyframes girar{to{transform:rotate(360deg)}}
 
-  /* ===== NAVEGAÇÃO 5 ABAS ===== */
+  /* ===== NAVEGAÇÃO 5 ABAS (GLASS PILL NO HEADER ESCURO) ===== */
   nav{
     display:grid;grid-template-columns:repeat(5,1fr);gap:3px;
-    background:var(--track);border:1px solid var(--line);border-radius:11px;
-    padding:3px;max-width:920px;margin:0 auto;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);
+    border-radius:10px;padding:3px;max-width:560px;margin:0 auto;
   }
   nav button{
     position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:2px;border:0;background:transparent;border-radius:8px;padding:6px 2px;
-    font:inherit;font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer;min-width:0;
-    transition:all .16s;
+    gap:2px;border:0;background:transparent;border-radius:7.5px;padding:6px 2px;
+    font:inherit;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.62);cursor:pointer;min-width:0;
+    transition:all .15s;
   }
-  nav button svg{opacity:.72;transition:opacity .15s}
-  nav button:hover{color:var(--txt);background:rgba(255,255,255,.35)}
-  [data-theme="dark"] nav button:hover{background:rgba(255,255,255,.06)}
+  nav button svg{opacity:.75;transition:opacity .15s}
+  nav button:hover{color:#fff;background:rgba(255,255,255,.08)}
   nav button.ativo{
-    color:var(--accent-2);background:var(--card);
-    box-shadow:0 2px 6px rgba(28,27,25,.08);font-weight:700;
+    color:#161514;background:#FFFFFF;
+    box-shadow:0 2px 8px rgba(0,0,0,.22);font-weight:700;
   }
-  nav button.ativo svg{opacity:1;color:var(--accent)}
+  nav button.ativo svg{opacity:1;color:#A46E42}
   nav button .badge-aba{
     position:absolute;top:2px;right:4px;min-width:14px;height:14px;padding:0 4px;
-    border-radius:999px;background:var(--accent);color:#fff;font-size:8.5px;font-weight:700;
+    border-radius:999px;background:#A46E42;color:#fff;font-size:8.5px;font-weight:700;
     display:inline-flex;align-items:center;justify-content:center;line-height:1;
     font-variant-numeric:tabular-nums;
   }
-  nav button .badge-aba.warn{background:var(--danger)}
-  @media (min-width:560px){
-    nav button{flex-direction:row;gap:6px;padding:7px 8px;font-size:11.5px}
-    nav button .badge-aba{position:static;margin-left:2px}
+  nav button .badge-aba.warn{background:#EF4444}
+  @media (min-width:480px){
+    nav button{flex-direction:row;gap:5px;padding:6.5px 6px;font-size:11px}
+    nav button .badge-aba{position:static;margin-left:1px}
   }
 
-  main{padding:12px 14px 28px;max-width:948px;margin:0 auto}
+  main{padding:14px 16px 32px;max-width:592px;margin:0 auto}
 
-  /* ===== BANNER FERRAMENTA ATIVA ===== */
+  /* ===== BANNER FERRAMENTA ATIVA (SLIM CARBONO) ===== */
   .banner{
-    display:none;margin:10px 14px 0;max-width:920px;
-    padding:10px 13px;
-    background:linear-gradient(135deg,#9E6B40,#754E2E);
-    color:#fff;border-radius:var(--r);font-size:11.5px;
-    gap:10px;align-items:center;
-    box-shadow:0 8px 22px rgba(146,98,58,.28);
+    display:none;margin:10px 16px 0;max-width:560px;
+    padding:9px 12px;background:#1C1B19;color:#F5F4F1;
+    border:1px solid rgba(210,155,107,.35);
+    border-radius:12px;font-size:11.5px;gap:10px;align-items:center;
+    box-shadow:0 8px 24px rgba(0,0,0,.2);
   }
-  @media (min-width:948px){.banner{margin-left:auto;margin-right:auto}}
+  @media (min-width:592px){.banner{margin-left:auto;margin-right:auto}}
   .banner.on{display:flex}
   .banner .b-body{flex:1;min-width:0}
-  .banner b{display:block;font-size:12.5px;line-height:1.25}
-  .banner .b-dicas{margin-top:3px;font-size:11px;opacity:.92;line-height:1.45}
+  .banner b{display:block;font-size:12px;line-height:1.25;color:#fff}
+  .banner .b-dicas{margin-top:2px;font-size:10.5px;color:rgba(255,255,255,.72);line-height:1.4}
   .banner kbd{
-    font:inherit;font-size:10px;font-weight:700;
-    border:1px solid rgba(255,255,255,.45);border-radius:4px;
-    padding:0 4px;background:rgba(255,255,255,.16);
+    font:inherit;font-size:9.5px;font-weight:700;color:#fff;
+    border:1px solid rgba(255,255,255,.28);border-radius:4px;
+    padding:0 4px;background:rgba(255,255,255,.1);
   }
   .banner .btn-parar{
-    flex:none;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.16);
-    color:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:11px;font-weight:700;
-    cursor:pointer;transition:all .15s;
+    flex:none;border:0;background:#EF4444;
+    color:#fff;border-radius:8px;padding:5px 11px;font:inherit;font-size:11px;font-weight:700;
+    cursor:pointer;transition:opacity .15s;
   }
-  .banner .btn-parar:hover{background:rgba(255,255,255,.3);border-color:#fff}
-  .pulso{width:8px;height:8px;border-radius:50%;background:#fff;flex:none;animation:pulso 1.5s infinite}
-  @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(255,255,255,.8)}70%{box-shadow:0 0 0 8px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+  .banner .btn-parar:hover{opacity:.88}
+  .pulso{width:8px;height:8px;border-radius:50%;background:#4ADE80;flex:none;animation:pulso 1.5s infinite}
+  @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(74,222,128,.75)}70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
 
   /* ===== CONTROLES BASE ===== */
   input,select{
     font:inherit;color:var(--txt);
-    border:1px solid var(--line);border-radius:9px;
+    border:1px solid var(--line2);border-radius:9px;
     padding:7px 10px;background:var(--surface2);width:100%;
-    transition:border-color .16s,background .16s,box-shadow .16s;
+    transition:border-color .15s,background .15s,box-shadow .15s;
   }
   input:focus,select:focus{
     outline:none;border-color:var(--accent);background:var(--card);
@@ -173,40 +171,39 @@
     display:inline-flex;align-items:center;justify-content:center;gap:6px;
     border:1px solid var(--line2);background:var(--card);border-radius:9px;
     padding:7px 12px;font:inherit;font-weight:600;font-size:12px;
-    cursor:pointer;color:var(--txt);white-space:nowrap;transition:all .16s;
+    cursor:pointer;color:var(--txt);white-space:nowrap;transition:all .15s;
   }
-  .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
+  .btn:hover:not(:disabled){border-color:var(--txt);background:var(--surface2)}
   .btn:active:not(:disabled){transform:scale(.98)}
   .btn.prim{
-    background:linear-gradient(180deg,#9E6B40,#80542E);
-    border-color:#754E2E;color:#fff;
-    box-shadow:0 2px 8px rgba(146,98,58,.24);
+    background:var(--ink);border-color:var(--ink);color:var(--bg);
+    box-shadow:0 2px 8px rgba(0,0,0,.14);font-weight:700;
   }
-  .btn.prim:hover:not(:disabled){background:linear-gradient(180deg,#8D5E36,#6E4625);border-color:#6E4625;color:#fff;box-shadow:0 4px 12px rgba(146,98,58,.32)}
-  .btn.sm{padding:5px 9px;font-size:11px;border-radius:8px;gap:4px}
-  .btn.xs{padding:3.5px 7.5px;font-size:10.5px;border-radius:7px;gap:4px}
-  .btn.perigo{color:var(--danger);border-color:rgba(197,48,48,.3)}
+  [data-theme="dark"] .btn.prim{color:#121110}
+  .btn.prim:hover:not(:disabled){background:var(--ink-h);border-color:var(--ink-h);box-shadow:0 4px 14px rgba(0,0,0,.22)}
+  .btn.sm{padding:5.5px 10px;font-size:11px;border-radius:8px;gap:4px}
+  .btn.xs{padding:3.5px 8px;font-size:10.5px;border-radius:7px;gap:4px}
+  .btn.perigo{color:var(--danger);border-color:rgba(220,38,38,.28)}
   .btn.perigo:hover:not(:disabled){border-color:var(--danger);color:#fff;background:var(--danger)}
   .btn.perigo-solido{background:var(--danger);border-color:var(--danger);color:#fff}
   .btn.perigo-solido:hover:not(:disabled){opacity:.9;color:#fff}
-  .btn:disabled{opacity:.42;cursor:default}
+  .btn:disabled{opacity:.38;cursor:default}
   .btn.larga{width:100%}
   svg{flex:none}
 
   /* ===== CARDS E LAYOUT ===== */
   .card{
     background:var(--card);border:1px solid var(--line);border-radius:var(--r);
-    padding:13px;margin-bottom:10px;box-shadow:var(--sh);
+    padding:14px;margin-bottom:11px;box-shadow:var(--sh);
   }
-  .card.destaque{border-color:var(--line2);background:linear-gradient(180deg,var(--card),var(--surface2))}
-  .card-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .card-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
   .card-head h4{margin:0;font-size:13px;font-weight:700;letter-spacing:-.01em;flex:1;min-width:0}
   .sec{
     display:flex;align-items:center;gap:6px;
-    font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;
-    color:var(--muted);margin:14px 2px 7px;font-weight:700;
+    font-size:10px;text-transform:uppercase;letter-spacing:.1em;
+    color:var(--muted2);margin:14px 2px 7px;font-weight:700;
   }
-  .sec .cont{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted2);font-variant-numeric:tabular-nums}
+  .sec .cont{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
   .sub{font-size:11px;color:var(--muted);line-height:1.4}
   .linha{display:flex;gap:7px;align-items:center;margin-top:8px}
   .campo{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
@@ -214,121 +211,145 @@
   label.chk input{width:auto;margin-top:2px;accent-color:var(--accent)}
   label.chk small{display:block;color:var(--muted);font-size:11px;font-weight:400}
 
-  /* ===== STEPPER DIDÁTICO ===== */
-  .passo-card{
+  /* ===== BARRA UNIFICADA DO MÓVEL ===== */
+  .mv-strip{
     background:var(--card);border:1px solid var(--line);border-radius:var(--r);
-    margin-bottom:10px;box-shadow:var(--sh);overflow:hidden;
+    padding:11px 13px;margin-bottom:11px;box-shadow:var(--sh);
   }
-  .passo-card.ativo{border-color:var(--line2)}
-  .passo-topo{
-    display:flex;align-items:center;gap:10px;padding:11px 13px;
-    border-bottom:1px solid var(--line);background:var(--surface2);
-  }
-  .passo-num{
-    width:23px;height:23px;border-radius:50%;flex:none;
-    display:grid;place-items:center;font-size:11px;font-weight:800;
-    background:var(--card);border:2px solid var(--line2);color:var(--muted);
-  }
-  .passo-card.ativo .passo-num{background:var(--accent);border-color:var(--accent);color:#fff}
-  .passo-card.feito .passo-num{background:var(--ok);border-color:var(--ok);color:#fff}
-  .passo-tit{flex:1;min-width:0}
-  .passo-tit b{display:block;font-size:12.5px;line-height:1.2}
-  .passo-tit span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
-  .passo-corpo{padding:12px 13px}
-
-  /* ===== HERO MÓVEL / SELETOR DE MÓVEIS ===== */
-  .moveis-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none;align-items:center}
+  .moveis-bar{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;align-items:center}
   .moveis-bar::-webkit-scrollbar{display:none}
   .mv-pill{
-    flex:none;display:inline-flex;align-items:center;gap:6px;
-    border:1px solid var(--line2);background:var(--card);color:var(--txt);
-    border-radius:999px;padding:5.5px 11px;font:inherit;font-size:11.5px;font-weight:600;
-    cursor:pointer;transition:all .15s;box-shadow:var(--sh);
+    flex:none;display:inline-flex;align-items:center;gap:5px;
+    border:1px solid var(--line2);background:var(--surface2);color:var(--txt);
+    border-radius:8px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:600;
+    cursor:pointer;transition:all .15s;
   }
-  .mv-pill:hover{border-color:var(--accent);color:var(--accent-2)}
-  .mv-pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mv-pill:hover{border-color:var(--txt)}
+  .mv-pill.on{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+  [data-theme="dark"] .mv-pill.on{color:#121110}
   .mv-pill .dot-ok{width:6px;height:6px;border-radius:50%;background:var(--ok)}
-  .mv-pill.on .dot-ok{background:#A7F3D0}
-  .mv-pill.add{border-style:dashed;background:transparent;color:var(--accent-2);box-shadow:none}
-  .mv-pill.add:hover{background:var(--accent-soft)}
+  .mv-pill.add{border-style:dashed;background:transparent;color:var(--accent-2);border-color:rgba(164,110,66,.4)}
+  .mv-pill.add:hover{background:var(--accent-soft);border-color:var(--accent)}
+  .mv-meta{
+    display:flex;align-items:center;gap:8px;margin-top:9px;padding-top:9px;
+    border-top:1px solid var(--line);
+  }
+  .mv-badge{
+    display:inline-flex;align-items:center;gap:4px;
+    font-size:10px;font-weight:700;padding:2.5px 8px;border-radius:999px;
+    background:var(--surface2);border:1px solid var(--line);color:var(--muted);
+  }
+  .mv-badge.ok{background:var(--ok-soft);color:var(--ok);border-color:rgba(22,163,74,.22)}
 
   .hero-vazio{
-    text-align:center;padding:20px 16px;
-    background:linear-gradient(180deg,var(--card),var(--surface2));
-    border:1px dashed var(--line2);border-radius:var(--r);margin-bottom:10px;
+    text-align:center;padding:26px 18px;
+    background:var(--card);border:1px solid var(--line);
+    border-radius:16px;margin-bottom:10px;box-shadow:var(--sh);
   }
   .hero-vazio .h-ico{
-    width:46px;height:46px;border-radius:14px;margin:0 auto 10px;
-    background:var(--accent-soft);color:var(--accent);
+    width:50px;height:50px;border-radius:14px;margin:0 auto 12px;
+    background:var(--ink);color:var(--bg);
     display:grid;place-items:center;
   }
-  .hero-vazio h3{margin:0 0 4px;font-size:14px;font-weight:700}
-  .hero-vazio p{margin:0 0 12px;font-size:11.5px;color:var(--muted);line-height:1.45}
+  [data-theme="dark"] .hero-vazio .h-ico{color:#121110}
+  .hero-vazio h3{margin:0 0 5px;font-size:15px;font-weight:800;letter-spacing:-.02em}
+  .hero-vazio p{margin:0 0 14px;font-size:12px;color:var(--muted);line-height:1.5;max-width:340px;margin-left:auto;margin-right:auto}
 
-  /* ===== PINCEL 3D — BOTÃO HERO PORTA + GRADE LIMPA ===== */
+  /* ===== PINCEL 3D — TILES TÁTEIS MODERNOS ===== */
+  .seg-inline{
+    display:inline-flex;gap:2px;background:var(--track);
+    border-radius:8px;padding:2.5px;
+  }
+  .seg-inline button{
+    display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;
+    border-radius:6px;padding:4px 9px;font:inherit;font-size:10.5px;font-weight:600;
+    color:var(--muted);cursor:pointer;transition:all .14s;
+  }
+  .seg-inline button.on{background:var(--card);color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.09);font-weight:700}
+
   .seg{
     display:grid;grid-template-columns:1fr 1fr;gap:3px;
-    background:var(--track);border:1px solid var(--line);border-radius:9px;
-    padding:3px;margin-bottom:10px;
+    background:var(--track);border-radius:9px;padding:3px;margin-bottom:10px;
   }
   .seg button{
     display:inline-flex;align-items:center;justify-content:center;gap:5px;
     border:0;background:transparent;border-radius:7px;padding:6px;
     font:inherit;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s;
   }
-  .seg button.on{background:var(--card);color:var(--accent-2);box-shadow:0 2px 5px rgba(28,27,25,.08);font-weight:700}
+  .seg button.on{background:var(--card);color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.08);font-weight:700}
 
   .fn-hero{
-    width:100%;display:flex;align-items:center;gap:10px;text-align:left;
-    border:1.5px solid rgba(37,99,235,.28);background:var(--blue-soft);
-    border-radius:11px;padding:10px 11px;cursor:pointer;color:var(--txt);
-    font:inherit;transition:all .16s;margin-bottom:8px;
+    width:100%;display:flex;align-items:center;gap:11px;text-align:left;
+    border:1.5px solid rgba(37,99,235,.22);background:var(--blue-soft);
+    border-radius:12px;padding:11px 12px;cursor:pointer;color:var(--txt);
+    font:inherit;transition:all .16s;margin-bottom:6px;
   }
-  .fn-hero:hover:not(:disabled){border-color:var(--blue);transform:translateY(-1px);box-shadow:0 4px 12px rgba(37,99,235,.14)}
+  .fn-hero:hover:not(:disabled){border-color:var(--blue);box-shadow:0 4px 14px rgba(37,99,235,.14)}
   .fn-hero.ativo{
-    background:linear-gradient(135deg,#2563EB,#4F46E5);border-color:#2563EB;color:#fff;
-    box-shadow:0 6px 16px rgba(37,99,235,.32);
+    background:linear-gradient(135deg,#2563EB,#1D4ED8);border-color:#1D4ED8;color:#fff;
+    box-shadow:0 6px 18px rgba(37,99,235,.34);
   }
   .fn-hero .fh-ico{
-    width:34px;height:34px;border-radius:9px;flex:none;
-    background:rgba(37,99,235,.14);color:var(--blue);display:grid;place-items:center;
+    width:38px;height:38px;border-radius:10px;flex:none;
+    background:#2563EB;color:#fff;display:grid;place-items:center;
+    box-shadow:0 2px 8px rgba(37,99,235,.28);
   }
-  .fn-hero.ativo .fh-ico{background:rgba(255,255,255,.2);color:#fff}
-  .fn-hero b{display:block;font-size:12.5px;line-height:1.2}
+  .fn-hero.ativo .fh-ico{background:rgba(255,255,255,.2);box-shadow:none}
+  .fn-hero b{display:block;font-size:12.5px;font-weight:700;line-height:1.2}
   .fn-hero small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.3}
-  .fn-hero.ativo small{color:rgba(255,255,255,.88)}
-  .fn-hero:disabled{opacity:.42;cursor:default}
+  .fn-hero.ativo small{color:rgba(255,255,255,.86)}
+  .fn-hero .auto-tag{
+    font-size:9px;font-weight:800;letter-spacing:.06em;padding:3px 7px;border-radius:999px;
+    background:rgba(37,99,235,.14);color:#1D4ED8;flex:none;
+  }
+  .fn-hero.ativo .auto-tag{background:rgba(255,255,255,.22);color:#fff}
+  .fn-hero:disabled{opacity:.38;cursor:default}
 
   .grupo-lbl{
-    font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
-    color:var(--muted2);margin:9px 2px 5px;display:flex;align-items:center;justify-content:space-between;
+    font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;
+    color:var(--muted2);margin:10px 2px 6px;display:flex;align-items:center;justify-content:space-between;
   }
-  .grade{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  @media (min-width:600px){.grade{grid-template-columns:repeat(3,1fr)}}
-  .fn{
-    display:flex;align-items:center;gap:7px;
-    border:1px solid var(--line);background:var(--card);border-radius:9px;
-    padding:7.5px 9px;font:inherit;font-size:11.5px;font-weight:600;
-    text-align:left;cursor:pointer;color:var(--txt);transition:all .14s;
+
+  /* Grade de tiles compactos (nunca estica em barras vazias!) */
+  .tile-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:6px;
   }
-  .fn:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
-  .fn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2);font-weight:700}
-  .fn.pincel-ativo{
-    border-color:var(--accent);background:linear-gradient(180deg,#9E6B40,#7C522E);
-    color:#fff;font-weight:700;box-shadow:0 3px 10px rgba(146,98,58,.28);
+  .tile{
+    display:flex;flex-direction:column;align-items:flex-start;gap:7px;
+    border:1px solid var(--line);background:var(--surface2);border-radius:11px;
+    padding:9px 9px 8px;font:inherit;text-align:left;cursor:pointer;color:var(--txt);
+    transition:all .14s;position:relative;
   }
-  .fn.pincel-ativo .bol{border-color:rgba(255,255,255,.9)}
-  .fn:disabled{opacity:.42;cursor:default}
-  .fn.ignorar{border-style:dashed;color:var(--warn);border-color:rgba(183,121,31,.35);background:var(--warn-soft)}
-  .fn.ignorar:hover:not(:disabled){border-color:var(--warn);background:rgba(183,121,31,.15)}
-  .fn.ignorar.pincel-ativo{background:var(--warn);border-color:var(--warn);color:#fff;border-style:solid}
-  .fn.limpar{color:var(--muted);background:var(--surface2)}
-  .fn .bol{margin-left:auto}
+  .tile:hover:not(:disabled){border-color:var(--line2);background:var(--card);transform:translateY(-1px);box-shadow:var(--sh)}
+  .tile .t-ico{
+    width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+    color:#fff;flex:none;
+  }
+  .tile .t-nm{font-size:11px;font-weight:700;line-height:1.15}
+  .tile.pincel-ativo,.tile.on{
+    background:var(--ink);border-color:var(--ink);color:var(--bg);
+    box-shadow:0 4px 12px rgba(0,0,0,.22);transform:translateY(-1px);
+  }
+  [data-theme="dark"] .tile.pincel-ativo,[data-theme="dark"] .tile.on{color:#121110}
+  .tile:disabled{opacity:.38;cursor:default}
+
+  .util-row{display:grid;grid-template-columns:1.3fr 1fr;gap:6px;margin-top:8px}
+  .util-btn{
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    border:1px solid var(--line);background:var(--surface2);border-radius:9px;
+    padding:8px 10px;font:inherit;font-size:11px;font-weight:700;cursor:pointer;color:var(--muted);
+    transition:all .14s;
+  }
+  .util-btn:hover:not(:disabled){border-color:var(--line2);color:var(--txt);background:var(--card)}
+  .util-btn.warn{color:var(--warn);background:var(--warn-soft);border-color:rgba(217,119,6,.25)}
+  .util-btn.warn:hover:not(:disabled){border-color:var(--warn)}
+  .util-btn.pincel-ativo{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .util-btn.warn.pincel-ativo{background:var(--warn);border-color:var(--warn);color:#fff}
+  .util-btn:disabled{opacity:.38;cursor:default}
 
   .bol{
     display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 4px;
-    border-radius:999px;color:#fff;font-size:9px;font-weight:700;
-    border:1.5px solid var(--card);box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:none;
+    border-radius:999px;color:#fff;font-size:9px;font-weight:700;flex:none;
   }
 
   /* ===== RESUMO E LISTA INTERATIVA DE PEÇAS MARCADAS ===== */
@@ -339,61 +360,69 @@
     border-radius:999px;padding:3.5px 9px 3.5px 5px;font:inherit;font-size:11px;font-weight:600;
     cursor:pointer;transition:all .14s;
   }
-  .r-chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .r-chip:hover{border-color:var(--txt);background:var(--card)}
   .r-chip .qt{font-weight:800;color:var(--accent-2);font-variant-numeric:tabular-nums}
 
   .lista-marc{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-height:220px;overflow-y:auto;padding-right:2px}
   .marc-row{
-    display:flex;align-items:center;gap:7px;padding:6px 8px;
-    border:1px solid var(--line);border-radius:9px;background:var(--card);
+    display:flex;align-items:center;gap:8px;padding:7px 9px;
+    border:1px solid var(--line);border-radius:10px;background:var(--surface2);
     transition:all .14s;
   }
-  .marc-row:hover{border-color:var(--line2);background:var(--surface2)}
-  .marc-row.sel{border-color:var(--ok);background:var(--ok-soft);box-shadow:0 0 0 2px rgba(31,138,77,.12)}
+  .marc-row:hover{border-color:var(--line2);background:var(--card)}
+  .marc-row.sel{border-color:var(--ok);background:var(--ok-soft);box-shadow:0 0 0 2px rgba(22,163,74,.12)}
   .marc-info{flex:1;min-width:0;cursor:pointer}
   .marc-info b{display:flex;align-items:center;gap:5px;font-size:11.5px;line-height:1.2}
   .marc-info small{display:block;font-size:10px;color:var(--muted);margin-top:1px}
   .tag-sel{
-    font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;
+    font-size:9px;font-weight:700;padding:1.5px 6px;border-radius:999px;
     background:var(--ok);color:#fff;letter-spacing:.02em;
   }
   .marc-acoes{display:flex;align-items:center;gap:3px;flex:none}
   .marc-btn{
     border:1px solid var(--line2);background:var(--card);color:var(--muted);
-    border-radius:6px;padding:3px 6px;font:inherit;font-size:10.5px;font-weight:600;
+    border-radius:7px;padding:3.5px 7px;font:inherit;font-size:10.5px;font-weight:600;
     cursor:pointer;display:inline-flex;align-items:center;gap:3px;transition:all .14s;
   }
-  .marc-btn:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
+  .marc-btn:hover{border-color:var(--txt);color:var(--txt)}
   .marc-btn.del:hover{border-color:var(--danger);color:#fff;background:var(--danger)}
   .marc-head{
     display:flex;align-items:center;gap:5px;flex-wrap:wrap;
-    margin-top:11px;padding-top:9px;border-top:1px solid var(--line);
+    margin-top:12px;padding-top:10px;border-top:1px solid var(--line);
   }
-  .marc-head .tit{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted2);margin-right:auto}
+  .marc-head .tit{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted2);margin-right:auto}
 
-  /* ===== BARRA COMPACTA DE BOLINHAS 3D ===== */
-  .bol-box{
-    margin-top:10px;padding:9px 10px;border-radius:10px;
+  /* ===== BARRA SLIM DE ETIQUETAS 3D ===== */
+  .bol-bar{
+    display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+    margin-top:10px;padding:8px 10px;border-radius:10px;
     background:var(--surface2);border:1px solid var(--line);
   }
-  .chave{display:flex;align-items:center;gap:9px;cursor:pointer}
+  .chave{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
   .chave input{display:none}
-  .chave .trilho2{width:32px;height:18px;border-radius:999px;background:#CFC8BC;position:relative;transition:background .15s;flex:none}
-  [data-theme="dark"] .chave .trilho2{background:#3A3631}
-  .chave .trilho2:after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
-  .chave input:checked + .trilho2{background:var(--accent)}
-  .chave input:checked + .trilho2:after{left:16px}
-  .subops{display:flex;flex-wrap:wrap;gap:6px 12px;margin:7px 0 0 41px}
-  .subops label{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer}
-  .subops input{width:auto;accent-color:var(--accent);margin:0}
+  .chave .trilho2{width:30px;height:17px;border-radius:999px;background:#CCC8C0;position:relative;transition:background .15s;flex:none}
+  [data-theme="dark"] .chave .trilho2{background:#3A3835}
+  .chave .trilho2:after{content:'';position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.22)}
+  .chave input:checked + .trilho2{background:var(--ok)}
+  .chave input:checked + .trilho2:after{left:15px}
+  .bol-pills{display:flex;flex-wrap:wrap;gap:5px;margin-left:auto}
+  .bol-pill{
+    display:inline-flex;align-items:center;gap:4px;cursor:pointer;
+    font-size:10.5px;font-weight:600;color:var(--muted);
+    padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+    user-select:none;transition:all .14s;
+  }
+  .bol-pill input{display:none}
+  .bol-pill.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+  [data-theme="dark"] .bol-pill.on{color:#121110}
 
   /* ===== CHIPS DE OPÇÕES (GERAR EXECUTIVO) ===== */
-  .opt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+  .opt-chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 11px}
   .opt-chip{
-    display:inline-flex;align-items:center;gap:5px;
+    display:inline-flex;align-items:center;gap:4px;
     border:1px solid var(--line2);background:var(--surface2);color:var(--muted);
-    border-radius:999px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer;
-    user-select:none;transition:all .15s;
+    border-radius:999px;padding:4.5px 10px;font-size:11px;font-weight:600;cursor:pointer;
+    user-select:none;transition:all .14s;
   }
   .opt-chip input{display:none}
   .opt-chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2)}
@@ -921,29 +950,19 @@ function telaMarcenaria(){
   const podeMarcar = modoPincel ? (moveis.length > 0) : (s.n > 0);
   const optsFrente = sel => FRENTES.map(([v,t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
 
-  // Barra superior de móveis definidos
-  const barraMoveis = moveis.length ? `
-    <div class="moveis-bar">
-      ${moveis.map(m => `
-        <button class="mv-pill ${mv && mv.pid === m.pid ? 'on' : ''}" onclick="sketchup.localizarMovel(${m.pid})" title="Selecionar e focar ${esc(m.nome)}">
-          ${m.cenas ? '<span class="dot-ok"></span>' : ''}${esc(m.nome)}
-        </button>`).join('')}
-      <button class="mv-pill add" onclick="sketchup.definirFrente3d('')" title="Definir mais um móvel clicando na frente no 3D">${ico('plus', 12)}Novo móvel</button>
-    </div>` : '';
-
-  // PASSO 1: DEFINIR MÓVEL
-  let passo1Corpo = '';
   if (!moveis.length && !s.pode_definir){
     return `
       <div class="hero-vazio">
         <div class="h-ico">${ico('armario', 22, 1.8)}</div>
-        <h3>Comece definindo o móvel</h3>
-        <p>Clique no botão abaixo e depois clique na <b>face frontal</b> do armário ou gabinete no SketchUp.</p>
+        <h3>Defina o primeiro móvel</h3>
+        <p>Clique no botão abaixo e depois clique na <b>face frontal</b> do armário ou gabinete no 3D.</p>
         <button class="btn prim larga" onclick="sketchup.definirFrente3d('')">${ico('click', 14)}Clicar na frente do móvel (3D)</button>
       </div>
-      <div class="dica-box">${ico('info', 14)}<span><b>Dica:</b> seu móvel precisa estar agrupado (Grupo ou Componente). Plantas, adegas e decoração que estiverem dentro podem ser ignoradas em 1 clique no passo seguinte.</span></div>`;
+      <div class="dica-box">${ico('info', 14)}<span><b>Dica:</b> seu móvel precisa estar agrupado. Plantas, adegas e decoração dentro dele podem ser ignorados em 1 clique.</span></div>`;
   }
 
+  // ===== BARRA UNIFICADA DO MÓVEL =====
+  let movelCorpo = '';
   if (mv){
     const editForm = S.editMovel ? `
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
@@ -963,78 +982,84 @@ function telaMarcenaria(){
         </div>
       </div>` : '';
 
-    passo1Corpo = `
-      <div style="display:flex;align-items:center;gap:8px">
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(mv.nome)}</div>
-          <div class="sub">Frente <b>${esc(String(mv.frente || '-y').toUpperCase())}</b> · ${mv.cenas ? `${mv.cenas} cenas prontas` : 'Sem cenas ainda'}</div>
-        </div>
-        <button class="btn xs" onclick="S.editMovel=!S.editMovel;render()">${ico('edit', 11)}${S.editMovel ? 'Fechar' : 'Editar'}</button>
-        ${(mv.gerados || mv.cenas > 0) ? `<button class="btn xs perigo" title="Limpar cenas e cotas deste móvel" onclick="limparMovel(${mv.pid}, false)">${ico('broom', 11)}</button>` : ''}
+    movelCorpo = `
+      <div class="mv-meta">
+        <span class="mv-badge">Frente ${esc(String(mv.frente || '-y').toUpperCase())}</span>
+        <span class="mv-badge ${mv.cenas ? 'ok' : ''}">${mv.cenas ? `${mv.cenas} cenas prontas` : 'Sem cenas'}</span>
+        <span style="margin-left:auto;display:flex;gap:4px">
+          <button class="btn xs" onclick="S.editMovel=!S.editMovel;render()">${ico('edit', 11)}${S.editMovel ? 'Fechar' : 'Editar'}</button>
+          ${(mv.gerados || mv.cenas > 0) ? `<button class="btn xs perigo" title="Limpar cenas e cotas" onclick="limparMovel(${mv.pid}, false)">${ico('broom', 11)}</button>` : ''}
+        </span>
       </div>
       ${editForm}`;
   } else if (s.pode_definir){
-    passo1Corpo = `
-      <div class="campo"><span class="sub">Nome do grupo selecionado</span><input id="mvNome" value="${esc(s.nome_sugerido || '')}" placeholder="Ex.: Bar / Adega"></div>
-      <div class="frente">
-        <span id="mvFrenteDes">${desenhoFrente('-y')}</span>
-        <div class="campo">
-          <span class="sub">Lado da frente</span>
-          <select id="mvFrente" onchange="trocarFrente()">${optsFrente('-y')}</select>
+    movelCorpo = `
+      <div style="margin-top:9px;padding-top:9px;border-top:1px solid var(--line)">
+        <div class="campo"><span class="sub">Nome do grupo selecionado</span><input id="mvNome" value="${esc(s.nome_sugerido || '')}" placeholder="Ex.: Bar / Adega"></div>
+        <div class="frente">
+          <span id="mvFrenteDes">${desenhoFrente('-y')}</span>
+          <div class="campo"><span class="sub">Lado da frente</span><select id="mvFrente" onchange="trocarFrente()">${optsFrente('-y')}</select></div>
         </div>
-      </div>
-      <div class="linha">
-        <button class="btn prim" style="flex:1" onclick="definirMovel()">${ico('check', 13)}Definir móvel</button>
-        <button class="btn" onclick="sketchup.definirFrente3d('')" title="Detectar frente clicando no 3D">${ico('click', 13)}No 3D</button>
+        <div class="linha">
+          <button class="btn prim sm" style="flex:1" onclick="definirMovel()">${ico('check', 12)}Definir móvel</button>
+          <button class="btn sm" onclick="sketchup.definirFrente3d('')">${ico('click', 12)}No 3D</button>
+        </div>
       </div>`;
-  } else {
-    passo1Corpo = `
-      <div class="sub" style="margin-bottom:8px">Selecione um móvel acima para editar ou gerar o executivo, ou defina um novo:</div>
-      <button class="btn prim larga" onclick="sketchup.definirFrente3d('')">${ico('click', 13)}Definir novo móvel no 3D</button>`;
   }
 
-  // PASSO 2: MARCAR PEÇAS (NOVO SELETOR INTELIGENTE DE PORTAS!)
+  const cardMovel = `
+    <div class="mv-strip">
+      <div class="moveis-bar">
+        ${moveis.map(m => `
+          <button class="mv-pill ${mv && mv.pid === m.pid ? 'on' : ''}" onclick="sketchup.localizarMovel(${m.pid})">
+            ${m.cenas ? '<span class="dot-ok"></span>' : ''}${esc(m.nome)}
+          </button>`).join('')}
+        <button class="mv-pill add" onclick="sketchup.definirFrente3d('')">${ico('plus', 11)}Novo</button>
+      </div>
+      ${movelCorpo}
+    </div>`;
+
+  // ===== TILES COMPACTOS DE MARCAÇÃO =====
   const classeFn = k => {
     if (modoPincel && S.pincelAtivo === k) return 'pincel-ativo';
     if (!modoPincel && (s.funcoes || []).includes(k)) return 'on';
     return '';
   };
-  const btnFn = (k, rot) => `<button class="fn ${classeFn(k)}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('${k}')">${fnIco(k, 15)}<span>${rot || ROT_FN[k]}</span>${bol(k)}</button>`;
+  const tileFn = (k, rot) => {
+    const cor = FN_BOL[k] ? `rgb(${FN_BOL[k][0]})` : '#63605B';
+    return `<button class="tile ${classeFn(k)}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('${k}')">
+      <span class="t-ico" style="background:${cor}">${fnIco(k, 15)}</span>
+      <span class="t-nm">${rot || ROT_FN[k]}</span>
+    </button>`;
+  };
 
   const blocoPorta = modoPincel ? `
     <button class="fn-hero ${S.pincelAtivo === 'porta_auto' ? 'ativo' : ''}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('porta_auto')">
-      <span class="fh-ico">${fnIco('porta_auto', 19)}</span>
+      <span class="fh-ico">${fnIco('porta_auto', 20)}</span>
       <span style="flex:1;min-width:0">
-        <b>Porta de abrir (lado automático)</b>
-        <small>Aponte na metade esq. ou dir. da porta e clique · preview ao vivo</small>
+        <b>Porta de abrir</b>
+        <small>Aponte na metade esq. ou dir. e clique · cada porta independente</small>
       </span>
-      <span class="bol" style="background:rgb(37,99,235)">P</span>
+      <span class="auto-tag">AUTO</span>
     </button>
-    <div style="display:flex;justify-content:flex-end;margin:-3px 0 6px">
+    <div style="display:flex;justify-content:flex-end;margin:-2px 0 4px">
       <button class="btn xs" style="border:0;background:transparent;color:var(--muted)" onclick="S.mostrarLadosManual=!S.mostrarLadosManual;render()">
-        ${S.mostrarLadosManual ? 'Ocultar lados fixos' : 'Escolher lado fixo (esq/dir) ▾'}
+        ${S.mostrarLadosManual ? 'Ocultar lados fixos' : 'Lado fixo (esq/dir) ▾'}
       </button>
     </div>
-    ${S.mostrarLadosManual ? `<div class="grade" style="margin-bottom:6px">${btnFn('porta_esq','Dobradiça esq.')}${btnFn('porta_dir','Dobradiça dir.')}</div>` : ''}
-  ` : `<div class="grade" style="margin-bottom:6px">${btnFn('porta_esq','Porta dobr. esq.')}${btnFn('porta_dir','Porta dobr. dir.')}</div>`;
+    ${S.mostrarLadosManual ? `<div class="tile-grid" style="margin-bottom:6px">${tileFn('porta_esq','Dobr. esq.')}${tileFn('porta_dir','Dobr. dir.')}</div>` : ''}
+  ` : `<div class="tile-grid" style="margin-bottom:8px">${tileFn('porta_esq','Porta esq.')}${tileFn('porta_dir','Porta dir.')}</div>`;
 
-  // Lista interativa das peças marcadas (ver qual está selecionada, inverter porta, remover marca ou tirar seleção)
+  // ===== LISTA INTERATIVA DE PEÇAS MARCADAS =====
   const tiposMarcados = Object.keys(ROT_FN).concat(['ignorar']).filter(k => (cnt[k] || 0) > 0);
   const listaMarc = mv ? (s.marcadas || []) : [];
   const temAlgumaSel = !!s.tem_selecao || listaMarc.some(x => x.sel);
   const resumoMarcadas = (tiposMarcados.length || temAlgumaSel) ? `
     <div class="marc-head">
-      <span class="tit">Marcadas ${mv ? 'neste móvel' : 'no arquivo'} (${listaMarc.length || marcadasQtd})</span>
-      ${temAlgumaSel ? `<button class="btn xs" onclick="sketchup.limparSelecao()" title="Limpar seleção atual no SketchUp">${ico('x', 11)}Tirar seleção</button>` : ''}
-      ${mv && listaMarc.length ? `<button class="btn xs perigo" onclick="desmarcarTodas()" title="Remover todas as marcações de peças deste móvel">${ico('trash', 11)}Limpar marcas</button>` : ''}
+      <span class="tit">Marcadas (${listaMarc.length || marcadasQtd})</span>
+      ${temAlgumaSel ? `<button class="btn xs" onclick="sketchup.limparSelecao()">${ico('x', 11)}Tirar seleção</button>` : ''}
+      ${mv && listaMarc.length ? `<button class="btn xs perigo" onclick="desmarcarTodas()">${ico('trash', 11)}Limpar</button>` : ''}
     </div>
-    ${tiposMarcados.length ? `
-      <div class="resumo-chips">
-        ${tiposMarcados.map(k => `
-          <button class="r-chip" ${mv ? `onclick="sketchup.selecionarFuncao('${k}')"` : 'disabled'} title="Selecionar todas desta categoria no 3D">
-            ${bol(k)}<span>${k === 'ignorar' ? 'Ignorados' : ROT_FN[k]}</span><span class="qt">${cnt[k]}</span>
-          </button>`).join('')}
-      </div>` : ''}
     ${listaMarc.length ? `
       <div class="lista-marc">
         ${listaMarc.map((it, idx) => {
@@ -1044,42 +1069,40 @@ function telaMarcenaria(){
           return `
             <div class="marc-row ${it.sel ? 'sel' : ''}">
               ${bol(it.f)}
-              <div class="marc-info" onclick="sketchup.selecionarPeca(${it.pid})" title="Clique para destacar/selecionar (ou desselecionar) esta peça no 3D">
+              <div class="marc-info" onclick="sketchup.selecionarPeca(${it.pid})" title="Clique para destacar ou desselecionar no 3D">
                 <b>${esc(rot)}${it.sel ? '<span class="tag-sel">Selecionada</span>' : ''}</b>
                 <small>${esc(detalhe)}</small>
               </div>
               <div class="marc-acoes">
-                <button class="marc-btn" onclick="sketchup.selecionarPeca(${it.pid})" title="${it.sel ? 'Tirar seleção' : 'Ver qual peça é no 3D'}">${ico('target', 11)}${it.sel ? 'Tirar' : 'Ver'}</button>
-                ${ehPorta ? `<button class="marc-btn" onclick="sketchup.inverterPorta(${it.pid})" title="Inverter dobradiça (esq. ↔ dir.)">⇄</button>` : ''}
-                <button class="marc-btn del" onclick="sketchup.desmarcarPeca(${it.pid})" title="Remover marcação desta peça">${ico('x', 11)}</button>
+                <button class="marc-btn" onclick="sketchup.selecionarPeca(${it.pid})">${ico('target', 11)}${it.sel ? 'Tirar' : 'Ver'}</button>
+                ${ehPorta ? `<button class="marc-btn" onclick="sketchup.inverterPorta(${it.pid})" title="Inverter dobradiça esq. ↔ dir.">⇄</button>` : ''}
+                <button class="marc-btn del" onclick="sketchup.desmarcarPeca(${it.pid})" title="Remover marcação">${ico('x', 11)}</button>
               </div>
             </div>`;
         }).join('')}
-      </div>` : ''}` : `<div class="sub" style="margin-top:9px;text-align:center">Nenhuma peça marcada ainda — escolha um botão acima e clique direto no 3D.</div>`;
+      </div>` : (tiposMarcados.length ? `
+      <div class="resumo-chips">
+        ${tiposMarcados.map(k => `<button class="r-chip" ${mv ? `onclick="sketchup.selecionarFuncao('${k}')"` : 'disabled'}>${bol(k)}<span>${k === 'ignorar' ? 'Ignorados' : ROT_FN[k]}</span><span class="qt">${cnt[k]}</span></button>`).join('')}
+      </div>` : '')}` : '';
 
-  // Controles compactos das etiquetas 3D (Bolinhas)
+  // ===== BARRA SLIM DE ETIQUETAS 3D =====
   const b = Object.assign({ligado:true, nomes:true, sem_marca:false, so_selecionado:false}, S.bolinhas || {});
+  const pillBol = (k, t) => `<label class="bol-pill ${b[k] ? 'on' : ''}"><input type="checkbox" ${b[k] ? 'checked' : ''} onchange="mudarBolinhas('${k}', this.checked)">${t}</label>`;
   const bolinhasHtml = S.bolinhasOk === false ? '' : `
-    <div class="bol-box">
+    <div class="bol-bar">
       <label class="chave">
         <input type="checkbox" ${b.ligado ? 'checked' : ''} onchange="mudarBolinhas('ligado', this.checked)">
         <span class="trilho2"></span>
-        <span><b style="font-size:11.5px">Etiquetas no 3D</b><small class="sub" style="display:block">Exibe só as peças marcadas (leve e sem poluição)</small></span>
+        <b style="font-size:11px">Etiquetas 3D</b>
       </label>
-      ${b.ligado ? `
-        <div class="subops">
-          <label><input type="checkbox" ${b.nomes ? 'checked' : ''} onchange="mudarBolinhas('nomes', this.checked)">Nomes</label>
-          <label><input type="checkbox" ${b.so_selecionado ? 'checked' : ''} onchange="mudarBolinhas('so_selecionado', this.checked)">Só móvel ativo</label>
-          <label title="Mostra bolinhas cinzas em peças ainda não marcadas (pula plantas e decoração)"><input type="checkbox" ${b.sem_marca ? 'checked' : ''} onchange="mudarBolinhas('sem_marca', this.checked)">Não marcadas</label>
-        </div>` : ''}
+      ${b.ligado ? `<div class="bol-pills">${pillBol('nomes','Nomes')}${pillBol('so_selecionado','Só ativo')}${pillBol('sem_marca','Não marcadas')}</div>` : ''}
     </div>`;
 
-  // PASSO 3: MATERIAIS E GERAR
+  // ===== MATERIAIS E GERAR =====
   let matsHtml = '';
   if (S.mats){
     matsHtml = S.mats.length
-      ? `<div class="sub" style="margin-top:8px">Renomeie ou desmarque o que não deve ir para as legendas:</div>`
-        + S.mats.map((m,i) => `
+      ? S.mats.map((m,i) => `
           <div class="mat ${m.ativo === false ? 'off' : ''}" id="matRow${i}">
             <input type="checkbox" data-mat-on="${i}" ${m.ativo !== false ? 'checked' : ''} onchange="document.getElementById('matRow${i}').classList.toggle('off', !this.checked)">
             <span class="sw" style="background:rgb(${m.cor.join(',')})"></span>
@@ -1091,82 +1114,57 @@ function telaMarcenaria(){
         + `<button class="btn sm" style="margin-top:8px" onclick="salvarMateriais()">${ico('save', 12)}Salvar materiais</button>`
       : '<div class="sub" style="margin-top:6px">Nenhum material encontrado nas peças marcadas.</div>';
   }
-
   const optChip = (k, t) => `<label class="opt-chip ${S.ger[k] ? 'on' : ''}"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked;render()">${S.ger[k] ? ico('check', 11, 2.5) : ''}${t}</label>`;
 
   return `
-    ${barraMoveis}
+    ${cardMovel}
 
-    <div class="passo-card ${mv ? 'feito' : 'ativo'}">
-      <div class="passo-topo">
-        <span class="passo-num">${mv ? ico('check', 12, 3) : '1'}</span>
-        <div class="passo-tit"><b>Móvel selecionado</b><span>Grupo do móvel e direção da frente</span></div>
+    <div class="card">
+      <div class="card-head">
+        <h4>Marcar peças no 3D</h4>
+        <div class="seg-inline">
+          <button class="${modoPincel ? 'on' : ''}" onclick="setModoMarcar('pincel')">Pincel</button>
+          <button class="${!modoPincel ? 'on' : ''}" onclick="setModoMarcar('selecao')">Seleção (${s.n || 0})</button>
+        </div>
       </div>
-      <div class="passo-corpo">${passo1Corpo}</div>
+
+      ${blocoPorta}
+
+      <div class="grupo-lbl"><span>Aberturas</span></div>
+      <div class="tile-grid">
+        ${tileFn('basculante')}${tileFn('correr')}${tileFn('gaveta')}${tileFn('gavetao')}
+      </div>
+
+      <div class="grupo-lbl"><span>Estrutura</span></div>
+      <div class="tile-grid">
+        ${tileFn('caixaria')}${tileFn('prateleira')}${tileFn('painel','Painel')}${tileFn('tamponamento','Tamp.')}${tileFn('fundo')}
+      </div>
+
+      <div class="util-row">
+        <button class="util-btn warn ${classeFn('ignorar')}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('ignorar')" title="1 clique ignora decoração/planta/adega inteira">${fnIco('ignorar', 14)}Ignorar bloco</button>
+        <button class="util-btn ${classeFn('limpar')}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('limpar')">${fnIco('limpar', 14)}Limpar marca</button>
+      </div>
+
+      ${resumoMarcadas}
+      ${bolinhasHtml}
     </div>
 
-    <div class="passo-card ${mv ? (marcadasQtd ? 'feito' : 'ativo') : ''}">
-      <div class="passo-topo">
-        <span class="passo-num">${marcadasQtd ? ico('check', 12, 3) : '2'}</span>
-        <div class="passo-tit"><b>Marcar portas e peças</b><span>Clique direto no 3D — botão direito abre menu rápido</span></div>
+    <div class="card">
+      <div class="card-head">
+        <h4>Gerar Executivo</h4>
+        <button class="btn xs" ${mv ? '' : 'disabled'} onclick="sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas}))">${ico('refresh', 11)}Materiais</button>
       </div>
-      <div class="passo-corpo">
-        <div class="seg">
-          <button class="${modoPincel ? 'on' : ''}" onclick="setModoMarcar('pincel')">${ico('click', 12)}Pincel 3D direto</button>
-          <button class="${!modoPincel ? 'on' : ''}" onclick="setModoMarcar('selecao')">${ico('target', 12)}Por seleção (${s.n || 0})</button>
-        </div>
-
-        ${blocoPorta}
-
-        <div class="grupo-lbl"><span>Aberturas e frentes</span></div>
-        <div class="grade">
-          ${btnFn('basculante')}${btnFn('correr')}
-          ${btnFn('gaveta')}${btnFn('gavetao')}
-        </div>
-
-        <div class="grupo-lbl"><span>Estrutura e acabamentos</span></div>
-        <div class="grade">
-          ${btnFn('caixaria')}${btnFn('prateleira')}
-          ${btnFn('painel')}${btnFn('tamponamento')}
-          ${btnFn('fundo')}
-        </div>
-
-        <div class="grupo-lbl"><span>Decoração e limpeza</span></div>
-        <div class="grade">
-          <button class="fn ignorar ${classeFn('ignorar')}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('ignorar')" title="1 clique ignora o bloco inteiro (planta, adega, TV, taças)">${fnIco('ignorar', 15)}<span>Ignorar bloco</span></button>
-          <button class="fn limpar ${classeFn('limpar')}" ${podeMarcar ? '' : 'disabled'} onclick="clicarFuncao('limpar')">${fnIco('limpar', 15)}<span>Limpar marca</span></button>
-        </div>
-
-        ${resumoMarcadas}
-        ${bolinhasHtml}
+      ${matsHtml ? `<div style="margin-bottom:10px">${matsHtml}</div>` : ''}
+      <div class="opt-chips">
+        ${optChip('cenas', 'Cenas')}
+        ${optChip('cotas', 'Cotas')}
+        ${optChip('simbologia', 'Simbologia')}
+        ${optChip('legendas', 'Legendas')}
+        ${optChip('so_marcadas', 'Só marcadas')}
       </div>
-    </div>
-
-    <div class="passo-card ${mv && marcadasQtd ? 'ativo' : ''}">
-      <div class="passo-topo">
-        <span class="passo-num">3</span>
-        <div class="passo-tit"><b>Materiais e Gerar Executivo</b><span>Cenas, cotas, simbologia e legendas</span></div>
-      </div>
-      <div class="passo-corpo">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-          <button class="btn sm" ${mv ? '' : 'disabled'} onclick="sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas}))">${ico('refresh', 12)}Ler materiais</button>
-          <span class="sub">Opcional: ajuste nomes de MDF/vidro</span>
-        </div>
-        ${matsHtml}
-
-        <div class="grupo-lbl" style="margin-top:10px"><span>Incluir na geração</span></div>
-        <div class="opt-chips">
-          ${optChip('cenas', 'Cenas')}
-          ${optChip('cotas', 'Cotas')}
-          ${optChip('simbologia', 'Simbologia')}
-          ${optChip('legendas', 'Legendas')}
-          ${optChip('so_marcadas', 'Legendas só marcadas')}
-        </div>
-
-        <button class="btn prim larga" ${mv ? '' : 'disabled'} onclick="sketchup.gerar(JSON.stringify(S.ger))">
-          ${ico('check', 14)}Gerar Executivo${mv ? ` · ${esc(mv.nome)}` : ''}
-        </button>
-      </div>
+      <button class="btn prim larga" ${mv ? '' : 'disabled'} onclick="sketchup.gerar(JSON.stringify(S.ger))">
+        ${ico('check', 14)}Gerar Executivo${mv ? ` · ${esc(mv.nome)}` : ''}
+      </button>
     </div>`;
 }
 

@@ -343,7 +343,7 @@ module MAVIC
           lista = Marcenaria.lista_materiais(Marcenaria.movel_da_selecao, so_marcadas: so_marcadas)
           if lista
             enviar('receberMateriais', lista)
-          else
+          elsif !opts['auto']
             UI.messagebox('Selecione o móvel ou entre nele para ler os materiais.')
           end
         end

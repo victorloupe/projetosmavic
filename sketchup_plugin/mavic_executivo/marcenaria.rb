@@ -233,6 +233,85 @@ module MAVIC
         Geom::Transformation.axes(ORIGIN, r, f, Z_AXIS)
       end
 
+      # ---------------- orientação própria de cada frente ----------------
+      # Móvel em L/U: portas e gavetas do outro lado não olham para a "frente" do móvel.
+      # Devolve a normal para fora (horizontal) da peça, no mesmo espaço de t; nil = usa a frente do móvel.
+      def self.normal_frente(e, t, q)
+        v = e.get_attribute(DICT_PECA, 'normal')
+        up = Z_AXIS.transform(q)
+        up.normalize! if up.length > 0
+        if v.is_a?(Array) && v.size == 3
+          n = Geom::Vector3d.new(*v.map(&:to_f)).transform(t)
+          n = n - escalar(up, n % up)
+          return n.normalize if n.length > 1.0e-6
+        end
+        bb = caixa(e, q.inverse * t)
+        return nil if bb.empty?
+        # só gira quando a peça está "de lado" (fina no eixo X do móvel)
+        return nil unless bb.width.to_f < bb.height.to_f * 0.5
+        rw = X_AXIS.transform(q)
+        rw.normalize!
+        centro = bb.center.transform(q)
+        meia = bb.width.to_f / 2.0 + 1.mm.to_f
+        d_pos = distancia_livre(centro.offset(rw, meia), rw, e)
+        d_neg = distancia_livre(centro.offset(rw.reverse, meia), rw.reverse, e)
+        d_pos >= d_neg ? rw : rw.reverse
+      rescue StandardError
+        nil
+      end
+
+      # Distância até o próximo obstáculo real (pula a própria peça e os desenhos gerados do MAVIC)
+      def self.distancia_livre(pt, dir, peca)
+        total = 0.0
+        p0 = pt
+        6.times do
+          r = model.raytest([p0, dir], true) rescue nil
+          return Float::INFINITY unless r
+          hit, caminho = r
+          d = p0.distance(hit).to_f
+          if (caminho || []).any? { |x| x == peca || (inst?(x) && gerado?(x)) } || d < 0.5.mm.to_f
+            total += d + 1.mm.to_f
+            p0 = hit.offset(dir, 1.mm.to_f)
+            next
+          end
+          return total + d
+        end
+        Float::INFINITY
+      end
+
+      # Quadro (como quadro(frente)) da própria peça: X = largura, Y = para dentro, Z = altura.
+      def self.quadro_peca(e, t, q)
+        quadro_por_normal(q, normal_frente(e, t, q))
+      end
+
+      def self.quadro_por_normal(q, n)
+        return q unless n
+        up = Z_AXIS.transform(q)
+        up.normalize!
+        f = n.reverse
+        r = f * up
+        return q if r.length < 1.0e-6
+        r.normalize!
+        Geom::Transformation.axes(ORIGIN.transform(q), r, f, up)
+      rescue StandardError
+        q
+      end
+
+      # Grava na peça para onde ela olha (no sistema da própria peça), a partir do lado que a câmera vê.
+      def self.gravar_normal_frente(e, t, q, cam_dir)
+        bb = caixa(e, q.inverse * t)
+        return if bb.empty?
+        eixo = bb.width.to_f < bb.height.to_f ? X_AXIS.transform(q) : Y_AXIS.transform(q)
+        eixo.normalize!
+        n = (eixo % cam_dir) > 0 ? eixo.reverse : eixo
+        nl = n.transform(t.inverse)
+        return if nl.length < 1.0e-9
+        nl.normalize!
+        e.set_attribute(DICT_PECA, 'normal', [nl.x.to_f.round(5), nl.y.to_f.round(5), nl.z.to_f.round(5)])
+      rescue StandardError
+        nil
+      end
+
       def self.gerado?(e)
         e.get_attribute(DICT_GER, 'tipo') ? true : false
       end
@@ -487,6 +566,27 @@ module MAVIC
         end
       end
 
+      # Nome da textura (arquivo da imagem), limpo: "MDF_Freijo-Natural_01.jpg" -> "MDF Freijo Natural 01".
+      # Nomes genéricos de imagem (ex.: "image", "textura", só números) não servem e voltam nil.
+      def self.nome_textura(mat)
+        tex = mat.respond_to?(:texture) ? mat.texture : nil
+        return nil unless tex && tex.respond_to?(:filename)
+        base = File.basename(tex.filename.to_s.tr('\\', '/'), '.*')
+        base = base.tr('_-', '  ').gsub(/\s+/, ' ').strip
+        return nil if base.empty? || base =~ /\A[\d\s]+\z/ || base =~ /\A(image|imagem|img|texture|textura|tex|material|mat)\s*\d*\z/i
+        base
+      rescue StandardError
+        nil
+      end
+
+      # Descrição padrão do material: nome da textura, se houver; senão o nome do material.
+      # O que o usuário digitar no painel tem prioridade (fica salvo no modelo).
+      def self.desc_material(mat, cfg = materiais_cfg)
+        salvo = cfg[mat.name].to_s.strip
+        return salvo unless salvo.empty?
+        nome_textura(mat) || mat.display_name.to_s
+      end
+
       def self.lista_materiais(movel = movel_da_selecao, so_marcadas: true)
         return nil unless movel
         cfg = materiais_cfg
@@ -498,7 +598,8 @@ module MAVIC
           item = mats[mat.name] ||= {
             'nome'     => mat.name,
             'exibicao' => mat.display_name,
-            'desc'     => cfg[mat.name] || mat.display_name,
+            'desc'     => desc_material(mat, cfg),
+            'textura'  => nome_textura(mat).to_s,
             'cor'      => [mat.color.red, mat.color.green, mat.color.blue],
             'esps'     => [],
             'qtd'      => 0,
@@ -918,7 +1019,7 @@ module MAVIC
           mat = material_de(x['e'])
           next unless mat
           next if ocultos.include?(mat.name)
-          desc = (cfg[mat.name] || mat.display_name).to_s.strip
+          desc = desc_material(mat, cfg).to_s.strip
           next if desc.empty?
           grupo = x['f'] && FUNCOES[x['f']] ? FUNCOES[x['f']]['grupo'] : 'Caixaria'
           esp = espessura(x['e'], x['bb'])

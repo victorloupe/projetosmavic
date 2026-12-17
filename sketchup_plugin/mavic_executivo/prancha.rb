@@ -653,8 +653,7 @@ module MAVIC
           mat = Marcenaria.material_de(x['e'])
           next unless mat
           next if ocultos.include?(mat.name)
-          desc = cfgm[mat.name].to_s.strip
-          desc = mat.display_name if desc.empty?
+          desc = Marcenaria.desc_material(mat, cfgm).to_s.strip
           next if desc.empty?
           grupo = x['f'] && Marcenaria::FUNCOES[x['f']] ? Marcenaria::FUNCOES[x['f']]['grupo'] : 'Caixaria'
           esp = Marcenaria.espessura(x['e'], x['bb'])
@@ -1554,7 +1553,8 @@ module MAVIC
               'titulo' => 'Planta geral', 'cabecalho' => 'EXECUTIVO DE MARCENARIA', 'escala_txt' => "1:#{sg}",
               'secoes' => [{ 'nome' => 'IDENTIFICAÇÃO DOS MÓVEIS', 'y' => 0.0 }], 'separadores' => [],
               'lista' => nomes.each_with_index.map { |n, i| "M#{i + 1} - #{n}" },
-              'vistas' => [{ 'x' => 0, 'y' => TT, 'w' => (eg[0] + 400) / sg + 20, 'h' => (eg[1] + 400) / sg + 20,
+              # planta geral ocupa a folha inteira (a escala já é a maior que cabe; o desenho fica centrado)
+              'vistas' => [{ 'x' => 0, 'y' => TT, 'w' => aw.round(1), 'h' => (ah - TT - TITULO).round(1),
                              'num' => '01', 'nome' => 'PLANTA GERAL',
                              'cena' => "#{ambiente} - Planta geral", 'escala' => sg }]
             }

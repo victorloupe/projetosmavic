@@ -236,6 +236,16 @@ module MAVIC
         @q_mv = @tr_movel * Marcenaria.quadro(frente)
         @qi_mv = @q_mv.inverse
         @bb_loc = Marcenaria.caixa(@peca, @qi_mv * @tr)
+        # peça "de lado" (móvel em L): a prévia e a dobradiça usam o lado que a câmera está vendo
+        if !@bb_loc.empty? && @bb_loc.width.to_f < @bb_loc.height.to_f * 0.5
+          rw = X_AXIS.transform(@q_mv)
+          rw.normalize!
+          cam_dir = Sketchup.active_model.active_view.camera.direction
+          n = (rw % cam_dir) > 0 ? rw.reverse : rw
+          @q_mv = Marcenaria.quadro_por_normal(@q_mv, n)
+          @qi_mv = @q_mv.inverse
+          @bb_loc = Marcenaria.caixa(@peca, @qi_mv * @tr)
+        end
         unless @bb_loc.empty?
           l = (@bb_loc.width.to_f * 2.54).round
           a = (@bb_loc.depth.to_f * 2.54).round
@@ -362,6 +372,11 @@ module MAVIC
           peca.set_attribute(Marcenaria::DICT_PECA, 'funcao', fn)
           if Marcenaria::FUNCOES[fn]['frente']
             peca.layer = tf
+            # guarda para onde a frente olha (o lado que você está vendo ao marcar)
+            if @tr && @tr_movel && view
+              frente = (@movel_hit && @movel_hit.valid? ? @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') : nil) || '-y'
+              Marcenaria.gravar_normal_frente(peca, @tr, @tr_movel * Marcenaria.quadro(frente), view.camera.direction)
+            end
           elsif Marcenaria.fora_do_executivo?(fn)
             peca.layer = ti
           elsif peca.layer == tf || peca.layer == ti

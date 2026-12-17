@@ -903,7 +903,7 @@ function render(){
   atualizarTopo();
   const c = document.getElementById('conteudo');
   if (S.aba === 'ajustes') c.innerHTML = telaAjustes();
-  else if (S.aba === 'marcenaria') c.innerHTML = telaMarcenaria();
+  else if (S.aba === 'marcenaria'){ c.innerHTML = telaMarcenaria(); autoMateriais(); }
   else if (S.aba === 'caderno') c.innerHTML = telaCaderno();
   else c.innerHTML = telaPontos(S.aba);
   const b = document.getElementById('busca');
@@ -948,7 +948,7 @@ const bol = k => k && FN_BOL[k] ? `<span class="bol" style="background:rgb(${FN_
 function receberSelecao(s){
   const mudouMovel = (S.selecao.movel && S.selecao.movel.pid) !== (s.movel && s.movel.pid);
   S.selecao = s;
-  if (mudouMovel){ S.mats = null; S.editMovel = false; }
+  if (mudouMovel){ S.mats = null; S.matsPedido = null; S.editMovel = false; }
   renderAbas();
   if (S.aba === 'marcenaria') render();
   else if (S.aba === 'caderno') atualizarAlvoCaderno();
@@ -958,6 +958,18 @@ function receberSelecao(s){
   }
 }
 function receberMateriais(l){ S.mats = l; if (S.aba === 'marcenaria') render(); }
+// Lê os materiais sozinho ao abrir/trocar de móvel (descrição já vem com o nome da textura, editável)
+function autoMateriais(){
+  const mv = (S.selecao || {}).movel;
+  if (!mv || S.mats || S.matsPedido === mv.pid) return;
+  S.matsPedido = mv.pid;
+  setTimeout(() => sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas, auto: true})), 0);
+}
+// Ao gerar, grava o que foi digitado nos materiais sem precisar clicar em "Salvar materiais"
+function gerarExecutivo(){
+  if (S.mats && document.querySelector('input[data-mat]')) salvarMateriais(true);
+  sketchup.gerar(JSON.stringify(S.ger));
+}
 
 function setModoMarcar(modo){
   S.modoMarcar = modo;
@@ -1216,7 +1228,7 @@ function telaMarcenaria(){
             <input type="checkbox" data-mat-on="${i}" ${m.ativo !== false ? 'checked' : ''} onchange="document.getElementById('matRow${i}').classList.toggle('off', !this.checked)">
             <span class="sw" style="background:rgb(${m.cor.join(',')})"></span>
             <div class="campo">
-              <span class="sub">${esc(m.exibicao)}${m.esps.length ? ' · ' + m.esps.join('/') + 'mm' : ''} (${m.qtd})</span>
+              <span class="sub">${esc(m.exibicao)}${m.textura && m.textura !== m.exibicao ? ' · textura: ' + esc(m.textura) : ''}${m.esps.length ? ' · ' + m.esps.join('/') + 'mm' : ''} (${m.qtd})</span>
               <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Freijó 18mm">
             </div>
           </div>`).join('')
@@ -1277,7 +1289,7 @@ function telaMarcenaria(){
         ${optChip('legendas', 'Legendas')}
         ${optChip('so_marcadas', 'Só marcadas')}
       </div>
-      <button class="btn prim larga" ${mv ? '' : 'disabled'} onclick="sketchup.gerar(JSON.stringify(S.ger))">
+      <button class="btn prim larga" ${mv ? '' : 'disabled'} onclick="gerarExecutivo()">
         ${ico('check', 14)}Gerar Executivo${mv ? ` · ${esc(mv.nome)}` : ''}
       </button>
     </div>`;
@@ -1325,7 +1337,7 @@ function configMovel(){
   S.editMovel = false;
   toast('Móvel e cortes atualizados!');
 }
-function salvarMateriais(){
+function salvarMateriais(silencioso){
   const desc = {}, ocultos = [];
   document.querySelectorAll('input[data-mat]').forEach(inp => {
     const i = +inp.dataset.mat, m = S.mats[i];
@@ -1336,7 +1348,7 @@ function salvarMateriais(){
     if (!m.ativo) ocultos.push(m.nome);
   });
   sketchup.salvarMateriais(JSON.stringify({desc, ocultos}));
-  toast('Materiais salvos!');
+  if (!silencioso) toast('Materiais salvos!');
 }
 
 // ================= ELÉTRICA / HIDRÁULICA (CATÁLOGO + INSERIDOS) =================

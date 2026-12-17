@@ -143,7 +143,10 @@ module MAVIC
           if f.nil?
             next if sem_marca_n >= MAX_SEM_MARCA
           end
-          bb = Marcenaria.caixa(e, qi * t)
+          eh_frente = f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente']
+          # cada porta/gaveta usa a própria orientação (móvel em L: o lado de lá também ganha o triângulo)
+          qp = eh_frente ? Marcenaria.quadro_peca(e, t, q) : q
+          bb = Marcenaria.caixa(e, qp.equal?(q) ? qi * t : qp.inverse * t)
           if f.nil?
             next if bb.diagonal.to_f < 100.mm.to_f
             sem_marca_n += 1
@@ -154,8 +157,7 @@ module MAVIC
           xm = (x0 + x1) / 2.0
           zm = (z0 + z1) / 2.0
           ym = (bb.min.y + bb.max.y) / 2.0
-          w = ->(x, y, z) { Geom::Point3d.new(x, y, z).transform(q) }
-          eh_frente = f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente']
+          w = ->(x, y, z) { Geom::Point3d.new(x, y, z).transform(qp) }
           item = {
             e: e,
             f: f,
@@ -231,7 +233,10 @@ module MAVIC
             fn = e.get_attribute(Marcenaria::DICT_PECA, 'funcao')
             if fn
               bb = Marcenaria.caixa(e, inv * t)
-              l = (bb.width.to_f * 2.54).round
+              larg = bb.width.to_f
+              # frente "de lado" (móvel em L): a largura real está no outro eixo
+              larg = bb.height.to_f if Marcenaria::FUNCOES[fn] && Marcenaria::FUNCOES[fn]['frente'] && larg < bb.height.to_f * 0.5
+              l = (larg * 2.54).round
               a = (bb.depth.to_f * 2.54).round
               nm = e.name.to_s.strip
               nm = '' if nm =~ /\AGroup#\d+\z/i
@@ -526,7 +531,7 @@ module MAVIC
                 t1 = view.screen_coords(it[:tri][1])
                 t2 = view.screen_coords(it[:tri][2])
                 view.line_stipple = '-'
-                view.line_width = selecionada ? 2.5 : 1.6
+                view.line_width = 2.5
                 view.drawing_color = cor
                 view.draw2d(GL_LINES, [t0, t1, t2, t1])
               end
@@ -534,7 +539,7 @@ module MAVIC
                 a = view.screen_coords(it[:borda][0])
                 b = view.screen_coords(it[:borda][1])
                 view.line_stipple = ''
-                view.line_width = selecionada ? 6 : 4.5
+                view.line_width = 6
                 view.drawing_color = cor
                 view.draw2d(GL_LINES, [a, b])
               end

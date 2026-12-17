@@ -942,11 +942,11 @@ module MAVIC
             cam = Sketchup::Camera.new(olho, cw, cima)
             if persp
               cam.perspective = true
-              cam.fov = 30
+              cam.fov = 28
             else
               cam.perspective = false
-              margem = 0.85.m.to_f
-              cam.height = [ext_v + margem, (ext_h + margem) / asp].max * 1.08
+              margem = [0.22.m.to_f, [ext_h, ext_v].max * 0.08].min
+              cam.height = [ext_v + margem, (ext_h + margem) / asp].max * 1.04
             end
             view.camera = cam
             n = "#{nome} - #{titulo}"
@@ -968,10 +968,10 @@ module MAVIC
           dir = escalar(fw, -1.0) + escalar(rw, 0.75) + escalar(up, 0.55)
           dir.normalize!
           raio = geral.diagonal.to_f / 2.0
-          dist = raio / Math.tan((30 / 2.0) * Math::PI / 180.0) * 1.05
+          dist = raio / Math.tan((28 / 2.0) * Math::PI / 180.0) * 0.88
           cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], false, true)
-          # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut (enquadramento mais próximo)
-          dist_cad = raio / Math.tan((30 / 2.0) * Math::PI / 180.0) * 0.90
+          # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut (enquadramento bem próximo)
+          dist_cad = raio / Math.tan((28 / 2.0) * Math::PI / 180.0) * 0.72
           cena.call('Perspectiva caderno', cw + escalar(dir, dist_cad), up, 0, 0, [], false, true)
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }

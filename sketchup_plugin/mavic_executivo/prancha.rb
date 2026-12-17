@@ -820,9 +820,9 @@ module MAVIC
         nx = vnx / nlen
         ny = vny / nlen
 
-        off_mm = nivel == 1 ? 6.8 : 13.4
-        gap_mm = 1.8
-        pass_mm = 1.4
+        off_mm = nivel == 1 ? 6.0 : 11.8
+        gap_mm = 1.6
+        pass_mm = 1.3
         eh_horiz = ny.abs >= nx.abs
 
         if eh_horiz
@@ -1089,7 +1089,7 @@ module MAVIC
       # ---------- tamanhos e empacotamento ----------
       def self.vistas(ext, s)
         larg, prof, alt = ext
-        mc = 17.5 # folga fixa em mm no papel para as cotas vetoriais nativas (nivel 1 = 6.8mm, nivel 2 = 13.4mm)
+        mc = 14.0 # folga enxuta no papel para cotas vetoriais (nivel 1 = 6mm, nivel 2 = 11.8mm) — permite escalas maiores!
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
         tam = {
@@ -1565,16 +1565,20 @@ module MAVIC
             po['ShowTransition'] = false
             po['TransitionTime'] = 0
           end
-          asp = view.vpheight.to_f / [view.vpwidth, 1].max
-          w_px = 400
-          h_px = (w_px * asp).round
-          h_px = 180 if h_px < 180
-          h_px = 400 if h_px > 400
+          # Mapeia cada cena para a proporção real da caixa na folha (evita corte lateral minúsculo!)
+          vista_por_cena = {}
+          plano['folhas'].each do |f|
+            (f['vistas'] || []).each { |v| vista_por_cena[v['cena']] ||= v }
+          end
+          tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_INTERNA]
+                       .map { |tn| m.layers[tn] }.compact
 
           existentes.each_with_index do |nome, idx|
             pg = m.pages[nome]
             next unless pg && pg.valid?
             m.pages.selected_page = pg
+            # Oculta cotas 3D do SketchUp na prévia (o LayOut desenha as cotas vetoriais limpas)
+            tags_cot.each { |t| t.visible = false if t.valid? }
             # Força fundo branco puro, sem eixos e sem linhas guias em cada cena antes de capturar
             Marcenaria.ro_set(ro, 'BackgroundColor', branco)
             Marcenaria.ro_set(ro, 'SkyColor', branco)
@@ -1585,9 +1589,34 @@ module MAVIC
             Marcenaria.ro_set(ro, 'DisplayFog', false)
             Marcenaria.ro_set(ro, 'DisplaySketchAxes', false)
             Marcenaria.ro_set(ro, 'HideConstructionGeometry', true)
+
+            # Aproxima o enquadramento para preencher bem a caixa da prévia
+            vinfo = vista_por_cena[nome]
+            bw = vinfo ? (vinfo['persp'] ? [vinfo['w'].to_f - CHAMADA - 3.0, 40.0].max : vinfo['w'].to_f) : 120.0
+            bh = vinfo ? [vinfo['h'].to_f, 40.0].max : 90.0
+            box_asp = bw / bh
+            if box_asp >= 1.0
+              w_px = 460
+              h_px = [(w_px / box_asp).round, 160].max
+            else
+              h_px = 460
+              w_px = [(h_px * box_asp).round, 150].max
+            end
+
+            begin
+              view.zoom_extents
+              cam_z = view.camera
+              if !cam_z.perspective?
+                cam_z.height = cam_z.height * 1.12
+                view.camera = cam_z
+              end
+            rescue StandardError
+              nil
+            end
+
             view.refresh if view.respond_to?(:refresh)
             tmp = File.join(Sketchup.temp_dir, "mavic_thumb_#{idx}_#{Time.now.to_i}.jpg")
-            ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.80)
+            ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.82)
             if ok && File.exist?(tmp)
               thumbs[nome] = 'data:image/jpeg;base64,' + Base64.strict_encode64(File.binread(tmp))
             end

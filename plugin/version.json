@@ -1,8 +1,8 @@
 {
-    "version":  "0.19.1",
+    "version":  "0.20.0",
     "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "4e13b938d84a1ff1061dd7ed0512f7c86d0b176a901cfd916a5a0012864e9f67",
-    "changelog":  "Correcao de erro ao gerar executivo (RenderingOptions#key? no SketchUp 2024) e garantia de fundo branco e linhas guias ocultas nas cenas.",
+    "sha256":  "55e4594df3dbdb5275e69d0c0dc8ddabba5253a42ecdbf9fb653dace679ef37b",
+    "changelog":  "Enquadramento muito mais proximo nas cenas e miniaturas da previa (proporcionais a cada caixa e sem cotas 3D vermelhas), margens mais enxutas para escalas maiores na prancha, e interface completa repaginada em todas as abas (Caderno, Eletrica, Hidraulica e Ajustes).",
     "mandatory":  false,
     "published_at":  "2026-12-16"
 }

@@ -550,6 +550,29 @@
     background:var(--surface2);border:1px solid var(--line);
     border-radius:9px;padding:8px 10px;margin-top:8px;line-height:1.45;
   }
+  .corte-box{
+    margin-top:8px;padding:9px 10px;border-radius:10px;
+    background:var(--surface2);border:1px solid var(--line);
+  }
+  .corte-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .corte-tag{
+    font-size:10px;font-weight:800;letter-spacing:.4px;padding:2px 6px;border-radius:6px;
+    background:rgba(186,68,40,.14);color:#B23B1F;
+  }
+  .corte-tag.bb{background:rgba(26,125,148,.14);color:#166A7D}
+  [data-theme="dark"] .corte-tag{background:rgba(220,104,76,.22);color:#F3A08C}
+  [data-theme="dark"] .corte-tag.bb{background:rgba(56,178,204,.22);color:#8AD8E8}
+  .corte-pct{font-size:11px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+  .corte-pills{display:flex;gap:4px;margin-bottom:6px}
+  .corte-pill{
+    flex:1;padding:4px 0;font-size:10.5px;font-weight:600;border-radius:7px;
+    border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;transition:all .14s;
+  }
+  .corte-pill:hover{border-color:var(--line2);color:var(--txt)}
+  .corte-pill.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2)}
+  .corte-range{width:100%;accent-color:var(--accent);cursor:pointer;margin:2px 0 4px}
+  .mv-badge.btn-badge{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--txt)}
+  .mv-badge.btn-badge:hover{border-color:var(--accent);color:var(--accent-2)}
   .dica-box svg{color:var(--accent);margin-top:1px}
   .status-pill{
     display:inline-flex;align-items:center;gap:5px;
@@ -822,6 +845,9 @@ function ferramenta(nome){
   if (String(nome).startsWith('Marcando:')){
     document.getElementById('bannerTxt').textContent = nome;
     dicas.innerHTML = 'Aponte e clique na peça · <kbd>Ctrl</kbd> ou <kbd>←→</kbd> inverte dobradiça · <kbd>Tab</kbd> ajusta grupo · <kbd>Botão dir.</kbd> menu';
+  } else if (String(nome).startsWith('Posicionando CORTE')){
+    document.getElementById('bannerTxt').textContent = nome;
+    dicas.innerHTML = 'Clique onde o corte deve passar no móvel · <kbd>Ctrl</kbd> ou <kbd>←→</kbd> inverte lado · <kbd>Esc</kbd> cancela';
   } else if (String(nome).startsWith('Clique na face')){
     document.getElementById('bannerTxt').textContent = 'Definir frente do móvel';
     dicas.innerHTML = 'Clique direto na face frontal do móvel no 3D · <kbd>Esc</kbd> cancela';
@@ -1003,6 +1029,12 @@ function telaMarcenaria(){
   // ===== BARRA UNIFICADA DO MÓVEL =====
   let movelCorpo = '';
   if (mv){
+    const pctA = Math.round(((mv.corte_pos != null ? mv.corte_pos : 0.5)) * 100);
+    const pctB = Math.round(((mv.corte_b_pos != null ? mv.corte_b_pos : 0.75)) * 100);
+    const temB = !!mv.corte_b;
+    const pillCorte = (idR, idL, val, lbl, cur) =>
+      `<button type="button" class="corte-pill ${Math.abs(cur - val) <= 3 ? 'on' : ''}" onclick="setCortePreset('${idR}','${idL}',${val},this)">${lbl}</button>`;
+
     const editForm = S.editMovel ? `
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
         <div class="campo"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(mv.nome)}"></div>
@@ -1014,8 +1046,41 @@ function telaMarcenaria(){
             <button class="btn xs" style="margin-top:4px;align-self:flex-start" onclick="sketchup.definirFrente3d('${mv.pid}')">${ico('click', 11)}Redetectar no 3D</button>
           </div>
         </div>
-        <label class="chk" style="margin-top:4px"><input type="checkbox" id="mvInv" ${mv.inverter ? 'checked' : ''}><span>Inverter lado do corte lateral</span></label>
-        <div class="linha">
+
+        <div class="corte-box">
+          <div class="corte-head">
+            <span class="corte-tag">CORTE AA</span>
+            <span class="corte-pct" id="lblCorteA">${pctA}%</span>
+            <button class="btn xs" style="margin-left:auto" onclick="sketchup.posicionarCorte3d(JSON.stringify({pid:'${mv.pid}',qual:'a'}))">${ico('click', 11)}Clicar no 3D</button>
+          </div>
+          <div class="corte-pills">
+            ${pillCorte('mvCortePos','lblCorteA',25,'Esq. 25%',pctA)}
+            ${pillCorte('mvCortePos','lblCorteA',50,'Centro 50%',pctA)}
+            ${pillCorte('mvCortePos','lblCorteA',75,'Dir. 75%',pctA)}
+          </div>
+          <input type="range" class="corte-range" id="mvCortePos" min="10" max="90" step="1" value="${pctA}" oninput="atualizarCorteSlider('lblCorteA',this)">
+          <label class="chk" style="margin-top:2px"><input type="checkbox" id="mvInv" ${mv.inverter ? 'checked' : ''}><span>Inverter direção (olhar para direita →)</span></label>
+        </div>
+
+        <div class="corte-box">
+          <label class="chk" style="margin:0"><input type="checkbox" id="mvCorteB" ${temB ? 'checked' : ''} onchange="document.getElementById('blocoCorteB').style.display=this.checked?'block':'none'"><span><b>Ativar 2º corte (CORTE BB)</b></span></label>
+          <div id="blocoCorteB" style="display:${temB ? 'block' : 'none'};margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+            <div class="corte-head">
+              <span class="corte-tag bb">CORTE BB</span>
+              <span class="corte-pct" id="lblCorteB">${pctB}%</span>
+              <button class="btn xs" style="margin-left:auto" onclick="sketchup.posicionarCorte3d(JSON.stringify({pid:'${mv.pid}',qual:'b'}))">${ico('click', 11)}Clicar no 3D</button>
+            </div>
+            <div class="corte-pills">
+              ${pillCorte('mvCorteBPos','lblCorteB',25,'Esq. 25%',pctB)}
+              ${pillCorte('mvCorteBPos','lblCorteB',50,'Centro 50%',pctB)}
+              ${pillCorte('mvCorteBPos','lblCorteB',75,'Dir. 75%',pctB)}
+            </div>
+            <input type="range" class="corte-range" id="mvCorteBPos" min="10" max="90" step="1" value="${pctB}" oninput="atualizarCorteSlider('lblCorteB',this)">
+            <label class="chk" style="margin-top:2px"><input type="checkbox" id="mvCorteBInv" ${mv.corte_b_inv ? 'checked' : ''}><span>Inverter direção (olhar para direita →)</span></label>
+          </div>
+        </div>
+
+        <div class="linha" style="margin-top:9px">
           <button class="btn prim sm" style="flex:1" onclick="configMovel()">${ico('save', 12)}Salvar</button>
           <button class="btn sm perigo" onclick="limparMovel(${mv.pid}, true)" title="Remover definição deste móvel">${ico('trash', 12)}Desmarcar</button>
         </div>
@@ -1024,7 +1089,10 @@ function telaMarcenaria(){
     movelCorpo = `
       <div class="mv-meta">
         <span class="mv-badge">Frente ${esc(String(mv.frente || '-y').toUpperCase())}</span>
-        <span class="mv-badge ${mv.cenas ? 'ok' : ''}">${mv.cenas ? `${mv.cenas} cenas prontas` : 'Sem cenas'}</span>
+        <button type="button" class="mv-badge btn-badge" onclick="S.editMovel=!S.editMovel;render()" title="Ajustar posição e direção dos cortes AA e BB">
+          ${temB ? `AA ${pctA}% · BB ${pctB}%` : `Corte AA · ${pctA}%`}
+        </button>
+        <span class="mv-badge ${mv.cenas ? 'ok' : ''}">${mv.cenas ? `${mv.cenas} cenas` : 'Sem cenas'}</span>
         <span style="margin-left:auto;display:flex;gap:4px">
           <button class="btn xs" onclick="S.editMovel=!S.editMovel;render()">${ico('edit', 11)}${S.editMovel ? 'Fechar' : 'Editar'}</button>
           ${(mv.gerados || mv.cenas > 0) ? `<button class="btn xs perigo" title="Limpar cenas e cotas" onclick="limparMovel(${mv.pid}, false)">${ico('broom', 11)}</button>` : ''}
@@ -1216,10 +1284,38 @@ function desmarcarTodas(){
     toast('Marcações removidas!');
   }
 }
+function setCortePreset(idRange, idLbl, pct, btn){
+  const r = document.getElementById(idRange);
+  const l = document.getElementById(idLbl);
+  if (r) r.value = pct;
+  if (l) l.textContent = pct + '%';
+  if (btn && btn.parentElement){
+    btn.parentElement.querySelectorAll('.corte-pill').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+  }
+}
+function atualizarCorteSlider(idLbl, inp){
+  const l = document.getElementById(idLbl);
+  if (l) l.textContent = inp.value + '%';
+  const box = inp.closest('.corte-box');
+  if (box) box.querySelectorAll('.corte-pill').forEach(b => b.classList.remove('on'));
+}
 function configMovel(){
-  sketchup.configMovel(JSON.stringify({nome: document.getElementById('mvNome').value, frente: document.getElementById('mvFrente').value, inverter: document.getElementById('mvInv').checked}));
+  const posA = document.getElementById('mvCortePos');
+  const cbB  = document.getElementById('mvCorteB');
+  const posB = document.getElementById('mvCorteBPos');
+  const invB = document.getElementById('mvCorteBInv');
+  sketchup.configMovel(JSON.stringify({
+    nome: document.getElementById('mvNome').value,
+    frente: document.getElementById('mvFrente').value,
+    inverter: document.getElementById('mvInv').checked,
+    corte_pos: posA ? (+posA.value / 100.0) : 0.5,
+    corte_b: cbB ? cbB.checked : false,
+    corte_b_pos: posB ? (+posB.value / 100.0) : 0.75,
+    corte_b_inv: invB ? invB.checked : false
+  }));
   S.editMovel = false;
-  toast('Móvel atualizado!');
+  toast('Móvel e cortes atualizados!');
 }
 function salvarMateriais(){
   const desc = {}, ocultos = [];

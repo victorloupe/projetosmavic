@@ -86,17 +86,31 @@ module MAVIC
         nil
       end
 
+      def self.clamp_corte(v, padrao = 0.5)
+        f = v.nil? ? padrao : v.to_f
+        f = padrao if f <= 0.0 || f >= 1.0
+        [[f, 0.08].max, 0.92].min.round(3)
+      end
+
+      def self.assinatura_cortes(cfg)
+        "#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}"
+      end
+
       def self.dados_movel(m)
         cenas = JSON.parse(m.get_attribute(DICT_MOVEL, 'cenas') || '[]') rescue []
         cenas_exist = cenas.count { |n| model.pages[n] }
         tem_gerados = defn(m).entities.any? { |e| e.valid? && gerado?(e) }
         {
-          'pid'      => m.persistent_id,
-          'nome'     => m.get_attribute(DICT_MOVEL, 'nome').to_s,
-          'frente'   => m.get_attribute(DICT_MOVEL, 'frente') || '-y',
-          'inverter' => m.get_attribute(DICT_MOVEL, 'inverter') ? true : false,
-          'cenas'    => cenas_exist,
-          'gerados'  => tem_gerados
+          'pid'         => m.persistent_id,
+          'nome'        => m.get_attribute(DICT_MOVEL, 'nome').to_s,
+          'frente'      => m.get_attribute(DICT_MOVEL, 'frente') || '-y',
+          'inverter'    => m.get_attribute(DICT_MOVEL, 'inverter') ? true : false,
+          'corte_pos'   => clamp_corte(m.get_attribute(DICT_MOVEL, 'corte_pos'), 0.5),
+          'corte_b'     => m.get_attribute(DICT_MOVEL, 'corte_b') ? true : false,
+          'corte_b_pos' => clamp_corte(m.get_attribute(DICT_MOVEL, 'corte_b_pos'), 0.75),
+          'corte_b_inv' => m.get_attribute(DICT_MOVEL, 'corte_b_inv') ? true : false,
+          'cenas'       => cenas_exist,
+          'gerados'     => tem_gerados
         }
       end
 
@@ -165,7 +179,11 @@ module MAVIC
           m.name = nome if m.is_a?(Sketchup::Group)
         end
         m.set_attribute(DICT_MOVEL, 'frente', d['frente']) if FRENTES.key?(d['frente'])
-        m.set_attribute(DICT_MOVEL, 'inverter', d['inverter'] ? true : false)
+        m.set_attribute(DICT_MOVEL, 'inverter', d['inverter'] ? true : false) if d.key?('inverter')
+        m.set_attribute(DICT_MOVEL, 'corte_pos', clamp_corte(d['corte_pos'], 0.5)) if d.key?('corte_pos')
+        m.set_attribute(DICT_MOVEL, 'corte_b', d['corte_b'] ? true : false) if d.key?('corte_b')
+        m.set_attribute(DICT_MOVEL, 'corte_b_pos', clamp_corte(d['corte_b_pos'], 0.75)) if d.key?('corte_b_pos')
+        m.set_attribute(DICT_MOVEL, 'corte_b_inv', d['corte_b_inv'] ? true : false) if d.key?('corte_b_inv')
         model.commit_operation
       end
 
@@ -622,14 +640,19 @@ module MAVIC
 
         gerar_simbologia(ents, tf, lista_todas) if opts['simbologia']
         sp = nil
+        sp_b = nil
         if opts['cotas']
           gerar_cotas(ents, tf, lista_todas, geral, cfg['inverter'], movel)
         end
-        sp = criar_corte(ents, tf, geral, cfg['inverter']) if opts['cenas']
+        if opts['cenas']
+          sp = criar_corte(ents, tf, geral, cfg['inverter'], cfg['corte_pos'], 'Corte lateral')
+          sp_b = criar_corte(ents, tf, geral, cfg['corte_b_inv'], cfg['corte_b_pos'], 'Corte BB') if cfg['corte_b']
+        end
         gerar_legendas(ents, tf, lista_leg, geral) if opts['legendas']
 
-        nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter']) : []
+        nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter'], sp_b, cfg['corte_b_inv']) : []
         movel.set_attribute(DICT_MOVEL, 'cenas', JSON.generate(nomes))
+        movel.set_attribute(DICT_MOVEL, 'corte_sig', assinatura_cortes(cfg)) if opts['cenas']
         m.commit_operation
         m.selection.clear
         m.selection.add(movel) if caminho.size == 1
@@ -768,15 +791,19 @@ module MAVIC
         wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 130.mm)
 
         {
-          'geral'     => geral,
+          'geral'       => geral,
           'u0' => u0, 'u1' => u1, 'v0' => v0, 'v1' => v1, 'w0' => w0, 'w1' => w1,
-          'us_frente' => us_frente,
-          'us_topo'   => us_topo,
-          'ws'        => ws,
-          'vs'        => vs,
-          'ui'        => ui,
-          'wi'        => wi,
-          'inverter'  => cfg['inverter'] ? true : false
+          'us_frente'   => us_frente,
+          'us_topo'     => us_topo,
+          'ws'          => ws,
+          'vs'          => vs,
+          'ui'          => ui,
+          'wi'          => wi,
+          'inverter'    => cfg['inverter'] ? true : false,
+          'corte_pos'   => cfg['corte_pos'],
+          'corte_b'     => cfg['corte_b'] ? true : false,
+          'corte_b_pos' => cfg['corte_b_pos'],
+          'corte_b_inv' => cfg['corte_b_inv'] ? true : false
         }
       end
 
@@ -854,12 +881,14 @@ module MAVIC
         finalizar_aux(g, tf)
       end
 
-      def self.criar_corte(ents, tf, geral, inverter)
+      def self.criar_corte(ents, tf, geral, inverter, pos = 0.5, nome_tipo = 'Corte lateral')
         c = geral.center
+        u_corte = geral.min.x.to_f + (geral.max.x.to_f - geral.min.x.to_f) * clamp_corte(pos, 0.5)
+        pt_corte = p(u_corte, c.y, c.z)
         normal = inverter ? vt(1, 0, 0) : vt(-1, 0, 0)
-        sp = ents.add_section_plane([c.transform(tf), normal.transform(tf)])
-        sp.set_attribute(DICT_GER, 'tipo', 'Corte lateral')
-        sp.name = 'MAVIC Corte lateral' if sp.respond_to?(:name=)
+        sp = ents.add_section_plane([pt_corte.transform(tf), normal.transform(tf)])
+        sp.set_attribute(DICT_GER, 'tipo', nome_tipo)
+        sp.name = "MAVIC #{nome_tipo}" if sp.respond_to?(:name=)
         sp
       end
 
@@ -939,7 +968,7 @@ module MAVIC
       end
 
       # ---- cenas ----
-      def self.gerar_cenas(movel, caminho, tf, geral, sp, nome, inverter)
+      def self.gerar_cenas(movel, caminho, tf, geral, sp, nome, inverter, sp_b = nil, inv_b = false)
         m = model
         aplicar_fundo_branco(m)
         view = m.active_view
@@ -949,6 +978,10 @@ module MAVIC
 
         todas_tags = TAGS_GERADAS + [TAG_FRENTES, TAG_IGNORAR]
         vis_orig = todas_tags.map { |n| [n, tag(n).visible?] }.to_h
+        ro = m.rendering_options
+        fill_orig = ro_tem?(ro, 'SectionCutFilled') ? ro['SectionCutFilled'] : nil
+        fill_cor_orig = ro_tem?(ro, 'SectionCutFillColor') ? ro['SectionCutFillColor'] : nil
+        cor_corte = Sketchup::Color.new(58, 55, 52)
         ocultos = []
         ents = defn(movel).entities
         nomes = []
@@ -967,14 +1000,17 @@ module MAVIC
           d = [larg, prof, alt].max * 4 + 2.m.to_f
           asp = view.vpwidth.to_f / [view.vpheight, 1].max
 
-          cena = lambda do |titulo, olho, cima, ext_h, ext_v, tags_on, corte, persp = false|
+          cena = lambda do |titulo, olho, cima, ext_h, ext_v, tags_on, sp_ativo, persp = false|
             TAGS_GERADAS.each { |n| tag(n).visible = tags_on.include?(n) }
             tag(TAG_FRENTES).visible = !tags_on.include?(:sem_frentes)
             tag(TAG_IGNORAR).visible = persp ? true : false
-            if corte && sp
-              sp.activate
+            if sp_ativo
+              sp_ativo.activate
+              ro_set(ro, 'SectionCutFilled', true)
+              ro_set(ro, 'SectionCutFillColor', cor_corte)
             else
               ents.active_section_plane = nil if ents.respond_to?(:active_section_plane=)
+              ro_set(ro, 'SectionCutFilled', false)
             end
             cam = Sketchup::Camera.new(olho, cw, cima)
             if persp
@@ -993,27 +1029,37 @@ module MAVIC
             if pg_nova && pg_nova.respond_to?(:rendering_options)
               ro_set(pg_nova.rendering_options, 'HideConstructionGeometry', true)
               ro_set(pg_nova.rendering_options, 'DisplaySectionPlanes', false)
+              if sp_ativo
+                ro_set(pg_nova.rendering_options, 'SectionCutFilled', true)
+                ro_set(pg_nova.rendering_options, 'SectionCutFillColor', cor_corte)
+              end
             end
             nomes << n
           end
 
-          cena.call('Planta', cw + escalar(up, d), fw, larg, prof, [TAG_COT_PLANTA], false)
-          cena.call('Vista frontal', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, TAG_SIMB], false)
-          cena.call('Frontal sem portas', cw - escalar(fw, d), up, larg, alt, [TAG_COT_INTERNA, :sem_frentes], false)
+          cena.call('Planta', cw + escalar(up, d), fw, larg, prof, [TAG_COT_PLANTA], nil)
+          cena.call('Vista frontal', cw - escalar(fw, d), up, larg, alt, [TAG_COT_FRONTAL, TAG_SIMB], nil)
+          cena.call('Frontal sem portas', cw - escalar(fw, d), up, larg, alt, [TAG_COT_INTERNA, :sem_frentes], nil)
           lado = inverter ? escalar(rw, -d) : escalar(rw, d)
-          cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], true)
+          cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], sp)
+          if sp_b
+            lado_b = inv_b ? escalar(rw, -d) : escalar(rw, d)
+            cena.call('Corte BB', cw + lado_b, up, prof, alt, [TAG_COT_CORTE], sp_b)
+          end
 
           dir = escalar(fw, -1.0) + escalar(rw, 0.75) + escalar(up, 0.55)
           dir.normalize!
           raio = geral.diagonal.to_f / 2.0
           dist = raio / Math.tan((28 / 2.0) * Math::PI / 180.0) * 0.88
-          cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], false, true)
+          cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], nil, true)
           # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut (enquadramento bem próximo)
           dist_cad = raio / Math.tan((28 / 2.0) * Math::PI / 180.0) * 0.72
-          cena.call('Perspectiva caderno', cw + escalar(dir, dist_cad), up, 0, 0, [], false, true)
+          cena.call('Perspectiva caderno', cw + escalar(dir, dist_cad), up, 0, 0, [], nil, true)
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
           ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)
+          ro_set(ro, 'SectionCutFilled', fill_orig) unless fill_orig.nil?
+          ro_set(ro, 'SectionCutFillColor', fill_cor_orig) unless fill_cor_orig.nil?
           vis_orig.each { |n, v| tag(n).visible = v }
           # Deixa a vista de trabalho limpa (cada cena já tem suas próprias tags ligadas)
           TAGS_GERADAS.each { |n| tag(n).visible = false }

@@ -1,8 +1,8 @@
 {
-    "version":  "0.21.1",
+    "version":  "0.22.0",
     "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "b782a0bf84b62e3ae8c10565b9686a676582e65281894dcceb4d4e8b5ba1f87e",
-    "changelog":  "Grande ganho de velocidade (varredura plana, bounds O(1), cache no Pincel 3D, previa 3x mais rapida e cache no LayOut) + ocultamento automatico das setas de plano de corte nas vistas e pranchas.",
+    "sha256":  "6a02a74a324c193305eae611086fe29d1f589983c55ae9cf21acd4f243ec0a81",
+    "changelog":  "Cortes NBR 6492 (simbologia A/01 e B/01 na Planta e Vista Frontal), titulo CORTE AA/BB, preenchimento escuro nos cortes, posicao configuravel com clique direto no 3D e 2o corte opcional (CORTE BB).",
     "mandatory":  false,
     "published_at":  "2026-12-16"
 }

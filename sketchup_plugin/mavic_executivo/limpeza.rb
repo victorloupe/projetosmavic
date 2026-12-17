@@ -21,6 +21,7 @@ module MAVIC
         ' - Vista frontal',
         ' - Frontal sem portas',
         ' - Corte lateral',
+        ' - Corte BB',
         ' - Perspectiva',
         ' - Perspectiva caderno',
         ' - Planta geral'

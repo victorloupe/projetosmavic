@@ -759,5 +759,233 @@ module MAVIC
         bb
       end
     end
+
+    # Ferramenta interativa 3D para posicionar o plano de corte (CORTE AA ou CORTE BB)
+    # diretamente sobre o móvel, com visualização ao vivo do plano e da direção de visão.
+    class FerramentaCorte
+      def initialize(movel, qual = 'a')
+        @movel = movel
+        @qual = (qual.to_s.downcase == 'b') ? 'b' : 'a'
+        @letra = (@qual == 'b') ? 'BB' : 'AA'
+        @ip = Sketchup::InputPoint.new
+        @valido = false
+        preparar_geometria
+      end
+
+      def preparar_geometria
+        return unless @movel && @movel.valid?
+        m = Sketchup.active_model
+        caminho = Marcenaria.encontrar_caminho(m.entities, @movel) || [@movel]
+        w_tr = caminho.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        cfg = Marcenaria.dados_movel(@movel)
+        @tf = Marcenaria.quadro(cfg['frente'])
+        @tw = w_tr * @tf
+        @twi = @tw.inverse
+        @geral = Marcenaria.limites_movel(@movel)
+        return if @geral.nil? || @geral.empty?
+        @pos = (@qual == 'b') ? cfg['corte_b_pos'] : cfg['corte_pos']
+        @inv = (@qual == 'b') ? (cfg['corte_b_inv'] ? true : false) : (cfg['inverter'] ? true : false)
+        @valido = true
+      rescue StandardError
+        @valido = false
+      end
+
+      def activate
+        unless @valido
+          UI.messagebox('Selecione um móvel válido para posicionar o corte.')
+          Sketchup.active_model.select_tool(nil)
+          return
+        end
+        atualizar_status
+        Painel.ferramenta("Posicionando CORTE #{@letra}")
+      end
+
+      def deactivate(view)
+        view.invalidate
+        Painel.ferramenta(nil)
+      end
+
+      def onCancel(_reason, _view)
+        Sketchup.active_model.select_tool(nil)
+      end
+
+      def onKeyDown(key, _repeat, _flags, view)
+        if (defined?(COPY_MODIFIER_KEY) && key == COPY_MODIFIER_KEY) ||
+           (defined?(VK_LEFT) && key == VK_LEFT) ||
+           (defined?(VK_RIGHT) && key == VK_RIGHT)
+          @inv = !@inv
+          atualizar_status
+          view.invalidate
+          return true
+        end
+        false
+      end
+
+      def atualizar_status
+        lado = @inv ? 'olhando para a direita →' : 'olhando para a esquerda ←'
+        Sketchup.status_text = "MAVIC CORTE #{@letra} (#{(@pos * 100).round}%, #{lado}): Clique onde o corte deve passar · Ctrl ou ←/→ inverte direção · Esc cancela."
+      end
+
+      def atualizar_pos_por_cursor(view, x, y)
+        return unless @valido
+        u0 = @geral.min.x.to_f
+        u1 = @geral.max.x.to_f
+        span = u1 - u0
+        return if span < 10.mm.to_f
+
+        pt_loc = nil
+        @ip.pick(view, x, y)
+        if @ip.valid?
+          cand = @ip.position.transform(@twi)
+          marg = 0.6.m.to_f
+          if cand.x >= u0 - marg && cand.x <= u1 + marg &&
+             cand.y >= @geral.min.y.to_f - marg && cand.y <= @geral.max.y.to_f + marg &&
+             cand.z >= @geral.min.z.to_f - marg && cand.z <= @geral.max.z.to_f + marg
+            pt_loc = cand
+          end
+        end
+
+        unless pt_loc
+          ray = view.pickray(x, y)
+          cw = @geral.center.transform(@tw)
+          fw = Y_AXIS.transform(@tw).normalize
+          up = Z_AXIS.transform(@tw).normalize
+          # Escolhe o plano menos rasante à câmera (frente em vista frontal/3D, horizontal em planta)
+          cam_dir = view.camera.direction
+          plano = (cam_dir % fw).abs >= (cam_dir % up).abs ? [cw, fw] : [cw, up]
+          hit = Geom.intersect_line_plane(ray, plano)
+          pt_loc = hit.transform(@twi) if hit
+        end
+
+        return unless pt_loc
+        @pos = Marcenaria.clamp_corte((pt_loc.x.to_f - u0) / span, 0.5)
+      end
+
+      def onMouseMove(_flags, x, y, view)
+        atualizar_pos_por_cursor(view, x, y)
+        lado = @inv ? 'direita →' : '← esquerda'
+        view.tooltip = "CORTE #{@letra} · #{(@pos * 100).round}% · Olhando #{lado} (Ctrl inverte)"
+        atualizar_status
+        view.invalidate
+      end
+
+      def onLButtonDown(_flags, x, y, view)
+        return unless @valido && @movel && @movel.valid?
+        atualizar_pos_por_cursor(view, x, y)
+        m = Sketchup.active_model
+        m.start_operation("MAVIC - Posicionar Corte #{@letra}", true)
+        if @qual == 'b'
+          @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_b', true)
+          @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_b_pos', @pos)
+          @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_b_inv', @inv ? true : false)
+        else
+          @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_pos', @pos)
+          @movel.set_attribute(Marcenaria::DICT_MOVEL, 'inverter', @inv ? true : false)
+        end
+        m.commit_operation
+        m.select_tool(nil)
+        Painel.enviar_estado
+      end
+
+      def draw(view)
+        return unless @valido
+        u0 = @geral.min.x.to_f
+        u1 = @geral.max.x.to_f
+        uc = u0 + (u1 - u0) * @pos
+        pad_v = 110.mm.to_f
+        pad_w = 90.mm.to_f
+        v0 = @geral.min.y.to_f - pad_v
+        v1 = @geral.max.y.to_f + pad_v
+        w0 = @geral.min.z.to_f - pad_w
+        w1 = @geral.max.z.to_f + pad_w
+
+        w = ->(u, v, z) { Geom::Point3d.new(u, v, z).transform(@tw) }
+        p1 = w.call(uc, v0, w0)
+        p2 = w.call(uc, v1, w0)
+        p3 = w.call(uc, v1, w1)
+        p4 = w.call(uc, v0, w1)
+
+        cor = (@qual == 'b') ? Sketchup::Color.new(26, 125, 148) : Sketchup::Color.new(186, 68, 40)
+
+        # Plano translúcido vertical do corte
+        view.drawing_color = Sketchup::Color.new(cor.red, cor.green, cor.blue, 55)
+        view.draw(GL_QUADS, [p1, p2, p3, p4])
+
+        # Contorno forte do plano
+        view.line_stipple = ''
+        view.line_width = 3
+        view.drawing_color = cor
+        view.draw(GL_LINE_LOOP, [p1, p2, p3, p4])
+
+        # Setas 3D indicando para qual lado o corte olha (sincronizado com a câmera do corte)
+        dir_x = @inv ? 1.0 : -1.0
+        comp = [(u1 - u0) * 0.16, 180.mm.to_f].min
+        comp = [comp, 70.mm.to_f].max
+        asa = comp * 0.36
+        [[v0, w1], [v0, w0], [v1, w1]].each do |vv, ww|
+          base = w.call(uc, vv, ww)
+          ponta = w.call(uc + dir_x * comp, vv, ww)
+          a1 = w.call(uc + dir_x * (comp - asa), vv - asa * 0.65, ww)
+          a2 = w.call(uc + dir_x * (comp - asa), vv + asa * 0.65, ww)
+          a3 = w.call(uc + dir_x * (comp - asa), vv, ww + asa * 0.65)
+          a4 = w.call(uc + dir_x * (comp - asa), vv, ww - asa * 0.65)
+          view.line_width = 3.5
+          view.draw(GL_LINES, [base, ponta, ponta, a1, ponta, a2, ponta, a3, ponta, a4])
+        end
+
+        # Etiqueta HUD flutuante no topo do plano
+        topo_pt = w.call(uc, (v0 + v1) / 2.0, w1)
+        sp = view.screen_coords(topo_pt)
+        txt = "CORTE #{@letra} · #{(@pos * 100).round}%"
+        sub = @inv ? 'Olhando direita → (Ctrl inverte)' : 'Olhando ← esquerda (Ctrl inverte)'
+        larg = [[txt.size * 7.2 + 20, sub.size * 5.6 + 18].max, 150].max
+        x0 = sp.x - larg / 2.0
+        y0 = sp.y - 44
+
+        view.drawing_color = Sketchup::Color.new(cor.red, cor.green, cor.blue, 242)
+        view.draw2d(GL_QUADS, [
+          Geom::Point3d.new(x0, y0, 0), Geom::Point3d.new(x0 + larg, y0, 0),
+          Geom::Point3d.new(x0 + larg, y0 + 21, 0), Geom::Point3d.new(x0, y0 + 21, 0)
+        ])
+        view.draw_text(Geom::Point3d.new(sp.x, y0 + 4, 0), txt,
+                       size: 9.5, bold: true, color: Sketchup::Color.new(255, 255, 255),
+                       align: TextAlignCenter)
+
+        view.drawing_color = Sketchup::Color.new(28, 27, 25, 224)
+        view.draw2d(GL_QUADS, [
+          Geom::Point3d.new(x0, y0 + 21, 0), Geom::Point3d.new(x0 + larg, y0 + 21, 0),
+          Geom::Point3d.new(x0 + larg, y0 + 37, 0), Geom::Point3d.new(x0, y0 + 37, 0)
+        ])
+        view.draw_text(Geom::Point3d.new(sp.x, y0 + 23, 0), sub,
+                       size: 8.5, bold: false, color: Sketchup::Color.new(240, 236, 230),
+                       align: TextAlignCenter)
+
+        # Barra de dicas inferior
+        vw = view.vpwidth.to_f
+        vh = view.vpheight.to_f
+        if vw >= 300 && vh >= 200
+          dica = "Clique: fixar CORTE #{@letra}   ·   Ctrl / ←→: inverter lado   ·   Esc: cancelar"
+          dl = [dica.size * 6.0 + 28, vw - 24].min
+          dx0 = (vw - dl) / 2.0
+          dy0 = vh - 34.0
+          view.drawing_color = Sketchup::Color.new(28, 27, 25, 210)
+          view.draw2d(GL_QUADS, [
+            Geom::Point3d.new(dx0, dy0, 0), Geom::Point3d.new(dx0 + dl, dy0, 0),
+            Geom::Point3d.new(dx0 + dl, dy0 + 24, 0), Geom::Point3d.new(dx0, dy0 + 24, 0)
+          ])
+          view.draw_text(Geom::Point3d.new(vw / 2.0, dy0 + 5, 0), dica,
+                         size: 9.5, bold: false, color: Sketchup::Color.new(250, 249, 246),
+                         align: TextAlignCenter)
+        end
+      end
+
+      def getExtents
+        bb = Geom::BoundingBox.new
+        if @valido && @geral && @tw
+          8.times { |i| bb.add(@geral.corner(i).transform(@tw)) }
+        end
+        bb
+      end
+    end
   end
 end

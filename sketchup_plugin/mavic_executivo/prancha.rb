@@ -31,7 +31,7 @@ module MAVIC
       ORDEM_VISTAS = [
         ['frontal', 'Vista frontal',      '02', 'VISTA FRONTAL'],
         ['sem',     'Frontal sem portas', '03', 'VISTA FRONTAL - INTERNA'],
-        ['corte',   'Corte lateral',      '04', 'CORTE LATERAL'],
+        ['corte',   'Corte lateral',      '04', 'CORTE AA'],
         ['planta',  'Planta',             '01', 'VISTA SUPERIOR']
       ].freeze
       CONFIG_PADRAO = { 'folha' => 'A3', 'escala' => 'auto', 'ambiente' => '', 'cliente' => '',
@@ -1006,7 +1006,9 @@ module MAVIC
           end
           desenhar_cadeia_cota(vp, [[pt.call(u1, v0, w1), v0], [pt.call(u1, v1, w1), v1]], vt.call(10.0, 0, 0), lim, vs.size > 2 ? 2 : 1, total: true)
 
-        when 'corte'
+        when 'corte', 'corte_b'
+          pos_c = (k == 'corte_b') ? dc['corte_b_pos'] : dc['corte_pos']
+          uc = u0 + (u1 - u0) * Marcenaria.clamp_corte(pos_c, 0.5)
           if vs.size > 2
             desenhar_cadeia_cota(vp, vs.map { |v| [pt.call(uc, v, w0), v] }, vt.call(0, 0, -10.0), lim, 1)
           end
@@ -1018,6 +1020,103 @@ module MAVIC
         end
       rescue StandardError => e
         puts "[MAVIC Executivo] Cotas vista #{k}: #{e.message}"
+      end
+
+      # Cabeça do símbolo de corte NBR 6492 (triângulo escuro apontando para a direção de visão
+      # + círculo branco dividido com a letra do corte em cima e o nº da prancha embaixo)
+      def self.desenhar_cabeca_corte(cx, cy, ox, oy, letra, folha_num, r = 2.6)
+        px = -oy
+        py = ox
+        ap = [cx + ox * (r * 1.56), cy + oy * (r * 1.56)]
+        s1 = [cx + px * (r * 1.18), cy + py * (r * 1.18)]
+        s2 = [cx - px * (r * 1.18), cy - py * (r * 1.18)]
+        poligono([ap, s1, s2], PRETO, PRETO, 0.25)
+        circulo_vet(cx, cy, r, BRANCO, PRETO, 0.45)
+        linha_cor(cx - r, cy, cx + r, cy, PRETO, 0.30)
+        ft_l = texto_cor(letra, cx, cy - r * 0.44, 5.8, true, PRETO, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+        estilo(ft_l) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
+        ft_n = texto_cor(folha_num, cx, cy + r * 0.46, 4.3, false, PRETO, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+        estilo(ft_n) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
+      end
+
+      # Desenha as linhas de corte NBR 6492 (CORTE AA e opcional CORTE BB) sobre Planta e Vista Frontal.
+      # Retorna o maior Y inferior ocupado (mm) para o título da vista não encostar na bolha do corte.
+      def self.desenhar_linhas_corte(vp, mv, k, dc = nil, cam = nil, folha_num = '01')
+        return nil unless %w[planta frontal].include?(k)
+        dc ||= Marcenaria.calcular_cadeias_cotas(mv)
+        return nil unless dc
+        cam ||= Marcenaria.encontrar_caminho(model.entities, mv)
+        return nil unless cam
+        lim = limites_papel_movel(vp, mv, incluir_ignorados: false)
+        return nil unless lim
+
+        w_tr = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        tw = w_tr * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
+        pt = ->(u, v, z) { Geom::Point3d.new(u, v, z).transform(tw) }
+        vt = ->(u, v, z) { Geom::Vector3d.new(u, v, z).transform(tw) }
+
+        u0, u1, v0, v1, w0, w1 = dc['u0'], dc['u1'], dc['v0'], dc['v1'], dc['w0'], dc['w1']
+        vm = (v0 + v1) / 2.0
+        wm = (w0 + w1) / 2.0
+        r = 2.6
+
+        # Calcula folgas verticais livres das cotas existentes em cima e embaixo
+        tem_cota_topo = (k == 'frontal' && dc['us_topo'] && dc['us_topo'].size > 2)
+        tem_2_baixo =
+          if k == 'planta'
+            us_pl = (dc['us_topo'] && dc['us_topo'].size > 2) ? dc['us_topo'] : dc['us_frente']
+            us_pl && us_pl.size > 2
+          else
+            dc['us_frente'] && dc['us_frente'].size > 2
+          end
+
+        y_top_base = lim[2] - (tem_cota_topo ? 12.2 : 5.0)
+        y_bot_base = lim[3] + (tem_2_baixo ? 16.2 : 10.4)
+
+        cortes = [['A', dc['corte_pos'], dc['inverter'] ? true : false]]
+        if dc['corte_b']
+          cortes << ['B', dc['corte_b_pos'], dc['corte_b_inv'] ? true : false]
+        end
+
+        cxs_anteriores = []
+        max_y_bot = nil
+
+        cortes.each do |letra, pos, inv|
+          uc = u0 + (u1 - u0) * Marcenaria.clamp_corte(pos, 0.5)
+          p_ref = pt.call(uc, vm, wm)
+          q_ref = vp.model_to_paper_point(p_ref) rescue nil
+          next unless q_ref
+          cx = q_ref.x / MM
+
+          # Direção real de visão da câmera do corte (inv=false olha para -X; inv=true olha para +X)
+          dir3 = inv ? vt.call(10.0, 0, 0) : vt.call(-10.0, 0, 0)
+          q_dir = vp.model_to_paper_point(p_ref + dir3) rescue nil
+          next unless q_dir
+          dx = (q_dir.x - q_ref.x) / MM
+          dy = (q_dir.y - q_ref.y) / MM
+          dlen = Math.hypot(dx, dy)
+          next if dlen < 1e-4
+          ox = dx / dlen
+          oy = dy / dlen
+
+          # Se Corte BB ficar muito próximo de Corte AA no papel, desloca um degrau vertical para não colidir
+          colide = cxs_anteriores.any? { |x_prev| (cx - x_prev).abs < (r * 3.4) }
+          y_top = colide ? (y_top_base - r * 2.3) : y_top_base
+          y_bot = colide ? (y_bot_base + r * 2.3) : y_bot_base
+
+          # Linha fina de corte passando por todo o desenho + cabeças NBR 6492 nas duas extremidades
+          linha_cor(cx, y_top, cx, y_bot, PRETO, 0.34)
+          desenhar_cabeca_corte(cx, y_top, ox, oy, letra, folha_num, r)
+          desenhar_cabeca_corte(cx, y_bot, ox, oy, letra, folha_num, r)
+
+          cxs_anteriores << cx
+          fundo = y_bot + r
+          max_y_bot = max_y_bot ? [max_y_bot, fundo].max : fundo
+        end
+        max_y_bot
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Linha corte #{k}: #{e.message}"
+        nil
       end
 
       # Rótulos das frentes ("GAVETA", "PORTA DE ABRIR", etc.) em texto vetorial nativo do LayOut
@@ -1087,19 +1186,22 @@ module MAVIC
       end
 
       # ---------- tamanhos e empacotamento ----------
-      def self.vistas(ext, s)
+      def self.vistas(ext, s, com_corte_b: false)
         larg, prof, alt = ext
-        mc = 14.0 # folga enxuta no papel para cotas vetoriais (nivel 1 = 6mm, nivel 2 = 11.8mm) — permite escalas maiores!
+        mc = 14.5 # folga enxuta no papel para cotas vetoriais e simbologia de corte NBR 6492
         pl = [larg / s + 2 * mc, prof / s + 2 * mc]
         fr = [larg / s + 2 * mc, alt / s + 2 * mc]
+        ct = [prof / s + 2 * mc, alt / s + 2 * mc]
         tam = {
           'planta'  => pl,
           'frontal' => fr,
           'sem'     => fr,
-          'corte'   => [prof / s + 2 * mc, alt / s + 2 * mc]
+          'corte'   => ct,
+          'corte_b' => ct
         }
+        ordem = com_corte_b ? (ORDEM_VISTAS + [['corte_b', 'Corte BB', '05', 'CORTE BB']]) : ORDEM_VISTAS
         # largura mínima para o título da vista caber embaixo dela
-        ORDEM_VISTAS.map do |k, cena, num, nome|
+        ordem.map do |k, cena, num, nome|
           { 'k' => k, 'cena' => cena, 'num' => num, 'nome' => nome, 'w' => [tam[k][0], nome.size * 1.9 + 4].max, 'h' => tam[k][1] }
         end
       end
@@ -1128,20 +1230,23 @@ module MAVIC
       end
 
       # Composição arquitetônica completa de 1 móvel aproveitando toda a folha A3/A2
-      def self.compor_folha_unica(ext, aw, uh, nome, idx_mv, fixa)
+      def self.compor_folha_unica(ext, aw, uh, nome, idx_mv, fixa, com_corte_b: false)
         escalas = fixa ? [fixa] : [15, 20, 25, 30, 50, 75, 100]
         escalas.each do |s|
-          vs_map = vistas(ext, s).map { |v| [v['k'], v.merge('cena' => "#{nome} - #{v['cena']}", 'escala' => s, 'movel' => idx_mv)] }.to_h
+          vs_map = vistas(ext, s, com_corte_b: com_corte_b).map { |v| [v['k'], v.merge('cena' => "#{nome} - #{v['cena']}", 'escala' => s, 'movel' => idx_mv)] }.to_h
           fr = vs_map['frontal']
           sem = vs_map['sem']
           co = vs_map['corte']
+          co_b = vs_map['corte_b']
           pl = vs_map['planta']
+          cortes_lista = co_b ? [co, co_b] : [co]
           base_persp = { 'num' => 'P', 'nome' => 'PERSPECTIVA', 'cena' => "#{nome} - Perspectiva caderno",
                          'escala' => nil, 'persp' => true, 'movel' => idx_mv }
 
-          # Layout A: 3 vistas altas em cima (Frontal, Interna, Corte) + Perspectiva e Planta embaixo
-          w1 = fr['w'] + GAP + sem['w'] + GAP + co['w']
-          h1 = [fr['h'], sem['h'], co['h']].max + TITULO
+          # Layout A: vistas altas em cima (Frontal, Interna, Corte AA [+ Corte BB]) + Perspectiva e Planta embaixo
+          linha1 = [fr, sem] + cortes_lista
+          w1 = linha1.map { |v| v['w'] }.sum + GAP * (linha1.size - 1)
+          h1 = linha1.map { |v| v['h'] }.max + TITULO
           rest_h = uh - h1 - GAP
           if w1 <= aw && rest_h >= 66.0 && (pl['h'] + TITULO) <= rest_h
             pw = [[aw - pl['w'] - GAP * 2, 185.0].min, 102.0].max
@@ -1153,7 +1258,7 @@ module MAVIC
               y1 = TT + [sobra_v * 0.35, 10.0].min
               gap_v = GAP + [sobra_v * 0.35, 14.0].min
               y2 = y1 + h1 + gap_v
-              l1 = distribuir_linha([fr, sem, co], 0.0, aw, y1)
+              l1 = distribuir_linha(linha1, 0.0, aw, y1)
               l2 = distribuir_linha([persp, pl], 0.0, aw, y2)
               # Alinha a planta verticalmente ao centro da linha 2
               if pl['h'] < ph
@@ -1166,7 +1271,7 @@ module MAVIC
           # Layout B: Perspectiva grande à esquerda + vistas empacotadas e distribuídas à direita
           pw = [[(aw * 0.33).round(1), 155.0].min, 105.0].max
           rw = aw - pw - GAP * 1.5
-          pk = empacotar([fr, sem, co, pl], rw, uh)
+          pk = empacotar([fr, sem] + cortes_lista + [pl], rw, uh)
           if pk && pk.size == 1
             itens = pk[0]
             # Agrupa itens por linha (y) e distribui horizontalmente dentro de rw
@@ -1187,9 +1292,10 @@ module MAVIC
             return [s, [persp] + dist_dir, alt_final.round(1)]
           end
 
-          # Layout C: Linha 1 [Perspectiva + Frontal], Linha 2 [Interna + Corte + Planta]
-          w2c = sem['w'] + GAP + co['w'] + GAP + pl['w']
-          h2c = [sem['h'], co['h'], pl['h']].max + TITULO
+          # Layout C: Linha 1 [Perspectiva + Frontal], Linha 2 [Interna + Corte AA (+ Corte BB) + Planta]
+          linha2c = [sem] + cortes_lista + [pl]
+          w2c = linha2c.map { |v| v['w'] }.sum + GAP * (linha2c.size - 1)
+          h2c = linha2c.map { |v| v['h'] }.max + TITULO
           h1c = fr['h'] + TITULO
           if w2c <= aw && (h1c + GAP + h2c) <= uh && (aw - fr['w'] - GAP) >= 102.0
             pw_c = [[aw - fr['w'] - GAP * 2, 175.0].min, 102.0].max
@@ -1199,7 +1305,7 @@ module MAVIC
             y1 = TT + [sobra_v * 0.35, 10.0].min
             y2 = y1 + h1c + GAP + [sobra_v * 0.35, 14.0].min
             l1 = distribuir_linha([persp, fr], 0.0, aw, y1)
-            l2 = distribuir_linha([sem, co, pl], 0.0, aw, y2)
+            l2 = distribuir_linha(linha2c, 0.0, aw, y2)
             return [s, l1 + l2, (y2 + h2c).round(1)]
           end
         end
@@ -1239,20 +1345,20 @@ module MAVIC
 
       # Prioriza 1:15, 1:20, 1:25 ou 1:30 com todas as vistas juntas (aproveitando melhor a A3);
       # se não couber, escalas menores ou mais de uma parte.
-      def self.escolher(ext, aw, ah, fixa)
+      def self.escolher(ext, aw, ah, fixa, com_corte_b: false)
         if fixa
-          pk = empacotar(vistas(ext, fixa), aw, ah)
+          pk = empacotar(vistas(ext, fixa, com_corte_b: com_corte_b), aw, ah)
           return [fixa, pk] if pk
         end
         [15, 20, 25, 30, 50].each do |s|
-          pk = empacotar(vistas(ext, s), aw, ah)
+          pk = empacotar(vistas(ext, s, com_corte_b: com_corte_b), aw, ah)
           return [s, pk] if pk && pk.size == 1
         end
         [20, 25, 30, 50, 75, 100].each do |s|
-          pk = empacotar(vistas(ext, s), aw, ah)
+          pk = empacotar(vistas(ext, s, com_corte_b: com_corte_b), aw, ah)
           return [s, pk] if pk
         end
-        [100, empacotar(vistas(ext, 100), aw * 10, ah * 10)]
+        [100, empacotar(vistas(ext, 100, com_corte_b: com_corte_b), aw * 10, ah * 10)]
       end
 
       def self.extensao(mv)
@@ -1351,6 +1457,7 @@ module MAVIC
         moveis.each_with_index do |mv, i|
           ext = extensao(mv)
           cod = moveis.size > 1 ? "M#{i + 1}" : nil
+          tem_b = Marcenaria.dados_movel(mv)['corte_b'] ? true : false
 
           # Quando há mais de um móvel, tenta encaixar em meia folha (dois por prancha).
           meia = (ah - SEP) / 2.0 - TT
@@ -1358,7 +1465,7 @@ module MAVIC
           pacote = nil
           if !fixa && moveis.size > 1
             [20, 25].each do |e|
-              pk = empacotar(vistas(ext, e), rw, meia)
+              pk = empacotar(vistas(ext, e, com_corte_b: tem_b), rw, meia)
               next unless pk && pk.size == 1
               s = e
               pacote = pk
@@ -1368,7 +1475,7 @@ module MAVIC
 
           # Se não coube em meia folha (ou é móvel único), usa o compositor inteligente de folha inteira
           if pacote.nil?
-            comp = compor_folha_unica(ext, aw, ah - TT, nomes[i], i, fixa)
+            comp = compor_folha_unica(ext, aw, ah - TT, nomes[i], i, fixa, com_corte_b: tem_b)
             if comp
               s_c, vs_c, alt_c = comp
               secs << { 'nome' => [cod, nomes[i].to_s.upcase].compact.join(' - '), 'altura' => alt_c,
@@ -1377,7 +1484,7 @@ module MAVIC
             end
           end
 
-          s, pacote = escolher(ext, rw, ah - TT, fixa) unless pacote
+          s, pacote = escolher(ext, rw, ah - TT, fixa, com_corte_b: tem_b) unless pacote
           pacote.each_with_index do |itens, k|
             parte = pacote.size > 1 ? " (#{k + 1}/#{pacote.size})" : ''
             alt = itens.map { |v| v['y'] + v['h'] + TITULO }.max
@@ -1513,7 +1620,7 @@ module MAVIC
         plano
       end
 
-      LAYOUT_VER = 4
+      LAYOUT_VER = 5
 
       def self.aplicar_custom(plano, custom)
         return unless custom.is_a?(Hash) && !custom.empty?
@@ -1554,10 +1661,11 @@ module MAVIC
         bol_ant = defined?(Bolinhas) ? Bolinhas.temporario(m, false) : nil
 
         ro = m.rendering_options
-        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry DisplaySectionPlanes]
+        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry DisplaySectionPlanes SectionCutFilled SectionCutFillColor]
         ro_orig = {}
         chaves_ro.each { |k| ro_orig[k] = ro[k] if Marcenaria.ro_tem?(ro, k) }
         branco = Sketchup::Color.new(255, 255, 255)
+        cor_corte = Sketchup::Color.new(58, 55, 52)
         thumbs = {}
 
         begin
@@ -1590,6 +1698,9 @@ module MAVIC
             Marcenaria.ro_set(ro, 'DisplaySketchAxes', false)
             Marcenaria.ro_set(ro, 'HideConstructionGeometry', true)
             Marcenaria.ro_set(ro, 'DisplaySectionPlanes', false)
+            eh_corte = nome.end_with?(' - Corte lateral') || nome.end_with?(' - Corte BB')
+            Marcenaria.ro_set(ro, 'SectionCutFilled', eh_corte)
+            Marcenaria.ro_set(ro, 'SectionCutFillColor', cor_corte) if eh_corte
 
             # Aproxima o enquadramento para preencher bem a caixa da prévia
             vinfo = vista_por_cena[nome]
@@ -1690,8 +1801,12 @@ module MAVIC
           end
           moveis.each do |mv|
             cenas = JSON.parse(mv.get_attribute(Marcenaria::DICT_MOVEL, 'cenas') || '[]') rescue []
-            nome_mv = Marcenaria.dados_movel(mv)['nome']
-            next if Marcenaria::CENAS.all? { |c| cenas.include?("#{nome_mv} - #{c}") && m.pages["#{nome_mv} - #{c}"] }
+            cfg_mv = Marcenaria.dados_movel(mv)
+            nome_mv = cfg_mv['nome']
+            requeridas = Marcenaria::CENAS + (cfg_mv['corte_b'] ? ['Corte BB'] : [])
+            sig_atual = mv.get_attribute(Marcenaria::DICT_MOVEL, 'corte_sig').to_s
+            sig_esperada = Marcenaria.assinatura_cortes(cfg_mv)
+            next if sig_atual == sig_esperada && requeridas.all? { |c| cenas.include?("#{nome_mv} - #{c}") && m.pages["#{nome_mv} - #{c}"] }
             Marcenaria.gerar({ 'cenas' => true, 'cotas' => true, 'simbologia' => true,
                                'legendas' => true, 'silencioso' => true }, mv)
           end
@@ -1734,15 +1849,20 @@ module MAVIC
         Marcenaria.aplicar_fundo_branco(m)
         tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_INTERNA]
                      .map { |tn| m.layers[tn] }.compact
+        cor_corte = Sketchup::Color.new(58, 55, 52)
         moveis.each do |mv|
           nome_mv = Marcenaria.dados_movel(mv)['nome']
-          Marcenaria::CENAS.each do |c|
+          (Marcenaria::CENAS + ['Corte BB']).each do |c|
             pg = m.pages["#{nome_mv} - #{c}"]
             next unless pg && pg.valid?
             tags_cot.each { |t| pg.set_visibility(t, false) if pg.respond_to?(:set_visibility) }
             if pg.respond_to?(:rendering_options)
               Marcenaria.ro_set(pg.rendering_options, 'HideConstructionGeometry', true)
               Marcenaria.ro_set(pg.rendering_options, 'DisplaySectionPlanes', false)
+              if c == 'Corte lateral' || c == 'Corte BB'
+                Marcenaria.ro_set(pg.rendering_options, 'SectionCutFilled', true)
+                Marcenaria.ro_set(pg.rendering_options, 'SectionCutFillColor', cor_corte)
+              end
             end
           end
         end
@@ -1810,20 +1930,26 @@ module MAVIC
               titulo_vista(v['nome'], nil, vx, yt)
             else
               vp = viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
+              y_extra = nil
               if !v['movel'].nil?
                 mv = moveis_cad[v['movel'].to_i]
                 if mv
-                  if %w[frontal sem planta corte].include?(v['k'])
+                  if %w[frontal sem planta corte corte_b].include?(v['k'])
                     cadeias_cache[mv] ||= Marcenaria.calcular_cadeias_cotas(mv)
                     caminhos_cache[mv] ||= Marcenaria.encontrar_caminho(model.entities, mv)
                     desenhar_cotas_vista(vp, mv, v['k'], cadeias_cache[mv], caminhos_cache[mv])
+                  end
+                  if %w[planta frontal].include?(v['k'])
+                    y_extra = desenhar_linhas_corte(vp, mv, v['k'], cadeias_cache[mv], caminhos_cache[mv], format('%02d', idx + 1))
                   end
                   desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if v['k'] == 'frontal'
                 end
               elsif v['planta_pontos']
                 desenhar_planta_pontos(vp, v['planta_pontos'])
               end
-              yt = [y + v['h'] + 0.5, fh - MARGEM - RODAPE - 10.5].min
+              yt_base = y + v['h'] + 0.5
+              yt_base = [yt_base, y_extra + 1.5].max if y_extra
+              yt = [yt_base, fh - MARGEM - RODAPE - 10.5].min
               titulo_vista(v['nome'], v['escala'], x, yt)
             end
           end

@@ -650,7 +650,7 @@ module MAVIC
         ocultos = Marcenaria.materiais_ocultos
         grupos = {}
         Marcenaria.ler_pecas(mv, so_marcadas: true).each do |x|
-          mat = Marcenaria.material_de(x['e'])
+          mat = Marcenaria.material_peca(x)
           next unless mat
           next if ocultos.include?(mat.name)
           desc = Marcenaria.desc_material(mat, cfgm).to_s.strip

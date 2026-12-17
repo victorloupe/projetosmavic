@@ -434,7 +434,8 @@ module MAVIC
       end
 
       # Peça = instância marcada ou instância sem sub-instâncias (pula ignoradas e não explode decoração).
-      def self.pecas(ents, tr, out = [], nivel = 0, so_marcadas: false, sem_marcadas: nil)
+      # Cada item: [instância, transformação, material herdado dos grupos acima (ou nil)]
+      def self.pecas(ents, tr, out = [], nivel = 0, so_marcadas: false, sem_marcadas: nil, herdado: nil)
         return out if nivel > 10
         sem_marcadas ||= {}
         ents.each do |e|
@@ -443,22 +444,23 @@ module MAVIC
           fn = e.get_attribute(DICT_PECA, 'funcao')
           next if fora_do_executivo?(fn)
           t = tr * e.transformation
+          herd_filhos = e.material || herdado
           if so_marcadas
             if fn
-              out << [e, t]
+              out << [e, t, herdado]
             else
               d = defn(e)
               next if d.nil? || sem_marcadas[d.object_id]
               antes = out.size
-              pecas(d.entities, t, out, nivel + 1, so_marcadas: true, sem_marcadas: sem_marcadas)
+              pecas(d.entities, t, out, nivel + 1, so_marcadas: true, sem_marcadas: sem_marcadas, herdado: herd_filhos)
               sem_marcadas[d.object_id] = true if out.size == antes
             end
           elsif fn || !tem_filhos?(e)
-            out << [e, t]
+            out << [e, t, herdado]
           elsif bloco_decorativo?(e) && !contem_marcadas?(e, sem_marcadas, nivel + 1)
-            out << [e, t]
+            out << [e, t, herdado]
           else
-            pecas(defn(e).entities, t, out, nivel + 1, so_marcadas: false, sem_marcadas: sem_marcadas)
+            pecas(defn(e).entities, t, out, nivel + 1, so_marcadas: false, sem_marcadas: sem_marcadas, herdado: herd_filhos)
           end
         end
         out
@@ -479,22 +481,48 @@ module MAVIC
       def self.somar_areas(ents, areas, herdado, nivel, contador = nil)
         contador ||= [0]
         ents.each do |x|
-          break if contador[0] >= 250
+          break if contador[0] >= 1500
           if x.is_a?(Sketchup::Face)
             contador[0] += 1
-            mat = x.material || herdado
+            # face pintada só no verso (face invertida) também conta
+            mat = x.material || x.back_material || herdado
             areas[mat] += x.area if mat
-          elsif inst?(x) && nivel < 3 && !gerado?(x) && !fora_do_executivo?(x.get_attribute(DICT_PECA, 'funcao'))
+          elsif inst?(x) && nivel < 6 && !x.hidden? && !gerado?(x) && !fora_do_executivo?(x.get_attribute(DICT_PECA, 'funcao'))
             somar_areas(defn(x).entities, areas, x.material || herdado, nivel + 1, contador)
           end
         end
       end
 
-      def self.material_de(e)
+      # Material que mais cobre a peça (por área). herdado = material pintado num grupo acima da peça.
+      def self.material_de(e, herdado = nil)
         areas = Hash.new(0.0)
-        somar_areas(defn(e).entities, areas, e.material, 0, [0])
+        somar_areas(defn(e).entities, areas, e.material || herdado, 0, [0])
         par = areas.max_by { |_, a| a }
         par ? par[0] : nil
+      end
+
+      def self.grupo_de(fn)
+        fn && FUNCOES[fn] ? FUNCOES[fn]['grupo'] : 'Caixaria'
+      end
+
+      # Material escolhido à mão para um grupo de peças (quando o plugin não acha nenhum na peça)
+      def self.materiais_grupo
+        txt = model.get_attribute(DICT_CFG, 'materiais_grupo')
+        txt ? JSON.parse(txt) : {}
+      rescue StandardError
+        {}
+      end
+
+      # Material da peça lida por ler_pecas: o da própria peça (ou herdado); se não houver, o escolhido para o grupo.
+      def self.material_peca(x, mg = nil)
+        return x['mat'] if x.key?('mat')
+        mat = material_de(x['e'], x['herd'])
+        unless mat
+          nome = (mg || materiais_grupo)[grupo_de(x['f'])]
+          mat = nome ? model.materials[nome] : nil
+          x['manual'] = true if mat
+        end
+        x['mat'] = mat
       end
 
       def self.espessura(e, bb)
@@ -507,14 +535,14 @@ module MAVIC
         tf = quadro(dados_movel(movel)['frente'])
         inv = tf.inverse
         if so_marcadas
-          marcadas = pecas(defn(movel).entities, Geom::Transformation.new, [], 0, so_marcadas: true).map do |e, t|
-            { 'e' => e, 'bb' => caixa(e, inv * t), 'f' => e.get_attribute(DICT_PECA, 'funcao') }
+          marcadas = pecas(defn(movel).entities, Geom::Transformation.new, [], 0, so_marcadas: true, herdado: movel.material).map do |e, t, h|
+            { 'e' => e, 'bb' => caixa(e, inv * t), 'f' => e.get_attribute(DICT_PECA, 'funcao'), 'herd' => h }
           end
           return marcadas unless marcadas.empty?
         end
-        pecas(defn(movel).entities, Geom::Transformation.new).map do |e, t|
+        pecas(defn(movel).entities, Geom::Transformation.new, herdado: movel.material).map do |e, t, h|
           bb = caixa(e, inv * t)
-          { 'e' => e, 'bb' => bb, 'f' => e.get_attribute(DICT_PECA, 'funcao') }
+          { 'e' => e, 'bb' => bb, 'f' => e.get_attribute(DICT_PECA, 'funcao'), 'herd' => h }
         end
       end
 
@@ -635,6 +663,11 @@ module MAVIC
           atual = materiais_cfg.merge(desc)
           model.set_attribute(DICT_CFG, 'materiais', JSON.generate(atual))
           model.set_attribute(DICT_CFG, 'materiais_ocultos', JSON.generate(ocultos)) if ocultos.is_a?(Array)
+          if d['grupos'].is_a?(Hash)
+            mg = materiais_grupo
+            d['grupos'].each { |g, n| n.to_s.empty? ? mg.delete(g) : mg[g] = n.to_s }
+            model.set_attribute(DICT_CFG, 'materiais_grupo', JSON.generate(mg))
+          end
         else
           atual = materiais_cfg.merge(d || {})
           model.set_attribute(DICT_CFG, 'materiais', JSON.generate(atual))
@@ -662,14 +695,24 @@ module MAVIC
         nome_textura(mat) || mat.display_name.to_s
       end
 
+      # Lista para o painel: materiais achados nas peças do móvel (todas, marcadas ou não) +
+      # uma linha por grupo de peças em que nenhum material foi achado, para escolher à mão.
       def self.lista_materiais(movel = movel_da_selecao, so_marcadas: true)
         return nil unless movel
         cfg = materiais_cfg
         ocultos = materiais_ocultos
+        mg = materiais_grupo
         mats = {}
-        ler_pecas(movel, so_marcadas: so_marcadas).each do |x|
-          mat = material_de(x['e'])
-          next unless mat
+        sem = Hash.new(0)
+        manuais = {}
+        ler_pecas(movel, so_marcadas: false).each do |x|
+          mat = material_peca(x, mg)
+          grupo = grupo_de(x['f'])
+          unless mat
+            sem[grupo] += 1
+            next
+          end
+          manuais[grupo] = true if x['manual']
           item = mats[mat.name] ||= {
             'nome'     => mat.name,
             'exibicao' => mat.display_name,
@@ -678,14 +721,27 @@ module MAVIC
             'cor'      => [mat.color.red, mat.color.green, mat.color.blue],
             'esps'     => [],
             'qtd'      => 0,
+            'grupos'   => [],
             'ativo'    => !ocultos.include?(mat.name)
           }
           item['qtd'] += 1
+          item['grupos'] << grupo unless item['grupos'].include?(grupo)
           esp = espessura(x['e'], x['bb'])
           item['esps'] << esp if esp && esp >= 3 && esp <= 120 && !item['esps'].include?(esp)
         end
         mats.values.each { |m| m['esps'].sort! }
-        mats.values.sort_by { |m| [-m['qtd'], m['exibicao'].downcase] }
+        lista = mats.values.sort_by { |m| [-m['qtd'], m['exibicao'].downcase] }
+        # grupos sem material achado (ou com material escolhido à mão, para poder trocar)
+        pend = (sem.keys + manuais.keys).uniq
+        unless pend.empty?
+          opcoes = model.materials.to_a.select(&:valid?).map do |m|
+            { 'nome' => m.name, 'exibicao' => (nome_textura(m) || m.display_name).to_s }
+          end.sort_by { |o| o['exibicao'].downcase }
+          pend.sort.each do |g|
+            lista << { 'escolher' => true, 'grupo' => g, 'qtd' => sem[g], 'atual' => mg[g].to_s, 'opcoes' => opcoes }
+          end
+        end
+        lista
       end
 
       # ---------------- gerar ----------------
@@ -1091,7 +1147,7 @@ module MAVIC
         ocultos = materiais_ocultos
         grupos = {}
         lista.each do |x|
-          mat = material_de(x['e'])
+          mat = material_peca(x)
           next unless mat
           next if ocultos.include?(mat.name)
           desc = desc_material(mat, cfg).to_s.strip

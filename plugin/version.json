@@ -1,8 +1,8 @@
 {
-    "version": "0.24.0",
+    "version": "0.24.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "6932d10b47d86270732f21677996f235364e05bd912d57b73dfa4db603b183a4",
-    "changelog": "Eletrodomestico: marque peca a peca e escolha se aparece nos desenhos; se nao, o nome fica escrito no vao. Abertura (triangulo) em todas as portas, inclusive no lado de moveis em L. Material ja vem com o nome da textura (editavel) e e lido/salvo sozinho. Planta geral ocupa a folha inteira.",
+    "sha256": "aa7530f3598746affc11b45bcee63949e951630a549f1daef9b7ba7594b7b25c",
+    "changelog": "Materiais: le todas as pecas do movel (inclusive caixaria nao marcada), material herdado de grupos e pintado no verso da face. Grupo de pecas sem material encontrado ganha uma lista para escolher o material do modelo.",
     "mandatory": false,
     "published_at": "2026-12-17"
 }

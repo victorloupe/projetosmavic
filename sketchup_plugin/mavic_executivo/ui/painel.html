@@ -432,6 +432,8 @@
   .mat.off{opacity:.45}
   .mat input[type=checkbox]{width:auto;accent-color:var(--accent);flex:none}
   .sw{width:22px;height:22px;border-radius:6px;border:1px solid var(--line2);flex:none}
+  .mat-escolher{border-style:dashed;border-color:var(--accent)}
+  .mat-escolher select{width:100%;margin-top:3px}
   .frente{display:flex;gap:10px;align-items:center;margin-top:6px}
 
   /* ===== BIBLIOTECA DE PONTOS (ELÉTRICA / HIDRÁULICA) ===== */
@@ -1224,17 +1226,27 @@ function telaMarcenaria(){
   let matsHtml = '';
   if (S.mats){
     matsHtml = S.mats.length
-      ? S.mats.map((m,i) => `
+      ? S.mats.map((m,i) => m.escolher ? `
+          <div class="mat mat-escolher">
+            <span class="sw" style="background:repeating-linear-gradient(45deg,#E8E2D8 0 3px,#fff 3px 6px)"></span>
+            <div class="campo">
+              <span class="sub"><b>${esc(m.grupo)}</b>${m.qtd ? ` · ${m.qtd} peça(s) sem material encontrado` : ' · material escolhido à mão'}</span>
+              <select data-grupo="${esc(m.grupo)}" onchange="escolherMaterialGrupo(this)">
+                <option value="">— Escolher material do modelo —</option>
+                ${(m.opcoes || []).map(o => `<option value="${esc(o.nome)}" ${o.nome === m.atual ? 'selected' : ''}>${esc(o.exibicao)}</option>`).join('')}
+              </select>
+            </div>
+          </div>` : `
           <div class="mat ${m.ativo === false ? 'off' : ''}" id="matRow${i}">
             <input type="checkbox" data-mat-on="${i}" ${m.ativo !== false ? 'checked' : ''} onchange="document.getElementById('matRow${i}').classList.toggle('off', !this.checked)">
             <span class="sw" style="background:rgb(${m.cor.join(',')})"></span>
             <div class="campo">
-              <span class="sub">${esc(m.exibicao)}${m.textura && m.textura !== m.exibicao ? ' · textura: ' + esc(m.textura) : ''}${m.esps.length ? ' · ' + m.esps.join('/') + 'mm' : ''} (${m.qtd})</span>
+              <span class="sub">${esc(m.exibicao)}${m.textura && m.textura !== m.exibicao ? ' · textura: ' + esc(m.textura) : ''}${(m.grupos || []).length ? ' · ' + esc(m.grupos.join(', ')) : ''}${m.esps.length ? ' · ' + m.esps.join('/') + 'mm' : ''} (${m.qtd})</span>
               <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Freijó 18mm">
             </div>
           </div>`).join('')
         + `<button class="btn sm" style="margin-top:8px" onclick="salvarMateriais()">${ico('save', 12)}Salvar materiais</button>`
-      : '<div class="sub" style="margin-top:6px">Nenhum material encontrado nas peças marcadas.</div>';
+      : '<div class="sub" style="margin-top:6px">Nenhum material encontrado nas peças do móvel.</div>';
   }
   const optChip = (k, t) => `<label class="opt-chip ${S.ger[k] ? 'on' : ''}"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked;render()">${S.ger[k] ? ico('check', 11, 2.5) : ''}${t}</label>`;
 
@@ -1337,6 +1349,13 @@ function configMovel(){
   }));
   S.editMovel = false;
   toast('Móvel e cortes atualizados!');
+}
+// Material escolhido para um grupo de peças em que o plugin não achou material: salva e relê a lista
+function escolherMaterialGrupo(sel){
+  salvarMateriais(true);
+  sketchup.salvarMateriais(JSON.stringify({grupos: {[sel.dataset.grupo]: sel.value}}));
+  sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas, auto: true}));
+  toast(sel.value ? 'Material aplicado ao grupo!' : 'Escolha removida');
 }
 function salvarMateriais(silencioso){
   const desc = {}, ocultos = [];

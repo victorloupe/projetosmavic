@@ -150,8 +150,8 @@ module MAVIC
         vis = tags.map { |n| [n, Marcenaria.tag(n).visible?] }.to_h
         ro = m.rendering_options
         mostra_cortes = ro['DisplaySectionPlanes']
-        fill_orig = ro.key?('SectionCutFilled') ? ro['SectionCutFilled'] : nil
-        fill_cor_orig = ro.key?('SectionCutFillColor') ? ro['SectionCutFillColor'] : nil
+        fill_orig = Marcenaria.ro_tem?(ro, 'SectionCutFilled') ? ro['SectionCutFilled'] : nil
+        fill_cor_orig = Marcenaria.ro_tem?(ro, 'SectionCutFillColor') ? ro['SectionCutFillColor'] : nil
         ocultos_imovel = []
         ocultos = []
         nomes = []
@@ -172,9 +172,9 @@ module MAVIC
           Marcenaria.tag(Marcenaria::TAG_IGNORAR).visible = true
           Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = false }
           ro['DisplaySectionPlanes'] = false
-          ro['HideConstructionGeometry'] = true if ro.key?('HideConstructionGeometry')
-          ro['SectionCutFilled'] = true if ro.key?('SectionCutFilled')
-          ro['SectionCutFillColor'] = Sketchup::Color.new(72, 70, 68) if ro.key?('SectionCutFillColor')
+          Marcenaria.ro_set(ro, 'HideConstructionGeometry', true)
+          Marcenaria.ro_set(ro, 'SectionCutFilled', true)
+          Marcenaria.ro_set(ro, 'SectionCutFillColor', Sketchup::Color.new(72, 70, 68))
           asp = view.vpwidth.to_f / [view.vpheight, 1].max
 
           # Planta de pontos: corte horizontal arquitetônico (padrão 1,45 m acima do piso do imóvel)
@@ -188,8 +188,8 @@ module MAVIC
           view.camera = cam
           n = nome_cena(cat, 'Planta de pontos')
           pg_pl = m.pages.add(n)
-          if pg_pl && pg_pl.respond_to?(:rendering_options) && pg_pl.rendering_options && pg_pl.rendering_options.key?('HideConstructionGeometry')
-            pg_pl.rendering_options['HideConstructionGeometry'] = true
+          if pg_pl && pg_pl.respond_to?(:rendering_options)
+            Marcenaria.ro_set(pg_pl.rendering_options, 'HideConstructionGeometry', true)
           end
           nomes << n
 

@@ -1,8 +1,8 @@
 {
-    "version":  "0.19.0",
+    "version":  "0.19.1",
     "download_url":  "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256":  "6cd3dbd7fa717414f1b21200b05a0ec690f597bfdb052f2595e41dd47ea237bb",
-    "changelog":  "Portas copiadas/componentes agora recebem marcacao independente (cada porta abre para seu lado sem alterar a outra) e novo visual de estudio com cabecalho escuro, botoes carbono e tiles compactos.",
+    "sha256":  "4e13b938d84a1ff1061dd7ed0512f7c86d0b176a901cfd916a5a0012864e9f67",
+    "changelog":  "Correcao de erro ao gerar executivo (RenderingOptions#key? no SketchUp 2024) e garantia de fundo branco e linhas guias ocultas nas cenas.",
     "mandatory":  false,
     "published_at":  "2026-12-16"
 }

@@ -1556,7 +1556,7 @@ module MAVIC
         ro = m.rendering_options
         chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry]
         ro_orig = {}
-        chaves_ro.each { |k| ro_orig[k] = ro[k] if ro.key?(k) }
+        chaves_ro.each { |k| ro_orig[k] = ro[k] if Marcenaria.ro_tem?(ro, k) }
         branco = Sketchup::Color.new(255, 255, 255)
         thumbs = {}
 
@@ -1576,15 +1576,15 @@ module MAVIC
             next unless pg && pg.valid?
             m.pages.selected_page = pg
             # Força fundo branco puro, sem eixos e sem linhas guias em cada cena antes de capturar
-            ro['BackgroundColor'] = branco if ro.key?('BackgroundColor')
-            ro['SkyColor'] = branco if ro.key?('SkyColor')
-            ro['GroundColor'] = branco if ro.key?('GroundColor')
-            ro['DrawGround'] = false if ro.key?('DrawGround')
-            ro['DrawHorizon'] = false if ro.key?('DrawHorizon')
-            ro['DisplaySky'] = false if ro.key?('DisplaySky')
-            ro['DisplayFog'] = false if ro.key?('DisplayFog')
-            ro['DisplaySketchAxes'] = false if ro.key?('DisplaySketchAxes')
-            ro['HideConstructionGeometry'] = true if ro.key?('HideConstructionGeometry')
+            Marcenaria.ro_set(ro, 'BackgroundColor', branco)
+            Marcenaria.ro_set(ro, 'SkyColor', branco)
+            Marcenaria.ro_set(ro, 'GroundColor', branco)
+            Marcenaria.ro_set(ro, 'DrawGround', false)
+            Marcenaria.ro_set(ro, 'DrawHorizon', false)
+            Marcenaria.ro_set(ro, 'DisplaySky', false)
+            Marcenaria.ro_set(ro, 'DisplayFog', false)
+            Marcenaria.ro_set(ro, 'DisplaySketchAxes', false)
+            Marcenaria.ro_set(ro, 'HideConstructionGeometry', true)
             view.refresh if view.respond_to?(:refresh)
             tmp = File.join(Sketchup.temp_dir, "mavic_thumb_#{idx}_#{Time.now.to_i}.jpg")
             ok = view.write_image(filename: tmp, width: w_px, height: h_px, antialias: true, compression: 0.80)
@@ -1711,15 +1711,15 @@ module MAVIC
             pg = m.pages["#{nome_mv} - #{c}"]
             next unless pg && pg.valid?
             tags_cot.each { |t| pg.set_visibility(t, false) if pg.respond_to?(:set_visibility) }
-            if pg.respond_to?(:rendering_options) && pg.rendering_options && pg.rendering_options.key?('HideConstructionGeometry')
-              pg.rendering_options['HideConstructionGeometry'] = true
+            if pg.respond_to?(:rendering_options)
+              Marcenaria.ro_set(pg.rendering_options, 'HideConstructionGeometry', true)
             end
           end
         end
         m.pages.each do |pg|
           next unless pg && pg.valid?
-          if pg.respond_to?(:rendering_options) && pg.rendering_options && pg.rendering_options.key?('HideConstructionGeometry')
-            pg.rendering_options['HideConstructionGeometry'] = true
+          if pg.respond_to?(:rendering_options)
+            Marcenaria.ro_set(pg.rendering_options, 'HideConstructionGeometry', true)
           end
         end
         m.commit_operation

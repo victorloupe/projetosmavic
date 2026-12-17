@@ -863,25 +863,39 @@ module MAVIC
         finalizar_aux(g, tf)
       end
 
+      def self.ro_tem?(ro, chave)
+        return false unless ro
+        ro.keys.include?(chave)
+      rescue StandardError
+        false
+      end
+
+      def self.ro_set(ro, chave, valor)
+        return unless ro && ro_tem?(ro, chave)
+        ro[chave] = valor
+      rescue StandardError
+        nil
+      end
+
       def self.aplicar_fundo_branco(m)
         ro = m.rendering_options
         branco = Sketchup::Color.new(255, 255, 255)
         grafite = Sketchup::Color.new(72, 68, 63)
-        ro['BackgroundColor'] = branco if ro.key?('BackgroundColor')
-        ro['SkyColor'] = branco if ro.key?('SkyColor')
-        ro['GroundColor'] = branco if ro.key?('GroundColor')
-        ro['ForegroundColor'] = grafite if ro.key?('ForegroundColor')
-        ro['DrawGround'] = false if ro.key?('DrawGround')
-        ro['DrawHorizon'] = false if ro.key?('DrawHorizon')
-        ro['DisplaySky'] = false if ro.key?('DisplaySky')
-        ro['DisplayFog'] = false if ro.key?('DisplayFog')
-        ro['DisplaySketchAxes'] = false if ro.key?('DisplaySketchAxes')
+        ro_set(ro, 'BackgroundColor', branco)
+        ro_set(ro, 'SkyColor', branco)
+        ro_set(ro, 'GroundColor', branco)
+        ro_set(ro, 'ForegroundColor', grafite)
+        ro_set(ro, 'DrawGround', false)
+        ro_set(ro, 'DrawHorizon', false)
+        ro_set(ro, 'DisplaySky', false)
+        ro_set(ro, 'DisplayFog', false)
+        ro_set(ro, 'DisplaySketchAxes', false)
         # Nunca exportar linhas guias / pontos guias nas cenas e pranchas
-        ro['HideConstructionGeometry'] = true if ro.key?('HideConstructionGeometry')
+        ro_set(ro, 'HideConstructionGeometry', true)
         # Traços mais suaves e elegantes: desliga perfis grossos e afina corte
-        ro['DrawSilhouettes'] = false if ro.key?('DrawSilhouettes')
-        ro['SectionCutWidth'] = 1 if ro.key?('SectionCutWidth')
-        ro['SectionCutDrawEdges'] = true if ro.key?('SectionCutDrawEdges')
+        ro_set(ro, 'DrawSilhouettes', false)
+        ro_set(ro, 'SectionCutWidth', 1)
+        ro_set(ro, 'SectionCutDrawEdges', true)
         m.styles.update_selected_style if m.styles && m.styles.respond_to?(:update_selected_style)
       rescue StandardError
         nil
@@ -939,8 +953,8 @@ module MAVIC
             pg_ant = m.pages[n]
             m.pages.erase(pg_ant) if pg_ant && pg_ant.valid?
             pg_nova = m.pages.add(n)
-            if pg_nova && pg_nova.respond_to?(:rendering_options) && pg_nova.rendering_options && pg_nova.rendering_options.key?('HideConstructionGeometry')
-              pg_nova.rendering_options['HideConstructionGeometry'] = true
+            if pg_nova && pg_nova.respond_to?(:rendering_options)
+              ro_set(pg_nova.rendering_options, 'HideConstructionGeometry', true)
             end
             nomes << n
           end

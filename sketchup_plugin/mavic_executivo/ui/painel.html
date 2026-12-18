@@ -1044,21 +1044,51 @@ const LADOS_FRENTE = {
   '-x': ['Lado da vista Esquerda', '-X'],
   '+x': ['Lado da vista Direita', '+X']
 };
+// Onde cada lado está na sua tela agora (vem do SketchUp e muda quando você gira a câmera)
+const NOME_SLOT = {baixo:'Virado pra você', cima:'Lado de lá', esq:'Lado esquerdo', dir:'Lado direito'};
+function slotsTela(pid){
+  const m = S.ladosTela;
+  if (m && String(m.pid) === String(pid) && m.baixo) return m;
+  return {baixo:'-y', cima:'+y', esq:'-x', dir:'+x', fixo:true};
+}
+function rotuloLado(slot, k, f, fixo){
+  if (k === f) return `FRENTE<small>${fixo ? LADOS_FRENTE[k][1] : NOME_SLOT[slot].toLowerCase()}</small>`;
+  return `${fixo ? LADOS_FRENTE[k][0].replace('Lado da vista ', '') : NOME_SLOT[slot]}<small>${fixo ? LADOS_FRENTE[k][1] : 'clique p/ ser a frente'}</small>`;
+}
+function gradeFrente(f, pid){
+  const sl = slotsTela(pid);
+  const b = slot => { const k = sl[slot]; return `<button type="button" class="fr-lado ${k === f ? 'on' : ''}" data-f="${k}" data-slot="${slot}"
+      onclick="escolherFrente('${k}')" onmouseenter="enviarPreviaFrente('${k}')" onmouseleave="enviarPreviaFrente()"
+      title="${LADOS_FRENTE[k][0]} (${LADOS_FRENTE[k][1]})">${rotuloLado(slot, k, f, sl.fixo)}</button>`; };
+  return `<span></span>${b('cima')}<span></span>
+        ${b('esq')}<span class="fr-movel">móvel<small>${sl.fixo ? 'visto de cima' : 'como você vê agora'}</small></span>${b('dir')}
+        <span></span>${b('baixo')}<span></span>`;
+}
+function infoFrente(f, pid){
+  const sl = slotsTela(pid);
+  if (sl.fixo) return `Frente: <b>${LADOS_FRENTE[f][0]}</b> (${LADOS_FRENTE[f][1]})`;
+  const slot = Object.keys(NOME_SLOT).find(k => sl[k] === f);
+  return `Frente: <b>${NOME_SLOT[slot].toLowerCase()}</b> na sua tela agora · ${LADOS_FRENTE[f][0].replace('Lado da vista ', 'vista ')} (${LADOS_FRENTE[f][1]})`;
+}
+function receberLadosTela(m){
+  if (JSON.stringify(S.ladosTela) === JSON.stringify(m)) return;
+  S.ladosTela = m;
+  const inp = document.getElementById('mvFrente'), g = document.getElementById('frGrade');
+  if (!inp || !g) return;
+  const pid = inp.dataset.pid || m.pid;
+  if (String(pid) !== String(m.pid)) return;
+  g.innerHTML = gradeFrente(inp.value, pid);
+  const info = document.getElementById('mvFrenteInfo');
+  if (info) info.innerHTML = infoFrente(inp.value, pid);
+}
 function seletorFrente(f, pid){
   f = LADOS_FRENTE[f] ? f : '-y';
-  const b = k => `<button type="button" class="fr-lado ${k === f ? 'on' : ''}" data-f="${k}"
-      onclick="escolherFrente('${k}')" onmouseenter="enviarPreviaFrente('${k}')" onmouseleave="enviarPreviaFrente()"
-      title="${LADOS_FRENTE[k][0]} (${LADOS_FRENTE[k][1]})">${k === f ? 'FRENTE' : LADOS_FRENTE[k][0].replace('Lado da vista ', '')}<small>${LADOS_FRENTE[k][1]}</small></button>`;
   return `
     <div class="campo" style="margin-top:8px">
-      <span class="sub">Qual lado é a frente? <b>Passe o mouse</b> para ver no 3D a placa vermelha <b>FRENTE</b>; clique para escolher.</span>
+      <span class="sub">Qual lado é a frente? Os botões seguem a sua câmera: <b>"Virado pra você"</b> é o lado que está de frente para você na tela agora. <b>Passe o mouse</b> para ver a placa vermelha <b>FRENTE</b> no 3D.</span>
       <input type="hidden" id="mvFrente" value="${f}" data-pid="${pid || ''}">
-      <div class="fr-grade">
-        <span></span>${b('+y')}<span></span>
-        ${b('-x')}<span class="fr-movel">móvel<small>visto de cima</small></span>${b('+x')}
-        <span></span>${b('-y')}<span></span>
-      </div>
-      <div class="fr-info" id="mvFrenteInfo">Frente: <b>${LADOS_FRENTE[f][0]}</b> (${LADOS_FRENTE[f][1]})</div>
+      <div class="fr-grade" id="frGrade">${gradeFrente(f, pid)}</div>
+      <div class="fr-info" id="mvFrenteInfo">${infoFrente(f, pid)}</div>
       <button class="btn xs" style="margin-top:4px;align-self:flex-start" onclick="sketchup.definirFrente3d('${pid || ''}')">${ico('click', 11)}Ou clique na face da frente no 3D</button>
     </div>`;
 }
@@ -1066,13 +1096,10 @@ function escolherFrente(k){
   const inp = document.getElementById('mvFrente');
   if (!inp) return;
   inp.value = k;
-  document.querySelectorAll('.fr-lado').forEach(bt => {
-    const on = bt.dataset.f === k;
-    bt.classList.toggle('on', on);
-    bt.innerHTML = (on ? 'FRENTE' : LADOS_FRENTE[bt.dataset.f][0].replace('Lado da vista ', '')) + `<small>${LADOS_FRENTE[bt.dataset.f][1]}</small>`;
-  });
+  const g = document.getElementById('frGrade');
+  if (g) g.innerHTML = gradeFrente(k, inp.dataset.pid);
   const info = document.getElementById('mvFrenteInfo');
-  if (info) info.innerHTML = `Frente: <b>${LADOS_FRENTE[k][0]}</b> (${LADOS_FRENTE[k][1]})`;
+  if (info) info.innerHTML = infoFrente(k, inp.dataset.pid);
   enviarPreviaFrente();
 }
 // Mostra no 3D o lado k (ou o escolhido, sem k). Sem o formulário aberto, apaga a placa.

@@ -1,8 +1,8 @@
 {
-    "version": "0.26.0",
+    "version": "0.26.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "0ff93370b0fbe55c95983daf7d505ffca7a7073fa4393b603984f86fcffd666c",
-    "changelog": "Frente do movel mais facil: botoes em volta da planta do movel (Frontal, Traseira, Esquerda, Direita) e placa vermelha FRENTE no 3D ao passar o mouse e ao escolher.",
+    "sha256": "c73ef2fc2b669a46d902d6185c6a8c0b93d3922ad42582f0763a4cad75213476",
+    "changelog": "Escolha da frente segue a camera: os botoes mostram o lado virado pra voce, de la, esquerdo e direito como voce ve agora, e se reorganizam ao girar. Placa FRENTE desenhada por cima de tudo e no lugar certo mesmo com o movel aberto.",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

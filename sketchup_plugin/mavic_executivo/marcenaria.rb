@@ -754,6 +754,63 @@ module MAVIC
       end
 
       # ---------------- gerar ----------------
+      # Transformação que leva o conteúdo de ent (definição) para o mundo, respeitando o grupo aberto:
+      # enquanto um grupo está aberto para edição, o que está dentro dele já vem em coordenadas do mundo
+      # (mesma regra das etiquetas 3D). Sem nada aberto, é o produto do caminho inteiro.
+      def self.tr_conteudo(ent)
+        cam = encontrar_caminho(model.entities, ent) || [ent]
+        ap = model.active_path || []
+        return Geom::Transformation.new if ap.include?(ent)
+        k = ap.empty? ? -1 : (cam.index(ap.last) || -1)
+        cam[(k + 1)..-1].inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+      rescue StandardError
+        Geom::Transformation.new
+      end
+
+      # Caixa do conteúdo de ent no mesmo espaço usado por tr_conteudo
+      def self.caixa_conteudo(ent)
+        bb = Geom::BoundingBox.new
+        defn(ent).entities.each do |e|
+          next unless e.valid? && (e.is_a?(Sketchup::Face) || e.is_a?(Sketchup::Edge) || inst?(e))
+          next if inst?(e) && (gerado?(e) || e.hidden?)
+          b = e.bounds
+          bb.add(b) unless b.empty?
+        end
+        bb.empty? ? defn(ent).bounds : bb
+      end
+
+      # Onde cada lado do móvel aparece na tela agora: { 'baixo' => '-y', 'cima' => '+y', 'esq' => '-x', 'dir' => '+x' }
+      # 'baixo' = lado virado para você. Gira junto com a câmera.
+      def self.lados_na_tela(ent, view = model.active_view)
+        w = tr_conteudo(ent)
+        cam = view.camera
+        up = Z_AXIS
+        fwd = cam.direction
+        fwd = Geom::Vector3d.new(fwd.x, fwd.y, 0)
+        if fwd.length < 0.15
+          # olhando de cima: "para frente" na tela é o up da câmera
+          u = cam.up
+          fwd = Geom::Vector3d.new(u.x, u.y, 0)
+        end
+        return nil if fwd.length < 1.0e-6
+        fwd.normalize!
+        dir = fwd * up
+        dir.normalize!
+        slots = {}
+        FRENTES.each do |f, v|
+          n = Geom::Vector3d.new(-v[0], -v[1], -v[2]).transform(w)
+          n = Geom::Vector3d.new(n.x, n.y, 0)
+          next if n.length < 1.0e-6
+          n.normalize!
+          ang = Math.atan2(n % dir, -(n % fwd)) * 180.0 / Math::PI
+          slot = { 0 => 'baixo', 90 => 'dir', 180 => 'cima', -180 => 'cima', -90 => 'esq' }[(ang / 90.0).round * 90]
+          slots[slot] = f if slot && !slots.key?(slot)
+        end
+        slots.size == 4 ? slots : nil
+      rescue StandardError
+        nil
+      end
+
       def self.encontrar_caminho(ents, alvo, caminho = [], nivel = 0, sem_alvo = nil)
         sem_alvo ||= {}
         ents.each do |e|

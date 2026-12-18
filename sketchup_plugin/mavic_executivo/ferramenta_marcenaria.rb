@@ -808,8 +808,8 @@ module MAVIC
       def preparar_geometria
         return unless @movel && @movel.valid?
         m = Sketchup.active_model
-        caminho = Marcenaria.encontrar_caminho(m.entities, @movel) || [@movel]
-        w_tr = caminho.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        # respeita o móvel aberto para edição (conteúdo já em coordenadas do mundo)
+        w_tr = Marcenaria.tr_conteudo(@movel)
         cfg = Marcenaria.dados_movel(@movel)
         @tf = Marcenaria.quadro(cfg['frente'])
         @tw = w_tr * @tf

@@ -441,14 +441,19 @@ module MAVIC
       # ent = móvel (ou grupo selecionado ainda sem definir), frente = '-y' | '+y' | '-x' | '+x'; nil limpa
       def self.previa_frente(model, ent, frente)
         @previa = nil
+        @ent_tela = nil
         if ent && ent.valid? && Marcenaria::FRENTES.key?(frente)
-          cam = Marcenaria.encontrar_caminho(model.entities, ent) || [ent]
-          w_tr = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+          w = Marcenaria.tr_conteudo(ent)
           q = Marcenaria.quadro(frente)
           bb = Geom::BoundingBox.new
-          db = ent.definition.bounds
+          db = Marcenaria.caixa_conteudo(ent)
           8.times { |i| bb.add(db.corner(i).transform(q.inverse)) } unless db.empty?
-          @previa = { tw: w_tr * q, bb: bb } unless bb.empty?
+          @previa = { tw: w * q, bb: bb } unless bb.empty?
+          novo = !@ent_tela_ant.equal?(ent)
+          @ent_tela = ent
+          @ent_tela_ant = ent
+          enviar_lados_tela(model.active_view, novo)
+          observar_camera(model.active_view)
         end
         # a placa aparece mesmo com as Etiquetas 3D desligadas (liga o desenho só para ela)
         aplicar(model) unless (@overlays || {})[model]
@@ -457,6 +462,32 @@ module MAVIC
         model.active_view.invalidate
       rescue StandardError => e
         puts "[MAVIC Executivo] Prévia frente: #{e.message}"
+      end
+
+      # Manda ao painel onde cada lado do móvel está na tela (só quando muda)
+      def self.enviar_lados_tela(view, forcar = false)
+        return unless @ent_tela && @ent_tela.valid?
+        mapa = Marcenaria.lados_na_tela(@ent_tela, view)
+        return unless mapa
+        return if !forcar && mapa == @ultimo_mapa
+        @ultimo_mapa = mapa
+        Painel.enviar('receberLadosTela', mapa.merge('pid' => @ent_tela.persistent_id))
+      rescue StandardError
+        nil
+      end
+
+      class ObservadorCamera < Sketchup::ViewObserver
+        def onViewChanged(view)
+          Bolinhas.enviar_lados_tela(view)
+        end
+      end
+
+      def self.observar_camera(view)
+        return if @obs_camera
+        @obs_camera = ObservadorCamera.new
+        view.add_observer(@obs_camera)
+      rescue StandardError
+        @obs_camera = nil
       end
 
       def self.previa
@@ -602,25 +633,35 @@ module MAVIC
             xm = (x0 + x1) / 2.0
             zm = (z0 + z1) / 2.0
             w = ->(x, y, z) { Geom::Point3d.new(x, y, z).transform(tw) }
+            # tudo em 2D por cima do desenho (a frente costuma coincidir com as portas e sumiria atrás delas)
+            olho = view.camera.eye
+            dirc = view.camera.direction
+            na_frente = ->(pt) { (pt - olho) % dirc > 0 }
             face = [w.call(x0, y0, z0), w.call(x1, y0, z0), w.call(x1, y0, z1), w.call(x0, y0, z1)]
             vermelho = Sketchup::Color.new(197, 48, 48)
-            view.drawing_color = Sketchup::Color.new(197, 48, 48, 70)
-            view.draw(GL_QUADS, face)
-            view.line_stipple = ''
-            view.line_width = 4
-            view.drawing_color = vermelho
-            view.draw(GL_LINE_LOOP, face)
+            if face.all? { |pt| na_frente.call(pt) }
+              f2 = face.map { |pt| view.screen_coords(pt) }
+              view.drawing_color = Sketchup::Color.new(197, 48, 48, 80)
+              view.draw2d(GL_QUADS, f2)
+              view.line_stipple = ''
+              view.line_width = 4
+              view.drawing_color = vermelho
+              view.draw2d(GL_LINE_LOOP, f2)
+            end
             # seta no piso, saindo da frente para fora
             comp = [[(x1 - x0) * 0.35, 450.mm.to_f].max, 900.mm.to_f].min
             asa = comp * 0.28
             zb = z0 + 5.mm.to_f
-            base = w.call(xm, y0, zb)
-            ponta = w.call(xm, y0 - comp, zb)
-            a1 = w.call(xm - asa * 0.7, y0 - comp + asa, zb)
-            a2 = w.call(xm + asa * 0.7, y0 - comp + asa, zb)
-            view.line_width = 6
-            view.draw(GL_LINES, [base, ponta])
-            view.draw(GL_TRIANGLES, [ponta, a1, a2])
+            pts = [w.call(xm, y0, zb), w.call(xm, y0 - comp, zb),
+                   w.call(xm - asa * 0.7, y0 - comp + asa, zb), w.call(xm + asa * 0.7, y0 - comp + asa, zb)]
+            if pts.all? { |pt| na_frente.call(pt) }
+              base, ponta, a1, a2 = pts.map { |pt| view.screen_coords(pt) }
+              view.line_stipple = ''
+              view.line_width = 6
+              view.drawing_color = vermelho
+              view.draw2d(GL_LINES, [base, ponta])
+              view.draw2d(GL_TRIANGLES, [ponta, a1, a2])
+            end
             # etiqueta no meio da face
             sp = view.screen_coords(w.call(xm, y0, zm))
             txt = 'FRENTE'

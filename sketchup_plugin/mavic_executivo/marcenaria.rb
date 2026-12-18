@@ -43,6 +43,8 @@ module MAVIC
         'fundo'        => { 'nome' => 'Fundo',                           'grupo' => 'Fundo',             'frente' => false, 'texto' => nil },
         'tamponamento' => { 'nome' => 'Tamponamento',                    'grupo' => 'Tamponamento',      'frente' => false, 'texto' => nil },
         'painel'       => { 'nome' => 'Painel / Ripado',                 'grupo' => 'Painel / Ripado',   'frente' => false, 'texto' => nil },
+        'mesa'         => { 'nome' => 'Mesa / Tampo de mesa',            'grupo' => 'Mesa',              'frente' => false, 'texto' => nil },
+        'nomeada'      => { 'nome' => 'Peça com nome (você escreve)',    'grupo' => 'Outras peças',      'frente' => false, 'texto' => nil },
         'decoracao'    => { 'nome' => 'Decoração (só na perspectiva)',   'grupo' => 'Decoração',         'frente' => false, 'texto' => nil },
         'eletro'       => { 'nome' => 'Eletrodoméstico',                 'grupo' => 'Eletrodoméstico',   'frente' => false, 'texto' => nil },
         'ignorar'      => { 'nome' => 'Ignorar (TV, decoração, etc.)',   'grupo' => 'Ignorar',           'frente' => false, 'texto' => nil }
@@ -215,10 +217,8 @@ module MAVIC
           return
         end
         extra = {}
-        if funcao == 'eletro'
-          extra = perguntar_eletro(sel.first)
-          return unless extra
-        end
+        extra = perguntar_extra(funcao, sel.first)
+        return unless extra
         model.start_operation('MAVIC - Marcar peças', true)
         sel.each { |e| aplicar_funcao(e, funcao, extra) }
         model.commit_operation
@@ -239,6 +239,11 @@ module MAVIC
         return unless FUNCOES[fn]
         e.set_attribute(DICT_PECA, 'funcao', fn)
         %w[eletro_mostrar eletro_nome].each { |k| e.delete_attribute(DICT_PECA, k) } unless fn == 'eletro'
+        if fn == 'nomeada'
+          e.set_attribute(DICT_PECA, 'nome_peca', extra['nome'].to_s)
+        else
+          e.delete_attribute(DICT_PECA, 'nome_peca')
+        end
         if FUNCOES[fn]['frente']
           e.layer = tag(TAG_FRENTES)
         elsif fn == 'eletro'
@@ -251,6 +256,35 @@ module MAVIC
         elsif tag_de_peca?(e.layer)
           e.layer = padrao
         end
+      end
+
+      # Perguntas extras de algumas marcações. Devolve o hash extra ({} se não precisa) ou nil se cancelar.
+      def self.perguntar_extra(fn, e = nil)
+        case fn
+        when 'eletro' then perguntar_eletro(e)
+        when 'nomeada' then perguntar_nome_peca(e)
+        else {}
+        end
+      end
+
+      # Peça com nome livre (ex.: BANCO, APARADOR, NICHO): o nome aparece nas bolinhas e nas legendas.
+      def self.perguntar_nome_peca(e = nil)
+        atual = e && e.valid? ? e.get_attribute(DICT_PECA, 'nome_peca').to_s : ''
+        atual = nome_sugerido(e) if atual.empty?
+        res = UI.inputbox(['Nome da peça (ex.: BANCO, APARADOR, NICHO)'], [atual], 'Peça com nome')
+        return nil unless res
+        nome = res[0].to_s.strip.upcase
+        nome = 'PEÇA' if nome.empty?
+        { 'nome' => nome }
+      end
+
+      # Grupo da peça nas legendas: a peça com nome usa o próprio nome
+      def self.grupo_peca(x)
+        if x['f'] == 'nomeada' && x['e'] && x['e'].valid?
+          n = x['e'].get_attribute(DICT_PECA, 'nome_peca').to_s.strip
+          return n.capitalize unless n.empty?
+        end
+        grupo_de(x['f'])
       end
 
       # Pergunta se o eletrodoméstico aparece nos desenhos; se não, pede o nome que vai escrito no vão.
@@ -1253,7 +1287,7 @@ module MAVIC
           next if ocultos.include?(mat.name)
           desc = desc_material(mat, cfg).to_s.strip
           next if desc.empty?
-          grupo = x['f'] && FUNCOES[x['f']] ? FUNCOES[x['f']]['grupo'] : 'Caixaria'
+          grupo = grupo_peca(x)
           esp = espessura(x['e'], x['bb'])
           chave = [grupo, desc]
           reg = (grupos[chave] ||= { 'x' => x, 'esps' => [] })

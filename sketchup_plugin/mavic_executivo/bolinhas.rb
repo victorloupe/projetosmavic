@@ -29,6 +29,8 @@ module MAVIC
         'fundo'        => [[100, 116, 139], 'F',  'Fundo'],
         'tamponamento' => [[190, 24, 93],   'T',  'Tamponamento'],
         'painel'       => [[146, 98, 58],   'PN', 'Painel / Ripado'],
+        'mesa'         => [[133, 77, 14],   'M',  'Mesa'],
+        'nomeada'      => [[8, 145, 178],   'N',  'Peça com nome'],
         'decoracao'    => [[192, 38, 211],  'D',  'Decoração'],
         'eletro'       => [[41, 37, 36],    'EL', 'Eletrodoméstico']
       }.freeze
@@ -167,6 +169,7 @@ module MAVIC
               w.call(x0, y0, z0), w.call(x1, y0, z0), w.call(x1, y0, z1), w.call(x0, y0, z1)
             ] : nil
           }
+          item[:nome] = e.get_attribute(Marcenaria::DICT_PECA, 'nome_peca').to_s if f == 'nomeada'
           case f
           when 'porta_esq'
             item[:borda] = [w.call(x0, y0, z0), w.call(x0, y0, z1)]
@@ -241,6 +244,10 @@ module MAVIC
               a = (bb.depth.to_f * 2.54).round
               nm = e.name.to_s.strip
               nm = '' if nm =~ /\AGroup#\d+\z/i
+              if fn == 'nomeada'
+                pn = e.get_attribute(Marcenaria::DICT_PECA, 'nome_peca').to_s
+                nm = pn unless pn.empty?
+              end
               if fn == 'eletro'
                 en = e.get_attribute(Marcenaria::DICT_PECA, 'eletro_nome').to_s
                 nm = en unless en.empty?
@@ -573,6 +580,7 @@ module MAVIC
                 next
               end
               cor_rgb, letra, nome = Bolinhas::ESTILO[it[:f]] || [[80, 80, 80], '?', it[:f]]
+              nome = it[:nome].capitalize if it[:nome] && !it[:nome].empty?
               cor = cor_cache(cor_rgb)
               selecionada = sel.include?(it[:e])
 

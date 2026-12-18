@@ -169,6 +169,8 @@ module MAVIC
           Sketchup.status_text = 'MAVIC Pincel [Ignorar]: Clique no bloco (planta, adega, TV) para ignorar inteiro · Tab/Shift ajusta nível · Esc sai.'
         elsif @funcao == 'eletro'
           Sketchup.status_text = 'MAVIC Pincel [Eletrodoméstico]: Clique no aparelho (geladeira, forno, cooktop...) · escolha se aparece nos desenhos ou só o nome no vão · Tab/↑↓ ajusta · Esc sai.'
+        elsif @funcao == 'nomeada'
+          Sketchup.status_text = 'MAVIC Pincel [Peça com nome]: Clique na peça e escreva o nome (banco, aparador, nicho...) · Tab/↑↓ ajusta peça/grupo · Esc sai.'
         elsif @funcao == 'decoracao'
           Sketchup.status_text = 'MAVIC Pincel [Decoração]: Clique no objeto (vaso, livro, quadro...) · sai das vistas e cortes, fica só na perspectiva · Tab/↑↓ ajusta peça/grupo · Esc sai.'
         else
@@ -378,11 +380,8 @@ module MAVIC
           frente = (@movel_hit && @movel_hit.valid? ? @movel_hit.get_attribute(Marcenaria::DICT_MOVEL, 'frente') : nil) || '-y'
           q_movel = @tr_movel * Marcenaria.quadro(frente)
         end
-        extra = {}
-        if fn == 'eletro'
-          extra = Marcenaria.perguntar_eletro(peca)
-          return unless extra
-        end
+        extra = Marcenaria.perguntar_extra(fn, peca)
+        return unless extra
         m.start_operation("MAVIC - Marcar #{rotulo_curto(fn)}", true)
         peca = desacoplar_ancestrais(idx_alvo) if idx_alvo && idx_alvo > 0 && fn != 'limpar'
         Marcenaria.aplicar_funcao(peca, fn, extra)
@@ -429,6 +428,8 @@ module MAVIC
         menu.add_item('Painel / Ripado')        { aplicar_marcacao(peca_alvo, 'painel', view, idx_alvo) }
         menu.add_item('Tamponamento')           { aplicar_marcacao(peca_alvo, 'tamponamento', view, idx_alvo) }
         menu.add_item('Fundo')                  { aplicar_marcacao(peca_alvo, 'fundo', view, idx_alvo) }
+        menu.add_item('Mesa / Tampo de mesa')   { aplicar_marcacao(peca_alvo, 'mesa', view, idx_alvo) }
+        menu.add_item('Peça com nome…')         { aplicar_marcacao(peca_alvo, 'nomeada', view, idx_alvo) }
         menu.add_separator
         menu.add_item('Decoração (só na perspectiva)') { aplicar_marcacao(peca_alvo, 'decoracao', view, idx_alvo) }
         menu.add_item('Eletrodoméstico (aparece ou não)') { aplicar_marcacao(peca_alvo, 'eletro', view, idx_alvo) }

@@ -663,7 +663,7 @@ module MAVIC
           next if ocultos.include?(mat.name)
           desc = Marcenaria.desc_material(mat, cfgm).to_s.strip
           next if desc.empty?
-          grupo = x['f'] && Marcenaria::FUNCOES[x['f']] ? Marcenaria::FUNCOES[x['f']]['grupo'] : 'Caixaria'
+          grupo = Marcenaria.grupo_peca(x)
           esp = Marcenaria.espessura(x['e'], x['bb'])
           chave = [grupo, desc]
           vol = x['bb'].width.to_f * x['bb'].depth.to_f
@@ -1814,6 +1814,12 @@ module MAVIC
             end
 
             begin
+              # planta geral: a cena pode ter sido criada antes, no outro sentido; gira a câmera conforme o plano
+              if vinfo && vinfo.key?('girada')
+                cg = view.camera
+                up = vinfo['girada'] ? X_AXIS.reverse : Y_AXIS
+                view.camera = Sketchup::Camera.new(cg.eye, cg.target, up, false) unless cg.up.parallel?(up) && cg.up.samedirection?(up)
+              end
               view.zoom_extents
               cam_z = view.camera
               if !cam_z.perspective?

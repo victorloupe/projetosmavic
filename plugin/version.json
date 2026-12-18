@@ -1,8 +1,8 @@
 {
-    "version": "0.26.2",
+    "version": "0.27.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "035640c71d0c3661afb4c1f2d9332f732060f59c708cb5c277b802fd1b28f7e0",
-    "changelog": "Planta geral gira 90° sozinha quando o desenho cabe maior na folha",
+    "sha256": "a2abd87d5f2b39502e89a67f307a25510dc76c008f9f18b18f4f1de15d5d7abd",
+    "changelog": "Marcações Mesa e Peça com nome; prévia da planta geral já mostra girada",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

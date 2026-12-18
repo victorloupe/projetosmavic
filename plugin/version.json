@@ -1,8 +1,8 @@
 {
-    "version": "0.25.0",
+    "version": "0.25.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "2612fcbbd02e091d95b1ee80f292fdbb3a4105a540c9870e52dab7e9854bf7ce",
-    "changelog": "Corte BB em outra direcao: escolha Longitudinal (paralelo a frente, corta o movel no comprimento) ou Transversal (como o AA). Clicar no 3D com Tab troca a direcao. Linha do corte longitudinal na planta e cotas proprias do corte BB.",
+    "sha256": "e52d6d3292f6e6502c938bfd9fbd9cb4d39937fb5c63fc6492fc7537bac61c96",
+    "changelog": "Ctrl inverte o corte (e a dobradica) uma vez por toque, sem desfazer ao segurar a tecla. Botao direito no posicionamento do corte tambem inverte e troca a direcao do BB.",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

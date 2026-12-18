@@ -91,7 +91,16 @@ module MAVIC
         Sketchup.active_model.select_tool(nil)
       end
 
+      # Ctrl no Windows chega como COPY_MODIFIER_KEY ou VK_CONTROL (17); no Mac é Option
+      def self.tecla_ctrl?(key)
+        (defined?(COPY_MODIFIER_KEY) && key == COPY_MODIFIER_KEY) || key == 17
+      end
+
       def onKeyDown(key, _repeat, _flags, view)
+        # segurar a tecla gera repetições: cada toque vale uma vez só (senão inverte e desinverte em seguida)
+        @presas ||= {}
+        return true if @presas[key] && key != CONSTRAIN_MODIFIER_KEY
+        @presas[key] = true
         if key == CONSTRAIN_MODIFIER_KEY
           @shift = true
           recalcular_nivel
@@ -104,7 +113,7 @@ module MAVIC
         elsif defined?(VK_DOWN) && key == VK_DOWN # Seta Baixo: desce para subpeça
           ajustar_nivel(1, view)
           return true
-        elsif (defined?(COPY_MODIFIER_KEY) && key == COPY_MODIFIER_KEY) ||
+        elsif FerramentaMarcar.tecla_ctrl?(key) ||
               (defined?(VK_LEFT) && key == VK_LEFT) ||
               (defined?(VK_RIGHT) && key == VK_RIGHT) # Ctrl ou ←/→: inverte lado da dobradiça
           inverter_dobradica(view)
@@ -114,6 +123,7 @@ module MAVIC
       end
 
       def onKeyUp(key, _repeat, _flags, view)
+        (@presas ||= {}).delete(key)
         if key == CONSTRAIN_MODIFIER_KEY
           @shift = false
           recalcular_nivel
@@ -836,23 +846,50 @@ module MAVIC
       end
 
       def onKeyDown(key, _repeat, _flags, view)
-        if (defined?(COPY_MODIFIER_KEY) && key == COPY_MODIFIER_KEY) ||
+        # segurar a tecla gera repetições: cada toque vale uma vez só
+        @presas ||= {}
+        return true if @presas[key]
+        @presas[key] = true
+        if FerramentaMarcar.tecla_ctrl?(key) ||
            (defined?(VK_LEFT) && key == VK_LEFT) ||
            (defined?(VK_RIGHT) && key == VK_RIGHT)
-          @inv = !@inv
-          atualizar_status
-          view.invalidate
+          inverter(view)
           return true
         end
         # Tab troca a direção do Corte BB: longitudinal <-> transversal
         if @qual == 'b' && key == 9
-          @long = !@long
-          @pos = 0.5
-          atualizar_status
-          view.invalidate
+          trocar_direcao(view)
           return true
         end
         false
+      end
+
+      def onKeyUp(key, _repeat, _flags, _view)
+        (@presas ||= {}).delete(key)
+        false
+      end
+
+      def inverter(view)
+        @inv = !@inv
+        atualizar_status
+        view.invalidate if view
+      end
+
+      def trocar_direcao(view)
+        @long = !@long
+        @pos = 0.5
+        atualizar_status
+        view.invalidate if view
+      end
+
+      # Botão direito: inverter e (no BB) trocar a direção, para quem preferir o mouse
+      def getMenu(menu, _flags = 0, _x = nil, _y = nil, view = nil)
+        view ||= Sketchup.active_model.active_view
+        menu.add_item("Inverter lado (#{@long ? (@inv ? 'olhar para o fundo' : 'olhar para a frente') : (@inv ? 'olhar para a esquerda' : 'olhar para a direita')})") { inverter(view) }
+        if @qual == 'b'
+          menu.add_item(@long ? 'Trocar para transversal (como o AA)' : 'Trocar para longitudinal (ao longo)') { trocar_direcao(view) }
+        end
+        true
       end
 
       def texto_lado
@@ -1024,7 +1061,7 @@ module MAVIC
         vw = view.vpwidth.to_f
         vh = view.vpheight.to_f
         if vw >= 300 && vh >= 200
-          dica = "Clique: fixar CORTE #{@letra}   ·   Ctrl / ←→: inverter lado#{@qual == 'b' ? '   ·   Tab: longitudinal / transversal' : ''}   ·   Esc: cancelar"
+          dica = "Clique: fixar CORTE #{@letra}   ·   Ctrl / ←→: inverter lado#{@qual == 'b' ? '   ·   Tab: longitudinal / transversal' : ''}   ·   Botão dir.: menu   ·   Esc: cancelar"
           dl = [dica.size * 6.0 + 28, vw - 24].min
           dx0 = (vw - dl) / 2.0
           dy0 = vh - 34.0

@@ -667,7 +667,8 @@ module MAVIC
           esp = Marcenaria.espessura(x['e'], x['bb'])
           chave = [grupo, desc]
           vol = x['bb'].width.to_f * x['bb'].depth.to_f
-          reg = (grupos[chave] ||= { 'x' => x, 'vol' => vol, 'esps' => [] })
+          reg = (grupos[chave] ||= { 'x' => x, 'vol' => vol, 'esps' => [], 'todas' => [] })
+          reg['todas'] << x['bb']
           if vol > reg['vol']
             reg['x'] = x
             reg['vol'] = vol
@@ -680,7 +681,14 @@ module MAVIC
           t += " #{esps.join('/')}mm" if !esps.empty? && esps.size <= 2 && desc !~ /mm/i
           bb = reg['x']['bb']
           pt = Geom::Point3d.new((bb.min.x + bb.max.x) / 2.0, bb.min.y, (bb.min.z + bb.max.z) / 2.0).transform(tw)
-          [t, pt]
+          # pontos candidatos (centro de cada peça do grupo e um ponto perto da borda esquerda dela)
+          cands = reg['todas'].flat_map do |b|
+            zm = (b.min.z + b.max.z) / 2.0
+            [Geom::Point3d.new((b.min.x + b.max.x) / 2.0, b.min.y, zm).transform(tw),
+             Geom::Point3d.new(b.min.x + (b.max.x - b.min.x) * 0.15, b.min.y, zm).transform(tw),
+             Geom::Point3d.new(b.max.x - (b.max.x - b.min.x) * 0.15, b.min.y, zm).transform(tw)]
+          end
+          [t, pt, cands]
         end
       rescue StandardError => e
         puts "[MAVIC Executivo] Chamadas: #{e.message}"
@@ -745,8 +753,11 @@ module MAVIC
 
       # Textos SEMPRE na coluna branca à esquerda do móvel (nunca em cima do desenho) + cotovelo e pontinho bronze
       def self.desenhar_chamadas(v, lista, x, y, h, mv = nil)
-        alvos = lista.map do |t, p3|
-          p2 = v.model_to_paper_point(p3) rescue nil
+        # cada chamada aponta para o ponto do grupo mais à esquerda no papel (lado dos textos),
+        # assim a linha não atravessa o desenho
+        alvos = lista.map do |t, p3, cands|
+          pts = ([p3] + (cands || [])).map { |q| v.model_to_paper_point(q) rescue nil }.compact
+          p2 = pts.min_by { |q| q.x }
           p2 ? [t, p2] : nil
         end.compact.sort_by { |_, p2| p2.y }
         n = alvos.size
@@ -872,15 +883,19 @@ module MAVIC
             cx = (ax + bx) / 2.0
 
             usar_baixo = false
+            terceira = false
             if (cx - meia_w) < (ultimo_fim_cima + 0.6)
               if (cx - meia_w) >= (ultimo_fim_baixo + 0.6)
                 usar_baixo = true
               else
-                cx = ultimo_fim_cima + 0.8 + meia_w
+                terceira = true
               end
             end
 
-            if usar_baixo
+            if terceira
+              # trecho muito estreito: texto numa terceira faixa, por fora, no próprio trecho
+              ty = line_y + sinal * 4.0
+            elsif usar_baixo
               ty = line_y + 1.7
               ultimo_fim_baixo = cx + meia_w
             else
@@ -931,15 +946,19 @@ module MAVIC
             # Padrão NBR: texto à esquerda da linha vertical (para direita do móvel, fica entre móvel e linha com folga >4mm;
             # para esquerda do móvel, fica do lado de fora à esquerda da linha!)
             usar_outro_lado = false
+            terceira = false
             if (cy - meia_h) < (ultimo_fim_esq + 0.6)
               if (cy - meia_h) >= (ultimo_fim_dir + 0.6) && nivel == 1
                 usar_outro_lado = true
               else
-                cy = ultimo_fim_esq + 0.8 + meia_h
+                terceira = true
               end
             end
 
-            if usar_outro_lado
+            if terceira
+              # trecho muito estreito: texto numa terceira coluna, por fora, na altura do próprio trecho
+              tx = line_x + sinal * 4.3
+            elsif usar_outro_lado
               tx = line_x + 1.65
               ultimo_fim_dir = cy + meia_h
             else
@@ -1098,8 +1117,8 @@ module MAVIC
             dc['us_frente'] && dc['us_frente'].size > 2
           end
 
-        y_top_base = lim[2] - (tem_cota_topo ? 12.2 : 5.0)
-        y_bot_base = lim[3] + (tem_2_baixo ? 16.2 : 10.4)
+        y_top_base = lim[2] - (tem_cota_topo ? 13.0 : 5.0)
+        y_bot_base = lim[3] + (tem_2_baixo ? 20.5 : 14.5)
 
         cortes = [['A', dc['corte_pos'], dc['inverter'] ? true : false]]
         if dc['corte_b']
@@ -1138,7 +1157,10 @@ module MAVIC
           y_bot = colide ? (y_bot_base + r * 2.3) : y_bot_base
 
           # Linha fina de corte passando por todo o desenho + cabeças NBR 6492 nas duas extremidades
-          linha_cor(cx, y_top, cx, y_bot, PRETO, 0.34)
+          # a linha atravessa só o desenho; onde há cotas ela para antes e a cabeça fica depois delas
+          l_ini = tem_cota_topo ? lim[2] - 1.5 : y_top
+          l_fim = lim[3] + 1.5
+          linha_cor(cx, l_ini, cx, l_fim, PRETO, 0.34)
           desenhar_cabeca_corte(cx, y_top, ox, oy, letra, folha_num, r)
           desenhar_cabeca_corte(cx, y_bot, ox, oy, letra, folha_num, r)
 
@@ -1178,11 +1200,12 @@ module MAVIC
         return if ol < 1e-4
         ox /= ol
         oy /= ol
-        # passa das bordas do móvel e das cotas laterais
-        ext = 22.0
-        x1, y1 = ax - ex * ext, ay - ey * ext
-        x2, y2 = bx + ex * ext, by + ey * ext
-        linha_cor(x1, y1, x2, y2, PRETO, 0.34)
+        # a linha atravessa o móvel; a cabeça do lado das cotas laterais fica depois delas
+        ext_a = 8.0
+        ext_b = dc['vs'] && dc['vs'].size > 2 ? 20.5 : 14.5
+        x1, y1 = ax - ex * ext_a, ay - ey * ext_a
+        x2, y2 = bx + ex * ext_b, by + ey * ext_b
+        linha_cor(x1, y1, bx + ex * 1.5, by + ey * 1.5, PRETO, 0.34)
         desenhar_cabeca_corte(x1, y1, ox, oy, 'B', folha_num, r)
         desenhar_cabeca_corte(x2, y2, ox, oy, 'B', folha_num, r)
       rescue StandardError => e
@@ -1612,7 +1635,7 @@ module MAVIC
             folha['separadores'] << usado + SEP / 2.0
             off = usado + SEP
           else
-            folha = { 'titulo' => '', 'cabecalho' => 'EXECUTIVO DE MARCENARIA', 'secoes' => [], 'separadores' => [],
+            folha = { 'titulo' => '', 'cabecalho' => 'EXECUTIVO DE MARCENARIA', 'de_movel' => true, 'secoes' => [], 'separadores' => [],
                       'vistas' => [], 'escalas' => [] }
             folhas << folha
             off = 0.0
@@ -1712,6 +1735,18 @@ module MAVIC
         end
 
         ambiente = 'Ambiente' if ambiente.empty?
+        # nome no cabeçalho e no carimbo: folha de móvel mostra o nome do(s) móvel(is)
+        amb_digitado = cfg['ambiente'].to_s.strip
+        folhas.each do |f|
+          if f['de_movel'] && !f['titulo'].to_s.empty?
+            f['movel_nome'] = f['titulo']
+            f['nome_cab'] = amb_digitado.empty? ? f['titulo'] : amb_digitado
+          elsif f['titulo'] == 'Planta geral' && amb_digitado.empty?
+            f['nome_cab'] = 'PLANTA GERAL'
+          else
+            f['nome_cab'] = ambiente
+          end
+        end
         plano = { 'fw' => fw, 'fh' => fh, 'margem' => MARGEM, 'cabecalho' => CABECALHO, 'rodape' => RODAPE, 'tt' => TT,
                   'aw' => aw, 'ah' => ah, 'ambiente' => ambiente, 'folhas' => folhas }
         aplicar_custom(plano, cfg['layout_custom'])
@@ -1776,7 +1811,7 @@ module MAVIC
           plano['folhas'].each do |f|
             (f['vistas'] || []).each { |v| vista_por_cena[v['cena']] ||= v }
           end
-          tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_INTERNA]
+          tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_CORTE_B, Marcenaria::TAG_COT_INTERNA]
                        .map { |tn| m.layers[tn] }.compact
 
           existentes.each_with_index do |nome, idx|
@@ -1954,7 +1989,7 @@ module MAVIC
         m.start_operation('MAVIC - Preparar cenas para LayOut', true)
         op_ativa = true
         Marcenaria.aplicar_fundo_branco(m)
-        tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_INTERNA]
+        tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_CORTE_B, Marcenaria::TAG_COT_INTERNA]
                      .map { |tn| m.layers[tn] }.compact
         cor_corte = Sketchup::Color.new(58, 55, 52)
         moveis.each do |mv|
@@ -2012,7 +2047,7 @@ module MAVIC
           @pagina = idx.zero? ? @doc.pages.first : @doc.pages.add(f['titulo'].to_s.empty? ? "Folha #{idx + 1}" : f['titulo'])
           @pagina.name = f['titulo'] unless f['titulo'].to_s.empty?
           retangulo(MARGEM, MARGEM, fw - 2 * MARGEM, fh - 2 * MARGEM, 0.7)
-          cabecalho_folha(fw, ambiente, f)
+          cabecalho_folha(fw, f['nome_cab'] || ambiente, f)
           (f['secoes'] || []).each { |sc| texto_cor(sc['nome'], x0, y0 + sc['y'], 9, true, VERMELHO) }
           lista = f['lista'] || []
           if f['legenda_cat']
@@ -2121,9 +2156,8 @@ module MAVIC
         # Células proporcionais sem DATA (total = 1.00)
         celulas = [
           [:marca,  0.26, 'MAVIC', 'ARQUITETURA E ENGENHARIA'],
-          [:campo,  0.25, 'RESPONSÁVEL TÉCNICO', cfg['responsavel'].to_s.empty? ? '-' : cfg['responsavel'].to_s],
-          [:campo,  0.20, 'CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente'].to_s],
-          [:campo,  0.14, 'AMBIENTE', ambiente.to_s.upcase],
+          [:campo,  0.27, 'CLIENTE', cfg['cliente'].to_s.empty? ? '-' : cfg['cliente'].to_s],
+          [:campo,  0.32, f['movel_nome'] ? 'MÓVEL' : 'AMBIENTE', (f['movel_nome'] || f['nome_cab'] || ambiente).to_s.upcase],
           [:escala, 0.07, 'ESCALA', f['escala_txt'].to_s],
           [:prancha, 0.08, 'PRANCHA', folha.to_s]
         ]

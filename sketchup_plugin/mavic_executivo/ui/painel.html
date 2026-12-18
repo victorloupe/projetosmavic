@@ -1754,7 +1754,7 @@ function lerCaderno(){
   const g = id => document.getElementById(id);
   S.prancha = {
     ambiente: g('prAmb').value, folha: g('prFolha').value, escala: g('prEscala').value,
-    cliente: g('prCliente').value, responsavel: g('prResp').value,
+    cliente: g('prCliente').value, 
     marcenaria: g('prMarc').checked, eletrica: g('prElet').checked, hidraulica: g('prHid').checked,
     vistas_paredes: g('prVistas').checked, inverter_cortes: g('prInv').checked,
     alvo: alvoCad(),
@@ -1942,7 +1942,7 @@ function miniatura(f, i, p){
         <text x="${m + 4}" y="${m + 6}" font-size="4.6" font-weight="700" fill="#1C1B19">CONFERIR TODAS AS MEDIDAS NO LOCAL  ·  MEDIDAS EM METROS</text>
         <rect x="${fw - m - 118}" y="${m}" width="118" height="${cab - 2}" fill="#F3EFE9"/>
         <rect x="${fw - m - 118}" y="${m}" width="2.2" height="${cab - 2}" fill="#92623A"/>
-        <text x="${fw - m - 58}" y="${m + 9}" font-size="7" font-weight="700" text-anchor="middle" fill="#1C1B19">${esc(String(p.ambiente || '').toUpperCase())}</text>
+        <text x="${fw - m - 58}" y="${m + 9}" font-size="7" font-weight="700" text-anchor="middle" fill="#1C1B19">${esc(String(f.nome_cab || p.ambiente || '').toUpperCase())}</text>
         <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="${rod}" fill="#FAF9F6" stroke="#1C1B19" stroke-width="0.5"/>
         <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="1.4" fill="#92623A"/>
         <text x="${m + 4}" y="${fh - m - rod + 9.5}" font-size="6.2" font-weight="700" fill="#754E2E">MAVIC</text>
@@ -1995,13 +1995,13 @@ function telaCaderno(){
     <div class="card">
       <div class="card-head"><h4>Folha e carimbo MAVIC</h4></div>
       <div class="linha" style="margin-top:0">
-        <div class="campo" style="flex:1.4"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Ex.: Sala de Jantar / Bar"></div>
+        <div class="campo" style="flex:1.4"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Vazio: usa o nome do móvel"></div>
         <div class="campo"><span class="sub">Folha</span><select id="prFolha" onchange="limparCustomAoMudar()">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
         <div class="campo"><span class="sub">Escala</span><select id="prEscala" onchange="limparCustomAoMudar()">${op([['auto','Automática'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
       </div>
       <div class="linha">
         <div class="campo"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}" placeholder="Nome do cliente"></div>
-        <div class="campo"><span class="sub">Responsável técnico</span><input id="prResp" value="${esc(c.responsavel || '')}"></div>
+
       </div>
       <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <label class="chave"><input type="checkbox" id="prInv" ${c.inverter_cortes ? 'checked' : ''}><span class="trilho2"></span><span class="sub" style="color:var(--txt);font-weight:600">Inverter cortes de pontos</span></label>

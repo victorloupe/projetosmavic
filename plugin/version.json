@@ -1,8 +1,8 @@
 {
-    "version": "0.27.0",
+    "version": "0.27.1",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "a2abd87d5f2b39502e89a67f307a25510dc76c008f9f18b18f4f1de15d5d7abd",
-    "changelog": "Marcações Mesa e Peça com nome; prévia da planta geral já mostra girada",
+    "sha256": "c8962b60f189c67a3198de69b58c93767725a737e37c725ca0c7c38e200cf2d2",
+    "changelog": "Corte BB sem cotas 3D soltas; textos de cota não fogem; chamada da perspectiva não cruza o móvel; corte fora das cotas; carimbo com nome do móvel e sem responsável técnico",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

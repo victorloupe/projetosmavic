@@ -1,8 +1,8 @@
 {
-    "version": "0.24.2",
+    "version": "0.24.3",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "29e3c7526f64d7161c9c815b4cc0417e72cba96a1606e5d9d7efaa6f77fe89d2",
-    "changelog": "Materiais: desmarcar um material agora vale na hora e nao volta a ficar marcado; o texto digitado tambem fica salvo ao sair do campo.",
+    "sha256": "d5b7a9834efef11c719717878bbb385281d018bd31e55cb801b9f35b9a188bee",
+    "changelog": "Caderno: entram todos os moveis do arquivo por padrao (antes so o movel selecionado). Escolha Todos os moveis ou So o selecionado na aba Caderno.",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

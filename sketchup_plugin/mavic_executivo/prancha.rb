@@ -59,7 +59,12 @@ module MAVIC
       end
 
       # ---------- quais móveis ----------
-      def self.moveis_alvo
+      # Móveis do caderno: por padrão TODOS os móveis do arquivo; com alvo 'selecao', só os selecionados/abertos.
+      def self.moveis_alvo(alvo = 'todos')
+        if alvo.to_s != 'selecao'
+          return Marcenaria.buscar_moveis(model.entities)
+                           .sort_by { |e| e.get_attribute(Marcenaria::DICT_MOVEL, 'nome').to_s.downcase }
+        end
         sel = model.selection.to_a.select { |e| Marcenaria.inst?(e) }
         out = []
         sel.each do |e|
@@ -77,13 +82,16 @@ module MAVIC
       end
 
       def self.info_alvo
+        todos = Marcenaria.buscar_moveis(model.entities)
+        nomes_todos = todos.map { |e| e.get_attribute(Marcenaria::DICT_MOVEL, 'nome').to_s }.sort_by(&:downcase)
         if model.selection.empty? && !Marcenaria.movel_da_selecao
-          return { 'todos' => true, 'qtd' => 0, 'nomes' => [] }
+          return { 'todos' => true, 'qtd' => 0, 'nomes' => [], 'total' => todos.size, 'nomes_todos' => nomes_todos }
         end
-        mv = moveis_alvo
-        { 'qtd' => mv.size, 'nomes' => mv.map { |e| e.get_attribute(Marcenaria::DICT_MOVEL, 'nome') } }
+        mv = moveis_alvo('selecao')
+        { 'qtd' => mv.size, 'nomes' => mv.map { |e| e.get_attribute(Marcenaria::DICT_MOVEL, 'nome') },
+          'total' => todos.size, 'nomes_todos' => nomes_todos }
       rescue StandardError
-        { 'qtd' => 0, 'nomes' => [] }
+        { 'qtd' => 0, 'nomes' => [], 'total' => 0, 'nomes_todos' => [] }
       end
 
       # ---------- desenho no LayOut ----------
@@ -1551,7 +1559,7 @@ module MAVIC
         ambiente = cfg['ambiente'].to_s.strip
 
         if cfg['marcenaria']
-          moveis = moveis_fixos || moveis_alvo
+          moveis = moveis_fixos || moveis_alvo(cfg['alvo'])
           nomes = moveis.map { |e| Marcenaria.dados_movel(e)['nome'] }
           ambiente = (moveis.size == 1 ? nomes[0] : 'Ambiente') if ambiente.empty? && !moveis.empty?
           if moveis.size > 1
@@ -1800,7 +1808,7 @@ module MAVIC
         op_ativa = false
         moveis = []
         if cfg['marcenaria']
-          moveis = moveis_alvo
+          moveis = moveis_alvo(cfg['alvo'])
           nomes = moveis.map { |e| Marcenaria.dados_movel(e)['nome'] }
           repetidos = nomes.select { |n| nomes.count(n) > 1 }.uniq
           unless repetidos.empty?

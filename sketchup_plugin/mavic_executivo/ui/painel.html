@@ -1649,17 +1649,40 @@ function lerCaderno(){
     cliente: g('prCliente').value, responsavel: g('prResp').value,
     marcenaria: g('prMarc').checked, eletrica: g('prElet').checked, hidraulica: g('prHid').checked,
     vistas_paredes: g('prVistas').checked, inverter_cortes: g('prInv').checked,
+    alvo: alvoCad(),
     layout_custom: layoutCustom()
   };
   return JSON.stringify(S.prancha);
 }
 function receberPrevia(p){ S.previa = p; if (S.aba === 'caderno') render(); }
+const alvoCad = () => S.alvoCad || (S.prancha && S.prancha.alvo) || 'todos';
 function textoAlvo(){
   const a = (S.selecao && S.selecao.alvo) || {todos:true, qtd:0, nomes:[]};
-  return a.todos ? 'Entram todos os móveis do arquivo'
+  if (alvoCad() === 'todos'){
+    const n = a.total || 0;
+    return n ? `Todos os móveis (${n}): ${(a.nomes_todos || []).map(esc).join(', ')}` : 'Nenhum móvel definido no arquivo';
+  }
+  return a.todos ? 'Nada selecionado: entram todos os móveis'
     : a.qtd ? `Só selecionados: ${a.nomes.map(esc).join(', ')}` : 'Seleção sem móveis definidos';
 }
-function atualizarAlvoCaderno(){ const el = document.getElementById('cadernoAlvo'); if (el) el.innerHTML = textoAlvo(); }
+function alvoCadHtml(){
+  const a = (S.selecao && S.selecao.alvo) || {};
+  const t = alvoCad() === 'todos';
+  return `<div class="seg-inline" style="margin-top:8px">
+      <button class="${t ? 'on' : ''}" onclick="mudarAlvoCad('todos')">Todos os móveis${a.total ? ` (${a.total})` : ''}</button>
+      <button class="${!t ? 'on' : ''}" onclick="mudarAlvoCad('selecao')">Só o selecionado</button>
+    </div>`;
+}
+function mudarAlvoCad(v){
+  S.alvoCad = v;
+  S.previa = null;
+  if (S.prancha) S.prancha.alvo = v;
+  render();
+}
+function atualizarAlvoCaderno(){
+  const el = document.getElementById('cadernoAlvo'); if (el) el.innerHTML = textoAlvo();
+  const sg = document.getElementById('cadernoAlvoSeg'); if (sg) sg.innerHTML = alvoCadHtml();
+}
 
 function gravarVistaCustom(fi, v){
   const lc = layoutCustom();
@@ -1858,6 +1881,7 @@ function telaCaderno(){
         ${disc('prHid', c.hidraulica !== false, 'Hidráulica', 'Planta + legenda gráfica', 'gota')}
         ${disc('prVistas', !!c.vistas_paredes, 'Vistas paredes', 'Elevações com pontos', 'wall')}
       </div>
+      <div id="cadernoAlvoSeg">${alvoCadHtml()}</div>
     </div>
 
     <div class="card">

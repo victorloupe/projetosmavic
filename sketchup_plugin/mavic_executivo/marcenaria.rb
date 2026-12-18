@@ -662,7 +662,12 @@ module MAVIC
           ocultos = d['ocultos']
           atual = materiais_cfg.merge(desc)
           model.set_attribute(DICT_CFG, 'materiais', JSON.generate(atual))
-          model.set_attribute(DICT_CFG, 'materiais_ocultos', JSON.generate(ocultos)) if ocultos.is_a?(Array)
+          if ocultos.is_a?(Array)
+            # só troca os materiais deste móvel; os ocultos de outros móveis continuam ocultos
+            listados = d['listados'].is_a?(Array) ? d['listados'] : nil
+            ocultos = ((listados ? materiais_ocultos - listados : []) + ocultos).uniq
+            model.set_attribute(DICT_CFG, 'materiais_ocultos', JSON.generate(ocultos))
+          end
           if d['grupos'].is_a?(Hash)
             mg = materiais_grupo
             d['grupos'].each { |g, n| n.to_s.empty? ? mg.delete(g) : mg[g] = n.to_s }

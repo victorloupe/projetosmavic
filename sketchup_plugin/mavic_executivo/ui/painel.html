@@ -1238,11 +1238,11 @@ function telaMarcenaria(){
             </div>
           </div>` : `
           <div class="mat ${m.ativo === false ? 'off' : ''}" id="matRow${i}">
-            <input type="checkbox" data-mat-on="${i}" ${m.ativo !== false ? 'checked' : ''} onchange="document.getElementById('matRow${i}').classList.toggle('off', !this.checked)">
+            <input type="checkbox" data-mat-on="${i}" ${m.ativo !== false ? 'checked' : ''} onchange="marcarMaterial(${i}, this.checked)">
             <span class="sw" style="background:rgb(${m.cor.join(',')})"></span>
             <div class="campo">
               <span class="sub">${esc(m.exibicao)}${m.textura && m.textura !== m.exibicao ? ' · textura: ' + esc(m.textura) : ''}${(m.grupos || []).length ? ' · ' + esc(m.grupos.join(', ')) : ''}${m.esps.length ? ' · ' + m.esps.join('/') + 'mm' : ''} (${m.qtd})</span>
-              <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Freijó 18mm">
+              <input data-mat="${i}" value="${esc(m.desc)}" placeholder="Ex.: MDF Freijó 18mm" oninput="S.mats[${i}].desc=this.value" onchange="salvarMateriais(true)">
             </div>
           </div>`).join('')
         + `<button class="btn sm" style="margin-top:8px" onclick="salvarMateriais()">${ico('save', 12)}Salvar materiais</button>`
@@ -1357,17 +1357,29 @@ function escolherMaterialGrupo(sel){
   sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas, auto: true}));
   toast(sel.value ? 'Material aplicado ao grupo!' : 'Escolha removida');
 }
+// Marcar/desmarcar um material vale na hora (fica salvo e não volta ao redesenhar o painel)
+function marcarMaterial(i, ligado){
+  const m = S.mats && S.mats[i];
+  if (!m) return;
+  m.ativo = ligado;
+  const row = document.getElementById('matRow' + i);
+  if (row) row.classList.toggle('off', !ligado);
+  salvarMateriais(true);
+  toast(ligado ? 'Material volta para as legendas' : 'Material fora das legendas');
+}
 function salvarMateriais(silencioso){
-  const desc = {}, ocultos = [];
-  document.querySelectorAll('input[data-mat]').forEach(inp => {
-    const i = +inp.dataset.mat, m = S.mats[i];
-    m.desc = inp.value;
-    desc[m.nome] = inp.value;
+  const desc = {}, ocultos = [], listados = [];
+  (S.mats || []).forEach((m, i) => {
+    if (m.escolher) return;
+    const inp = document.querySelector(`input[data-mat="${i}"]`);
+    if (inp) m.desc = inp.value;
     const cb = document.querySelector(`input[data-mat-on="${i}"]`);
-    m.ativo = cb ? cb.checked : true;
-    if (!m.ativo) ocultos.push(m.nome);
+    if (cb) m.ativo = cb.checked;
+    desc[m.nome] = m.desc;
+    listados.push(m.nome);
+    if (m.ativo === false) ocultos.push(m.nome);
   });
-  sketchup.salvarMateriais(JSON.stringify({desc, ocultos}));
+  sketchup.salvarMateriais(JSON.stringify({desc, ocultos, listados}));
   if (!silencioso) toast('Materiais salvos!');
 }
 

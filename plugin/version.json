@@ -1,8 +1,8 @@
 {
-    "version": "0.24.1",
+    "version": "0.24.2",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "aa7530f3598746affc11b45bcee63949e951630a549f1daef9b7ba7594b7b25c",
-    "changelog": "Materiais: le todas as pecas do movel (inclusive caixaria nao marcada), material herdado de grupos e pintado no verso da face. Grupo de pecas sem material encontrado ganha uma lista para escolher o material do modelo.",
+    "sha256": "29e3c7526f64d7161c9c815b4cc0417e72cba96a1606e5d9d7efaa6f77fe89d2",
+    "changelog": "Materiais: desmarcar um material agora vale na hora e nao volta a ficar marcado; o texto digitado tambem fica salvo ao sair do campo.",
     "mandatory": false,
-    "published_at": "2026-12-17"
+    "published_at": "2026-12-18"
 }

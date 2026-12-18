@@ -1,8 +1,8 @@
 {
-    "version": "0.27.1",
+    "version": "0.27.2",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "c8962b60f189c67a3198de69b58c93767725a737e37c725ca0c7c38e200cf2d2",
-    "changelog": "Corte BB sem cotas 3D soltas; textos de cota não fogem; chamada da perspectiva não cruza o móvel; corte fora das cotas; carimbo com nome do móvel e sem responsável técnico",
+    "sha256": "7ebfcf08b16f857711f3db4b34021bfbdf06427f0a7e76f3e9ee40bb7bed51f7",
+    "changelog": "Planta geral limpa com identificação M1/M2 ao lado de cada móvel; linha de corte contínua com vão nos números; cotas sem textos perdidos; carimbo com nome do móvel",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

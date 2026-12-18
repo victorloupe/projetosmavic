@@ -818,6 +818,42 @@ module MAVIC
       end
 
       # Desenha uma cadeia de cotas limpa em mm no papel, com tiques 45°, folga do móvel e anti-colisão
+      # caixas [x0, y0, x1, y1] (mm) dos números de cota da vista atual
+      def self.caixas_cota
+        @caixas_cota ||= []
+      end
+
+      def self.limpar_caixas_cota
+        @caixas_cota = []
+      end
+
+      # Linha que abre um vãozinho onde cruza um número de cota (só linhas verticais ou horizontais no papel)
+      def self.linha_com_vaos(x1, y1, x2, y2, rgb, esp)
+        vert = (x2 - x1).abs < 0.05
+        horiz = (y2 - y1).abs < 0.05
+        return linha_cor(x1, y1, x2, y2, rgb, esp) unless vert || horiz
+        a, b = vert ? [y1, y2].minmax : [x1, x2].minmax
+        fixo = vert ? x1 : y1
+        vaos = caixas_cota.map do |c|
+          if vert
+            fixo.between?(c[0] - 0.5, c[2] + 0.5) ? [c[1] - 0.5, c[3] + 0.5] : nil
+          else
+            fixo.between?(c[1] - 0.5, c[3] + 0.5) ? [c[0] - 0.5, c[2] + 0.5] : nil
+          end
+        end.compact.sort
+        ini = a
+        vaos.each do |va, vb|
+          next if vb <= ini || va >= b
+          if va > ini
+            vert ? linha_cor(fixo, ini, fixo, va, rgb, esp) : linha_cor(ini, fixo, va, fixo, rgb, esp)
+          end
+          ini = [ini, vb].max
+        end
+        if ini < b
+          vert ? linha_cor(fixo, ini, fixo, b, rgb, esp) : linha_cor(ini, fixo, b, fixo, rgb, esp)
+        end
+      end
+
       def self.desenhar_cadeia_cota(vp, pts3_vals, dir_fora3, lim_papel, nivel, total: false)
         return if pts3_vals.size < 2
         # Projeta pontos e direção para fora no papel
@@ -902,6 +938,7 @@ module MAVIC
               ty = line_y - 1.55
               ultimo_fim_cima = cx + meia_w
             end
+            caixas_cota << [cx - meia_w, ty - tam * 0.2, cx + meia_w, ty + tam * 0.2]
             ft = texto_cor(txt, cx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
             estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
           end
@@ -965,6 +1002,7 @@ module MAVIC
               tx = line_x - 1.55
               ultimo_fim_esq = cy + meia_h
             end
+            caixas_cota << [tx - tam * 0.2, cy - meia_h, tx + tam * 0.2, cy + meia_h]
             ft = texto_cor(txt, tx, cy, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
             estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
             if defined?(Geom::Transformation2d)
@@ -1157,10 +1195,8 @@ module MAVIC
           y_bot = colide ? (y_bot_base + r * 2.3) : y_bot_base
 
           # Linha fina de corte passando por todo o desenho + cabeças NBR 6492 nas duas extremidades
-          # a linha atravessa só o desenho; onde há cotas ela para antes e a cabeça fica depois delas
-          l_ini = tem_cota_topo ? lim[2] - 1.5 : y_top
-          l_fim = lim[3] + 1.5
-          linha_cor(cx, l_ini, cx, l_fim, PRETO, 0.34)
+          # linha contínua entre as cabeças (que ficam depois das cotas); abre vão só onde passa num número
+          linha_com_vaos(cx, y_top + r, cx, y_bot - r, PRETO, 0.30)
           desenhar_cabeca_corte(cx, y_top, ox, oy, letra, folha_num, r)
           desenhar_cabeca_corte(cx, y_bot, ox, oy, letra, folha_num, r)
 
@@ -1205,7 +1241,7 @@ module MAVIC
         ext_b = dc['vs'] && dc['vs'].size > 2 ? 20.5 : 14.5
         x1, y1 = ax - ex * ext_a, ay - ey * ext_a
         x2, y2 = bx + ex * ext_b, by + ey * ext_b
-        linha_cor(x1, y1, bx + ex * 1.5, by + ey * 1.5, PRETO, 0.34)
+        linha_com_vaos(x1 + ex * r, y1 + ey * r, x2 - ex * r, y2 - ey * r, PRETO, 0.30)
         desenhar_cabeca_corte(x1, y1, ox, oy, 'B', folha_num, r)
         desenhar_cabeca_corte(x2, y2, ox, oy, 'B', folha_num, r)
       rescue StandardError => e
@@ -1489,6 +1525,66 @@ module MAVIC
         Marcenaria.finalizar_aux(g, tf)
       end
 
+      # Esconde textos e cotas do próprio modelo (ex.: "Lâmpada") que estejam dentro dos móveis
+      def self.ocultar_anotacoes(moveis)
+        out = []
+        vistos = {}
+        andar = lambda do |ents, nivel|
+          return if nivel > 10
+          ents.each do |e|
+            next unless e.valid?
+            if (e.is_a?(Sketchup::Text) || e.is_a?(Sketchup::Dimension)) && !e.hidden?
+              e.hidden = true
+              out << e
+            elsif Marcenaria.inst?(e) && !Marcenaria.gerado?(e)
+              d = Marcenaria.defn(e)
+              next if d.nil? || vistos[d.object_id]
+              vistos[d.object_id] = true
+              andar.call(d.entities, nivel + 1)
+            end
+          end
+        end
+        moveis.each { |mv| andar.call(Marcenaria.defn(mv).entities, 0) }
+        out
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Ocultar anotações: #{e.message}"
+        out || []
+      end
+
+      # Identificação M1, M2... na planta geral, em texto do LayOut (tamanho de prancha),
+      # ao lado de cada móvel, no lado com espaço livre (sem ficar em cima de outro móvel).
+      def self.desenhar_ids_planta_geral(vp, moveis, area)
+        rets = moveis.map { |mv| limites_papel_movel(vp, mv, incluir_ignorados: false) }
+        ocupados = rets.compact.map { |r| [r[0], r[2], r[1], r[3]] }
+        moveis.each_with_index do |mv, i|
+          r = rets[i]
+          next unless r
+          x0, x1, y0, y1 = r
+          cod = "M#{i + 1}"
+          nome = Marcenaria.dados_movel(mv)['nome'].to_s.upcase
+          lw = [cod.size * 2.2, nome.size * 1.35].max + 2.0
+          lh = 7.2
+          xm = (x0 + x1) / 2.0
+          ym = (y0 + y1) / 2.0
+          g = 3.0
+          opcoes = [
+            [xm - lw / 2.0, y1 + g], [xm - lw / 2.0, y0 - g - lh],
+            [x1 + g, ym - lh / 2.0], [x0 - g - lw, ym - lh / 2.0]
+          ]
+          livre = lambda do |bx, by|
+            inside = bx >= area[0] + 1 && by >= area[1] + 1 && bx + lw <= area[2] - 1 && by + lh <= area[3] - 1
+            inside && ocupados.none? { |o| bx < o[2] + 0.8 && bx + lw > o[0] - 0.8 && by < o[3] + 0.8 && by + lh > o[1] - 0.8 }
+          end
+          bx, by = opcoes.find { |ox, oy| livre.call(ox, oy) } || opcoes.first
+          cx = bx + lw / 2.0
+          texto_cor(cod, cx, by + 2.4, 9.0, true, VERMELHO, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+          texto_cor(nome, cx, by + 5.9, 5.8, true, PRETO, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+          ocupados << [bx, by, bx + lw, by + lh]
+        end
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Identificação planta geral: #{e.message}"
+      end
+
       ESCALAS_GERAL = [20, 25, 50, 75, 100, 125, 150, 200, 250].freeze
 
       # Decide se a planta geral fica melhor girada 90° na folha (desenho comprido na vertical
@@ -1522,7 +1618,8 @@ module MAVIC
         vis = tags.map { |n| [n, Marcenaria.tag(n).visible?] }.to_h
 
         ocultos = Marcenaria.ocultar_exceto(caminhos)
-        Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = (n == Marcenaria::TAG_ID) }
+        ocultos.concat(ocultar_anotacoes(moveis))
+        Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = false }
         Marcenaria.tag(Marcenaria::TAG_FRENTES).visible = true
         moveis.each do |mv|
           ents = mv.definition.entities
@@ -1677,7 +1774,8 @@ module MAVIC
               # planta geral ocupa a folha inteira (a escala já é a maior que cabe; o desenho fica centrado)
               'vistas' => [{ 'x' => 0, 'y' => TT, 'w' => aw.round(1), 'h' => (ah - TT - TITULO).round(1),
                              'num' => '01', 'nome' => 'PLANTA GERAL',
-                             'cena' => "#{ambiente} - Planta geral", 'escala' => sg, 'girada' => gira }]
+                             'cena' => "#{ambiente} - Planta geral", 'escala' => sg, 'girada' => gira,
+                             'planta_geral' => true }]
             }
           end
           folhas.concat(folhas_moveis(secoes_moveis(moveis, nomes, aw, ah, fixa), ah))
@@ -2072,6 +2170,7 @@ module MAVIC
               titulo_vista(v['nome'], nil, vx, yt)
             else
               vp = viewport(path, v['cena'], x, y, v['w'], v['h'], v['escala'])
+              limpar_caixas_cota
               y_extra = nil
               if !v['movel'].nil?
                 mv = moveis_cad[v['movel'].to_i]
@@ -2087,6 +2186,8 @@ module MAVIC
                   desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if v['k'] == 'frontal'
                   desenhar_rotulos_frentes(vp, rotulos_frentes(mv, so_eletros: true), v['escala']) if v['k'] == 'sem'
                 end
+              elsif v['planta_geral']
+                desenhar_ids_planta_geral(vp, moveis_cad, [x, y, x + v['w'], y + v['h']])
               elsif v['planta_pontos']
                 desenhar_planta_pontos(vp, v['planta_pontos'])
               end

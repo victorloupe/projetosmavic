@@ -1466,7 +1466,20 @@ module MAVIC
         Marcenaria.finalizar_aux(g, tf)
       end
 
-      def self.criar_planta_geral(nome_cena, moveis, caminhos)
+      ESCALAS_GERAL = [20, 25, 50, 75, 100, 125, 150, 200, 250].freeze
+
+      # Decide se a planta geral fica melhor girada 90° na folha (desenho comprido na vertical
+      # numa folha deitada, ou o contrário). Compara quanto o desenho ocupa nos dois sentidos.
+      def self.girar_planta?(w_mm, h_mm, aw, ah)
+        w = w_mm.to_f + 400
+        h = h_mm.to_f + 400
+        return false if w <= 0 || h <= 0
+        normal = [aw / w, ah / h].min
+        girado = [aw / h, ah / w].min
+        girado > normal * 1.08
+      end
+
+      def self.criar_planta_geral(nome_cena, moveis, caminhos, girar = false)
         m = model
         pg = m.pages[nome_cena]
         m.pages.erase(pg) if pg
@@ -1495,10 +1508,13 @@ module MAVIC
 
         c = bb.center
         d = bb.diagonal.to_f * 3 + 2.m.to_f
-        cam = Sketchup::Camera.new(Geom::Point3d.new(c.x, c.y, c.z + d), c, Y_AXIS)
+        # girada: o eixo Y do modelo fica na horizontal da folha (cima = -X, direita = +Y)
+        up = girar ? X_AXIS.reverse : Y_AXIS
+        cam = Sketchup::Camera.new(Geom::Point3d.new(c.x, c.y, c.z + d), c, up)
         cam.perspective = false
         asp = view.vpwidth.to_f / [view.vpheight, 1].max
-        cam.height = [bb.height.to_f, bb.width.to_f / asp].max * 1.25
+        lw, lh = girar ? [bb.height.to_f, bb.width.to_f] : [bb.width.to_f, bb.height.to_f]
+        cam.height = [lh, lw / asp].max * 1.25
         view.camera = cam
         m.pages.add(nome_cena)
 
@@ -1628,7 +1644,9 @@ module MAVIC
           ambiente = (moveis.size == 1 ? nomes[0] : 'Ambiente') if ambiente.empty? && !moveis.empty?
           if moveis.size > 1
             eg = ext_moveis(moveis)
-            sg = escala_unica(eg[0] + 400, eg[1] + 400, aw, ah - TT, [20, 25, 50, 75, 100, 125, 150, 200, 250])
+            gira = girar_planta?(eg[0], eg[1], aw, ah - TT - TITULO)
+            eg = eg.reverse if gira
+            sg = escala_unica(eg[0] + 400, eg[1] + 400, aw, ah - TT, ESCALAS_GERAL)
             folhas << {
               'titulo' => 'Planta geral', 'cabecalho' => 'EXECUTIVO DE MARCENARIA', 'escala_txt' => "1:#{sg}",
               'secoes' => [{ 'nome' => 'IDENTIFICAÇÃO DOS MÓVEIS', 'y' => 0.0 }], 'separadores' => [],
@@ -1636,7 +1654,7 @@ module MAVIC
               # planta geral ocupa a folha inteira (a escala já é a maior que cabe; o desenho fica centrado)
               'vistas' => [{ 'x' => 0, 'y' => TT, 'w' => aw.round(1), 'h' => (ah - TT - TITULO).round(1),
                              'num' => '01', 'nome' => 'PLANTA GERAL',
-                             'cena' => "#{ambiente} - Planta geral", 'escala' => sg }]
+                             'cena' => "#{ambiente} - Planta geral", 'escala' => sg, 'girada' => gira }]
             }
           end
           folhas.concat(folhas_moveis(secoes_moveis(moveis, nomes, aw, ah, fixa), ah))
@@ -1906,7 +1924,10 @@ module MAVIC
                 pg.set_visibility(tid, false) if pg && pg.respond_to?(:set_visibility)
               end
             end
-            criar_planta_geral("#{amb} - Planta geral", moveis, caminhos)
+            _fw, _fh, aw_g, ah_g = area(cfg)
+            eg = ext_moveis(moveis)
+            gira = girar_planta?(eg[0], eg[1], aw_g, ah_g - TT - TITULO)
+            criar_planta_geral("#{amb} - Planta geral", moveis, caminhos, gira)
             m.commit_operation
             op_ativa = false
           end

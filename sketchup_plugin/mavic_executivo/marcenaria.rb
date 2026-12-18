@@ -1,4 +1,5 @@
 # encoding: UTF-8
+require 'digest'
 require 'json'
 
 module MAVIC
@@ -114,6 +115,32 @@ module MAVIC
 
       def self.assinatura_cortes(cfg)
         "#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}|#{cfg['corte_b_dir']}"
+      end
+
+      # "Impressão digital" das peças do móvel: tipo, tamanho e posição de cada peça marcada,
+      # mais o tamanho e a posição do móvel. Se mudar, as cenas do executivo precisam ser refeitas.
+      def self.assinatura_pecas(movel)
+        partes = []
+        cam = encontrar_caminho(model.entities, movel)
+        if cam
+          w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+          partes << w.to_a.map { |v| v.round(2) }.join(',')
+        end
+        lb = limites_movel(movel)
+        partes << [lb.min.to_a, lb.max.to_a].flatten.map { |v| (v.to_f * 25.4).round }.join(',') unless lb.empty?
+        partes << dados_movel(movel)['frente'].to_s
+        ler_pecas(movel, so_marcadas: true).each do |x|
+          e = x['e']
+          bb = x['bb']
+          extra = [e.get_attribute(DICT_PECA, 'eletro_mostrar'), e.get_attribute(DICT_PECA, 'normal'),
+                   e.get_attribute(DICT_PECA, 'nome_peca')].map(&:to_s).join('/')
+          partes << [e.persistent_id, x['f'], extra,
+                     [bb.min.to_a, bb.max.to_a].flatten.map { |v| (v.to_f * 25.4).round }.join(',')].join(':')
+        end
+        Digest::MD5.hexdigest(partes.sort.join('|'))
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Assinatura das peças: #{e.message}"
+        ''
       end
 
       def self.dados_movel(m)
@@ -1002,6 +1029,7 @@ module MAVIC
         nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter'], sp_b, cfg['corte_b_inv'], cfg['corte_b_dir']) : []
         movel.set_attribute(DICT_MOVEL, 'cenas', JSON.generate(nomes))
         movel.set_attribute(DICT_MOVEL, 'corte_sig', assinatura_cortes(cfg)) if opts['cenas']
+        movel.set_attribute(DICT_MOVEL, 'pecas_sig', assinatura_pecas(movel)) if opts['cenas']
         m.commit_operation
         m.selection.clear
         m.selection.add(movel) if caminho.size == 1

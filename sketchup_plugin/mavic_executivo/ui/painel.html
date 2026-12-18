@@ -601,6 +601,10 @@
   }
   [data-theme="dark"] .toast{background:#F5F2EC;color:#1C1B19}
   .toast.on{opacity:1;transform:translate(-50%,0)}
+.aviso-velha{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 10px;padding:8px 10px;
+  border-radius:10px;background:#FFF4E5;border:1px solid #F2C98A;color:#7A4A12;font-size:11.5px}
+.aviso-velha span{display:flex;align-items:center;gap:6px;line-height:1.35}
+.aviso-velha .btn{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -1762,7 +1766,9 @@ function lerCaderno(){
   };
   return JSON.stringify(S.prancha);
 }
-function receberPrevia(p){ S.previa = p; if (S.aba === 'caderno') render(); }
+function receberPrevia(p){ S.previa = p; S.previaVelha = false; if (S.aba === 'caderno') render(); }
+// o modelo mudou depois da última prévia (gaveta nova, corte movido, etc.)
+function previaDesatualizada(){ if (!S.previa) return; S.previaVelha = true; if (S.aba === 'caderno') render(); }
 const alvoCad = () => S.alvoCad || (S.prancha && S.prancha.alvo) || 'todos';
 function textoAlvo(){
   const a = (S.selecao && S.selecao.alvo) || {todos:true, qtd:0, nomes:[]};
@@ -2013,6 +2019,10 @@ function telaCaderno(){
     </div>
 
     <div class="sec">Prévia interativa das folhas</div>
+    ${S.previa && S.previaVelha ? `<div class="aviso-velha">
+      <span>${ico('refresh', 13)}<b>Prévia desatualizada</b> · o modelo mudou depois da última prévia. Ao gerar no LayOut, os móveis alterados são refeitos sozinhos.</span>
+      <button class="btn xs prim" onclick="sketchup.previa(lerCaderno())">Atualizar</button>
+    </div>` : ''}
     ${previa}`;
 }
 

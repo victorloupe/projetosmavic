@@ -2043,7 +2043,9 @@ module MAVIC
             requeridas = Marcenaria::CENAS + (cfg_mv['corte_b'] ? ['Corte BB'] : [])
             sig_atual = mv.get_attribute(Marcenaria::DICT_MOVEL, 'corte_sig').to_s
             sig_esperada = Marcenaria.assinatura_cortes(cfg_mv)
-            next if sig_atual == sig_esperada && requeridas.all? { |c| cenas.include?("#{nome_mv} - #{c}") && m.pages["#{nome_mv} - #{c}"] }
+            # peças mudaram (gaveta nova, porta remarcada, móvel maior ou movido)? refaz as cenas do móvel
+            pecas_ok = mv.get_attribute(Marcenaria::DICT_MOVEL, 'pecas_sig').to_s == Marcenaria.assinatura_pecas(mv)
+            next if pecas_ok && sig_atual == sig_esperada && requeridas.all? { |c| cenas.include?("#{nome_mv} - #{c}") && m.pages["#{nome_mv} - #{c}"] }
             Marcenaria.gerar({ 'cenas' => true, 'cotas' => true, 'simbologia' => true,
                                'legendas' => true, 'silencioso' => true }, mv)
           end

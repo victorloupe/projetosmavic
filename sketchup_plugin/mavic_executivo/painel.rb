@@ -45,6 +45,29 @@ module MAVIC
         end
       end
 
+      # Vigia mudanças no modelo para avisar que a prévia do caderno ficou desatualizada
+      class ObservadorModelo < Sketchup::ModelObserver
+        def onTransactionCommit(_m)
+          Painel.modelo_mudou
+        end
+
+        def onTransactionUndo(_m)
+          Painel.modelo_mudou
+        end
+
+        def onTransactionRedo(_m)
+          Painel.modelo_mudou
+        end
+      end
+
+      def self.modelo_mudou
+        return unless @previa_mostrada && !@previa_ocupada && visivel?
+        @previa_mostrada = false
+        enviar('previaDesatualizada', true)
+      rescue StandardError
+        nil
+      end
+
       def self.agendar_selecao
         Bolinhas.ao_mudar_selecao(Sketchup.active_model) if defined?(Bolinhas) && Bolinhas.respond_to?(:ao_mudar_selecao)
         return unless visivel?
@@ -83,6 +106,8 @@ module MAVIC
         return unless m
         return if @observados[m.guid]
         m.selection.add_observer(@obs)
+        @obs_modelo ||= ObservadorModelo.new
+        m.add_observer(@obs_modelo)
         @observados[m.guid] = true
       end
 
@@ -389,7 +414,14 @@ module MAVIC
         end
 
         dlg.add_action_callback('previa') do |_c, txt|
-          enviar('receberPrevia', Prancha.previa(json(txt)))
+          @previa_ocupada = true
+          begin
+            res = Prancha.previa(json(txt))
+          ensure
+            # as trocas de cena da captura só terminam depois; espera um pouco antes de voltar a vigiar
+            UI.start_timer(1.0, false) { @previa_ocupada = false; @previa_mostrada = true }
+          end
+          enviar('receberPrevia', res)
         end
 
         dlg.add_action_callback('irCena') { |_c, nome| Prancha.ir_cena(nome) }

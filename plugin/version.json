@@ -1,8 +1,8 @@
 {
-    "version": "0.27.2",
+    "version": "0.27.3",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "7ebfcf08b16f857711f3db4b34021bfbdf06427f0a7e76f3e9ee40bb7bed51f7",
-    "changelog": "Planta geral limpa com identificação M1/M2 ao lado de cada móvel; linha de corte contínua com vão nos números; cotas sem textos perdidos; carimbo com nome do móvel",
+    "sha256": "6f6b892ee1b35b1883737c2172586d45b551419a5d88fecf65ec995db9cd3a72",
+    "changelog": "Caderno refaz sozinho as cenas dos móveis que mudaram; aviso de prévia desatualizada",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

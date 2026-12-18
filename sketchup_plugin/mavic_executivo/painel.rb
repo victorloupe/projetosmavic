@@ -317,6 +317,18 @@ module MAVIC
           enviar('receberLimpeza', Limpeza.resumo) if defined?(Limpeza)
         end
 
+        # Placa "FRENTE" no 3D enquanto escolhe o lado da frente ({pid, frente}; vazio limpa)
+        dlg.add_action_callback('previaFrente') do |_c, txt|
+          d = (json(txt) rescue {}) || {}
+          m = Sketchup.active_model
+          ent = nil
+          if d['frente']
+            ent = (d['pid'] && !d['pid'].to_s.empty?) ? Marcenaria.por_pid(d['pid']) : nil
+            ent ||= m.selection.to_a.find { |e| Marcenaria.inst?(e) }
+          end
+          Bolinhas.previa_frente(m, ent, d['frente']) if defined?(Bolinhas) && Bolinhas.disponivel?
+        end
+
         dlg.add_action_callback('definirFrente3d') do |_c, pid|
           mv = (pid && !pid.to_s.empty?) ? Marcenaria.por_pid(pid) : nil
           Sketchup.active_model.select_tool(FerramentaFrente.new(mv))

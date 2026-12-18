@@ -437,6 +437,32 @@ module MAVIC
         puts "[MAVIC Executivo] Bolinhas: #{e.message}"
       end
 
+      # ---------- prévia da frente do móvel (placa "FRENTE" no 3D enquanto edita) ----------
+      # ent = móvel (ou grupo selecionado ainda sem definir), frente = '-y' | '+y' | '-x' | '+x'; nil limpa
+      def self.previa_frente(model, ent, frente)
+        @previa = nil
+        if ent && ent.valid? && Marcenaria::FRENTES.key?(frente)
+          cam = Marcenaria.encontrar_caminho(model.entities, ent) || [ent]
+          w_tr = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+          q = Marcenaria.quadro(frente)
+          bb = Geom::BoundingBox.new
+          db = ent.definition.bounds
+          8.times { |i| bb.add(db.corner(i).transform(q.inverse)) } unless db.empty?
+          @previa = { tw: w_tr * q, bb: bb } unless bb.empty?
+        end
+        # a placa aparece mesmo com as Etiquetas 3D desligadas (liga o desenho só para ela)
+        aplicar(model) unless (@overlays || {})[model]
+        ov = (@overlays || {})[model]
+        ov.enabled = (@previa ? true : cfg['ligado']) if ov && ov.valid?
+        model.active_view.invalidate
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Prévia frente: #{e.message}"
+      end
+
+      def self.previa
+        @previa
+      end
+
       def self.sujar(model)
         ov = (@overlays || {})[model]
         ov.sujo! if ov && ov.valid? && ov.enabled?
@@ -493,6 +519,8 @@ module MAVIC
           end
 
           def draw(view)
+            desenhar_previa_frente(view)
+            return unless Bolinhas.cfg['ligado']
             if @sujo
               @itens = Bolinhas.coletar(view.model) rescue []
               @sujo = false
@@ -560,6 +588,53 @@ module MAVIC
                              align: TextAlignCenter)
               rotulo(view, p, r, nome, cor) if c['nomes']
             end
+          end
+
+          # Placa vermelha translúcida na face da frente + seta saindo do móvel + etiqueta "FRENTE"
+          def desenhar_previa_frente(view)
+            pv = Bolinhas.previa
+            return unless pv
+            bb = pv[:bb]
+            tw = pv[:tw]
+            x0, x1 = bb.min.x, bb.max.x
+            y0 = bb.min.y
+            z0, z1 = bb.min.z, bb.max.z
+            xm = (x0 + x1) / 2.0
+            zm = (z0 + z1) / 2.0
+            w = ->(x, y, z) { Geom::Point3d.new(x, y, z).transform(tw) }
+            face = [w.call(x0, y0, z0), w.call(x1, y0, z0), w.call(x1, y0, z1), w.call(x0, y0, z1)]
+            vermelho = Sketchup::Color.new(197, 48, 48)
+            view.drawing_color = Sketchup::Color.new(197, 48, 48, 70)
+            view.draw(GL_QUADS, face)
+            view.line_stipple = ''
+            view.line_width = 4
+            view.drawing_color = vermelho
+            view.draw(GL_LINE_LOOP, face)
+            # seta no piso, saindo da frente para fora
+            comp = [[(x1 - x0) * 0.35, 450.mm.to_f].max, 900.mm.to_f].min
+            asa = comp * 0.28
+            zb = z0 + 5.mm.to_f
+            base = w.call(xm, y0, zb)
+            ponta = w.call(xm, y0 - comp, zb)
+            a1 = w.call(xm - asa * 0.7, y0 - comp + asa, zb)
+            a2 = w.call(xm + asa * 0.7, y0 - comp + asa, zb)
+            view.line_width = 6
+            view.draw(GL_LINES, [base, ponta])
+            view.draw(GL_TRIANGLES, [ponta, a1, a2])
+            # etiqueta no meio da face
+            sp = view.screen_coords(w.call(xm, y0, zm))
+            txt = 'FRENTE'
+            larg = 86.0
+            fundo = [
+              Geom::Point3d.new(sp.x - larg / 2, sp.y - 13, 0), Geom::Point3d.new(sp.x + larg / 2, sp.y - 13, 0),
+              Geom::Point3d.new(sp.x + larg / 2, sp.y + 13, 0), Geom::Point3d.new(sp.x - larg / 2, sp.y + 13, 0)
+            ]
+            view.drawing_color = vermelho
+            view.draw2d(GL_QUADS, fundo)
+            view.draw_text(Geom::Point3d.new(sp.x, sp.y - 9, 0), txt, size: 12, bold: true,
+                           color: COR_BRANCO, align: TextAlignCenter)
+          rescue StandardError
+            nil
           end
 
           def circulo(view, p, r, preench, contorno, larg)

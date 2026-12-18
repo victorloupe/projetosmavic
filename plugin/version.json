@@ -1,8 +1,8 @@
 {
-    "version": "0.25.1",
+    "version": "0.26.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "e52d6d3292f6e6502c938bfd9fbd9cb4d39937fb5c63fc6492fc7537bac61c96",
-    "changelog": "Ctrl inverte o corte (e a dobradica) uma vez por toque, sem desfazer ao segurar a tecla. Botao direito no posicionamento do corte tambem inverte e troca a direcao do BB.",
+    "sha256": "0ff93370b0fbe55c95983daf7d505ffca7a7073fa4393b603984f86fcffd666c",
+    "changelog": "Frente do movel mais facil: botoes em volta da planta do movel (Frontal, Traseira, Esquerda, Direita) e placa vermelha FRENTE no 3D ao passar o mouse e ao escolher.",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

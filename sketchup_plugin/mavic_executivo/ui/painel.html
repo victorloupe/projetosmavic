@@ -435,6 +435,17 @@
   .mat-escolher{border-style:dashed;border-color:var(--accent)}
   .mat-escolher select{width:100%;margin-top:3px}
   .frente{display:flex;gap:10px;align-items:center;margin-top:6px}
+  .fr-grade{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:5px;margin-top:6px;max-width:330px}
+  .fr-lado{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:7px 4px;border-radius:9px;
+    border:1px solid var(--line2);background:var(--surface2);color:var(--txt);font-size:10.5px;font-weight:600;cursor:pointer;line-height:1.15}
+  .fr-lado small{font-size:9px;font-weight:500;color:var(--muted)}
+  .fr-lado:hover{border-color:#C53030;background:rgba(197,48,48,.07)}
+  .fr-lado.on{background:#C53030;border-color:#C53030;color:#fff;font-weight:800;letter-spacing:.4px}
+  .fr-lado.on small{color:rgba(255,255,255,.85)}
+  .fr-movel{display:flex;flex-direction:column;align-items:center;justify-content:center;border:1.5px dashed #92623A;border-radius:8px;
+    background:rgba(146,98,58,.10);color:#92623A;font-size:11px;font-weight:700;min-height:46px}
+  .fr-movel small{font-size:8.5px;font-weight:500}
+  .fr-info{font-size:11px;color:var(--muted);margin-top:5px}
 
   /* ===== BIBLIOTECA DE PONTOS (ELÉTRICA / HIDRÁULICA) ===== */
   .barra{display:flex;gap:6px;margin-bottom:8px}
@@ -908,6 +919,7 @@ function render(){
   else if (S.aba === 'marcenaria'){ c.innerHTML = telaMarcenaria(); autoMateriais(); }
   else if (S.aba === 'caderno') c.innerHTML = telaCaderno();
   else c.innerHTML = telaPontos(S.aba);
+  enviarPreviaFrente();
   const b = document.getElementById('busca');
   if (b){ b.value = S.busca; b.oninput = () => { S.busca = b.value; filtrar(); }; filtrar(); }
 }
@@ -1024,6 +1036,58 @@ function desenhoFrente(f){
 }
 function trocarFrente(){ const s = document.getElementById('mvFrente'); const d = document.getElementById('mvFrenteDes'); if (s && d) d.innerHTML = desenhoFrente(s.value); }
 
+// ===== Escolha da frente: botões em volta da planta do móvel + placa "FRENTE" no 3D =====
+// Os nomes seguem as vistas padrão do SketchUp (Câmera > Vistas padrão): Frontal olha o lado -Y, etc.
+const LADOS_FRENTE = {
+  '-y': ['Lado da vista Frontal', '-Y'],
+  '+y': ['Lado da vista Traseira', '+Y'],
+  '-x': ['Lado da vista Esquerda', '-X'],
+  '+x': ['Lado da vista Direita', '+X']
+};
+function seletorFrente(f, pid){
+  f = LADOS_FRENTE[f] ? f : '-y';
+  const b = k => `<button type="button" class="fr-lado ${k === f ? 'on' : ''}" data-f="${k}"
+      onclick="escolherFrente('${k}')" onmouseenter="enviarPreviaFrente('${k}')" onmouseleave="enviarPreviaFrente()"
+      title="${LADOS_FRENTE[k][0]} (${LADOS_FRENTE[k][1]})">${k === f ? 'FRENTE' : LADOS_FRENTE[k][0].replace('Lado da vista ', '')}<small>${LADOS_FRENTE[k][1]}</small></button>`;
+  return `
+    <div class="campo" style="margin-top:8px">
+      <span class="sub">Qual lado é a frente? <b>Passe o mouse</b> para ver no 3D a placa vermelha <b>FRENTE</b>; clique para escolher.</span>
+      <input type="hidden" id="mvFrente" value="${f}" data-pid="${pid || ''}">
+      <div class="fr-grade">
+        <span></span>${b('+y')}<span></span>
+        ${b('-x')}<span class="fr-movel">móvel<small>visto de cima</small></span>${b('+x')}
+        <span></span>${b('-y')}<span></span>
+      </div>
+      <div class="fr-info" id="mvFrenteInfo">Frente: <b>${LADOS_FRENTE[f][0]}</b> (${LADOS_FRENTE[f][1]})</div>
+      <button class="btn xs" style="margin-top:4px;align-self:flex-start" onclick="sketchup.definirFrente3d('${pid || ''}')">${ico('click', 11)}Ou clique na face da frente no 3D</button>
+    </div>`;
+}
+function escolherFrente(k){
+  const inp = document.getElementById('mvFrente');
+  if (!inp) return;
+  inp.value = k;
+  document.querySelectorAll('.fr-lado').forEach(bt => {
+    const on = bt.dataset.f === k;
+    bt.classList.toggle('on', on);
+    bt.innerHTML = (on ? 'FRENTE' : LADOS_FRENTE[bt.dataset.f][0].replace('Lado da vista ', '')) + `<small>${LADOS_FRENTE[bt.dataset.f][1]}</small>`;
+  });
+  const info = document.getElementById('mvFrenteInfo');
+  if (info) info.innerHTML = `Frente: <b>${LADOS_FRENTE[k][0]}</b> (${LADOS_FRENTE[k][1]})`;
+  enviarPreviaFrente();
+}
+// Mostra no 3D o lado k (ou o escolhido, sem k). Sem o formulário aberto, apaga a placa.
+function enviarPreviaFrente(k){
+  const inp = document.getElementById('mvFrente');
+  if (!inp || S.aba !== 'marcenaria'){
+    if (S.previaFrente){ S.previaFrente = null; sketchup.previaFrente('{}'); }
+    return;
+  }
+  const f = k || inp.value, chave = `${inp.dataset.pid}|${f}`;
+  if (S.previaFrente === chave) return;
+  S.previaFrente = chave;
+  sketchup.previaFrente(JSON.stringify({pid: inp.dataset.pid, frente: f}));
+}
+
 function telaMarcenaria(){
   const s = S.selecao || {}, mv = s.movel, moveis = s.moveis || [];
   const cnt = s.contagem || {};
@@ -1056,14 +1120,7 @@ function telaMarcenaria(){
     const editForm = S.editMovel ? `
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
         <div class="campo"><span class="sub">Nome do móvel</span><input id="mvNome" value="${esc(mv.nome)}"></div>
-        <div class="frente">
-          <span id="mvFrenteDes">${desenhoFrente(mv.frente)}</span>
-          <div class="campo">
-            <span class="sub">Lado da frente</span>
-            <select id="mvFrente" onchange="trocarFrente()">${optsFrente(mv.frente)}</select>
-            <button class="btn xs" style="margin-top:4px;align-self:flex-start" onclick="sketchup.definirFrente3d('${mv.pid}')">${ico('click', 11)}Redetectar no 3D</button>
-          </div>
-        </div>
+        ${seletorFrente(mv.frente, mv.pid)}
 
         <div class="corte-box">
           <div class="corte-head">
@@ -1126,10 +1183,7 @@ function telaMarcenaria(){
     movelCorpo = `
       <div style="margin-top:9px;padding-top:9px;border-top:1px solid var(--line)">
         <div class="campo"><span class="sub">Nome do grupo selecionado</span><input id="mvNome" value="${esc(s.nome_sugerido || '')}" placeholder="Ex.: Bar / Adega"></div>
-        <div class="frente">
-          <span id="mvFrenteDes">${desenhoFrente('-y')}</span>
-          <div class="campo"><span class="sub">Lado da frente</span><select id="mvFrente" onchange="trocarFrente()">${optsFrente('-y')}</select></div>
-        </div>
+        ${seletorFrente('-y', '')}
         <div class="linha">
           <button class="btn prim sm" style="flex:1" onclick="definirMovel()">${ico('check', 12)}Definir móvel</button>
           <button class="btn sm" onclick="sketchup.definirFrente3d('')">${ico('click', 12)}No 3D</button>
@@ -1342,7 +1396,7 @@ function trocarDirB(dir){
   S.dirB = dir;
   render();
   if (guardar.nome != null && g('mvNome')) g('mvNome').value = guardar.nome;
-  if (guardar.frente && g('mvFrente')) g('mvFrente').value = guardar.frente;
+  if (guardar.frente && g('mvFrente')) escolherFrente(guardar.frente);
   if (guardar.a && g('mvCortePos')){ g('mvCortePos').value = guardar.a; atualizarCorteSlider('lblCorteA', g('mvCortePos')); }
   if (g('mvInv')) g('mvInv').checked = !!guardar.inv;
   if (guardar.b && g('mvCorteBPos')){ g('mvCorteBPos').value = guardar.b; atualizarCorteSlider('lblCorteB', g('mvCorteBPos')); }

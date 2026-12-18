@@ -327,7 +327,7 @@ module MAVIC
           mv = (d['pid'] && !d['pid'].to_s.empty?) ? Marcenaria.por_pid(d['pid']) : Marcenaria.movel_da_selecao
           qual = d['qual'].to_s.downcase == 'b' ? 'b' : 'a'
           if mv
-            Sketchup.active_model.select_tool(FerramentaCorte.new(mv, qual))
+            Sketchup.active_model.select_tool(FerramentaCorte.new(mv, qual, d['dir']))
           else
             UI.messagebox('Selecione um móvel primeiro para posicionar o corte.')
           end

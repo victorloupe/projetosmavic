@@ -951,7 +951,7 @@ const bol = k => k && FN_BOL[k] ? `<span class="bol" style="background:rgb(${FN_
 function receberSelecao(s){
   const mudouMovel = (S.selecao.movel && S.selecao.movel.pid) !== (s.movel && s.movel.pid);
   S.selecao = s;
-  if (mudouMovel){ S.mats = null; S.matsPedido = null; S.editMovel = false; }
+  if (mudouMovel){ S.mats = null; S.matsPedido = null; S.editMovel = false; S.dirB = null; }
   renderAbas();
   if (S.aba === 'marcenaria') render();
   else if (S.aba === 'caderno') atualizarAlvoCaderno();
@@ -1049,6 +1049,7 @@ function telaMarcenaria(){
     const pctA = Math.round(((mv.corte_pos != null ? mv.corte_pos : 0.5)) * 100);
     const pctB = Math.round(((mv.corte_b_pos != null ? mv.corte_b_pos : 0.75)) * 100);
     const temB = !!mv.corte_b;
+    const longB = (S.dirB != null ? S.dirB : (mv.corte_b_dir || 'long')) === 'long';
     const pillCorte = (idR, idL, val, lbl, cur) =>
       `<button type="button" class="corte-pill ${Math.abs(cur - val) <= 3 ? 'on' : ''}" onclick="setCortePreset('${idR}','${idL}',${val},this)">${lbl}</button>`;
 
@@ -1082,18 +1083,23 @@ function telaMarcenaria(){
         <div class="corte-box">
           <label class="chk" style="margin:0"><input type="checkbox" id="mvCorteB" ${temB ? 'checked' : ''} onchange="document.getElementById('blocoCorteB').style.display=this.checked?'block':'none'"><span><b>Ativar 2º corte (CORTE BB)</b></span></label>
           <div id="blocoCorteB" style="display:${temB ? 'block' : 'none'};margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+            <input type="hidden" id="mvCorteBDir" value="${longB ? 'long' : 'trans'}">
+            <div class="seg-inline" style="margin-bottom:8px">
+              <button type="button" class="${longB ? 'on' : ''}" onclick="trocarDirB('long')" title="Plano paralelo à frente: corta o móvel no comprimento e mostra o interior de frente">Longitudinal (ao longo)</button>
+              <button type="button" class="${!longB ? 'on' : ''}" onclick="trocarDirB('trans')" title="Plano de lado, igual ao Corte AA, em outra posição">Transversal (como o AA)</button>
+            </div>
             <div class="corte-head">
               <span class="corte-tag bb">CORTE BB</span>
               <span class="corte-pct" id="lblCorteB">${pctB}%</span>
-              <button class="btn xs" style="margin-left:auto" onclick="sketchup.posicionarCorte3d(JSON.stringify({pid:'${mv.pid}',qual:'b'}))">${ico('click', 11)}Clicar no 3D</button>
+              <button class="btn xs" style="margin-left:auto" onclick="sketchup.posicionarCorte3d(JSON.stringify({pid:'${mv.pid}',qual:'b',dir:(document.getElementById('mvCorteBDir')||{}).value}))">${ico('click', 11)}Clicar no 3D</button>
             </div>
             <div class="corte-pills">
-              ${pillCorte('mvCorteBPos','lblCorteB',25,'Esq. 25%',pctB)}
-              ${pillCorte('mvCorteBPos','lblCorteB',50,'Centro 50%',pctB)}
-              ${pillCorte('mvCorteBPos','lblCorteB',75,'Dir. 75%',pctB)}
+              ${pillCorte('mvCorteBPos','lblCorteB',25,longB ? 'Frente 25%' : 'Esq. 25%',pctB)}
+              ${pillCorte('mvCorteBPos','lblCorteB',50,longB ? 'Meio 50%' : 'Centro 50%',pctB)}
+              ${pillCorte('mvCorteBPos','lblCorteB',75,longB ? 'Fundo 75%' : 'Dir. 75%',pctB)}
             </div>
             <input type="range" class="corte-range" id="mvCorteBPos" min="10" max="90" step="1" value="${pctB}" oninput="atualizarCorteSlider('lblCorteB',this)">
-            <label class="chk" style="margin-top:2px"><input type="checkbox" id="mvCorteBInv" ${mv.corte_b_inv ? 'checked' : ''}><span>Inverter direção (olhar para direita →)</span></label>
+            <label class="chk" style="margin-top:2px"><input type="checkbox" id="mvCorteBInv" ${mv.corte_b_inv ? 'checked' : ''}><span>${longB ? 'Inverter direção (olhar de trás para a frente)' : 'Inverter direção (olhar para direita →)'}</span></label>
           </div>
         </div>
 
@@ -1327,6 +1333,21 @@ function setCortePreset(idRange, idLbl, pct, btn){
     btn.classList.add('on');
   }
 }
+// Direção do Corte BB: troca na tela (mantendo o que já foi digitado) e vale ao Salvar ou ao clicar no 3D
+function trocarDirB(dir){
+  const g = id => document.getElementById(id);
+  const guardar = {nome: g('mvNome') && g('mvNome').value, frente: g('mvFrente') && g('mvFrente').value,
+    a: g('mvCortePos') && g('mvCortePos').value, inv: g('mvInv') && g('mvInv').checked,
+    b: g('mvCorteBPos') && g('mvCorteBPos').value, invB: g('mvCorteBInv') && g('mvCorteBInv').checked};
+  S.dirB = dir;
+  render();
+  if (guardar.nome != null && g('mvNome')) g('mvNome').value = guardar.nome;
+  if (guardar.frente && g('mvFrente')) g('mvFrente').value = guardar.frente;
+  if (guardar.a && g('mvCortePos')){ g('mvCortePos').value = guardar.a; atualizarCorteSlider('lblCorteA', g('mvCortePos')); }
+  if (g('mvInv')) g('mvInv').checked = !!guardar.inv;
+  if (guardar.b && g('mvCorteBPos')){ g('mvCorteBPos').value = guardar.b; atualizarCorteSlider('lblCorteB', g('mvCorteBPos')); }
+  if (g('mvCorteBInv')) g('mvCorteBInv').checked = !!guardar.invB;
+}
 function atualizarCorteSlider(idLbl, inp){
   const l = document.getElementById(idLbl);
   if (l) l.textContent = inp.value + '%';
@@ -1345,9 +1366,11 @@ function configMovel(){
     corte_pos: posA ? (+posA.value / 100.0) : 0.5,
     corte_b: cbB ? cbB.checked : false,
     corte_b_pos: posB ? (+posB.value / 100.0) : 0.75,
-    corte_b_inv: invB ? invB.checked : false
+    corte_b_inv: invB ? invB.checked : false,
+    corte_b_dir: (document.getElementById('mvCorteBDir') || {}).value || 'long'
   }));
   S.editMovel = false;
+  S.dirB = null;
   toast('Móvel e cortes atualizados!');
 }
 // Material escolhido para um grupo de peças em que o plugin não achou material: salva e relê a lista
@@ -1953,7 +1976,8 @@ function telaAjustes(){
     'MAVIC - Cotas planta':['Cotas (planta)','ruler'],
     'MAVIC - Cotas frontal':['Cotas (frontal)','ruler'],
     'MAVIC - Cotas frontal interna':['Cotas (frontal interna)','ruler'],
-    'MAVIC - Cotas corte':['Cotas (corte)','ruler'],
+    'MAVIC - Cotas corte':['Cotas (corte AA)','ruler'],
+    'MAVIC - Cotas corte BB':['Cotas (corte BB)','ruler'],
     'MAVIC - Identificação de móveis':['Identificação de móveis','folhas']
   };
   const temGeradasTag = (S.tags || []).some(t => t.grupo === 'marcenaria' && t.nome !== 'MAVIC - Portas e frentes');

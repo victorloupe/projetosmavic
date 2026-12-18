@@ -18,13 +18,14 @@ module MAVIC
       TAG_COT_PLANTA  = 'MAVIC - Cotas planta'.freeze
       TAG_COT_FRONTAL = 'MAVIC - Cotas frontal'.freeze
       TAG_COT_CORTE   = 'MAVIC - Cotas corte'.freeze
+      TAG_COT_CORTE_B = 'MAVIC - Cotas corte BB'.freeze
       TAG_COT_INTERNA = 'MAVIC - Cotas frontal interna'.freeze
       TAG_ID          = 'MAVIC - Identificação de móveis'.freeze
       TAG_ELETRO      = 'MAVIC - Eletrodomésticos'.freeze
       TAG_ELETRO_OCULTO = 'MAVIC - Eletrodomésticos ocultos'.freeze
       # tags em que o MAVIC coloca as peças marcadas (ao desmarcar, a peça volta para a tag padrão)
       TAGS_PECAS = [TAG_FRENTES, TAG_IGNORAR, TAG_ELETRO, TAG_ELETRO_OCULTO].freeze
-      TAGS_GERADAS = [TAG_SIMB, TAG_LEG, TAG_COT_PLANTA, TAG_COT_FRONTAL, TAG_COT_CORTE, TAG_COT_INTERNA, TAG_ID].freeze
+      TAGS_GERADAS = [TAG_SIMB, TAG_LEG, TAG_COT_PLANTA, TAG_COT_FRONTAL, TAG_COT_CORTE, TAG_COT_CORTE_B, TAG_COT_INTERNA, TAG_ID].freeze
       # cenas que o executivo cria (o caderno confere se todas existem)
       CENAS = ['Planta', 'Vista frontal', 'Frontal sem portas', 'Corte lateral', 'Perspectiva', 'Perspectiva caderno'].freeze
 
@@ -110,7 +111,7 @@ module MAVIC
       end
 
       def self.assinatura_cortes(cfg)
-        "#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}"
+        "#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}|#{cfg['corte_b_dir']}"
       end
 
       def self.dados_movel(m)
@@ -126,6 +127,8 @@ module MAVIC
           'corte_b'     => m.get_attribute(DICT_MOVEL, 'corte_b') ? true : false,
           'corte_b_pos' => clamp_corte(m.get_attribute(DICT_MOVEL, 'corte_b_pos'), 0.75),
           'corte_b_inv' => m.get_attribute(DICT_MOVEL, 'corte_b_inv') ? true : false,
+          # direção do Corte BB: 'long' = paralelo à frente (corta o móvel no comprimento) | 'trans' = como o AA
+          'corte_b_dir' => m.get_attribute(DICT_MOVEL, 'corte_b_dir') == 'trans' ? 'trans' : 'long',
           'cenas'       => cenas_exist,
           'gerados'     => tem_gerados
         }
@@ -201,6 +204,7 @@ module MAVIC
         m.set_attribute(DICT_MOVEL, 'corte_b', d['corte_b'] ? true : false) if d.key?('corte_b')
         m.set_attribute(DICT_MOVEL, 'corte_b_pos', clamp_corte(d['corte_b_pos'], 0.75)) if d.key?('corte_b_pos')
         m.set_attribute(DICT_MOVEL, 'corte_b_inv', d['corte_b_inv'] ? true : false) if d.key?('corte_b_inv')
+        m.set_attribute(DICT_MOVEL, 'corte_b_dir', d['corte_b_dir'] == 'trans' ? 'trans' : 'long') if d.key?('corte_b_dir')
         model.commit_operation
       end
 
@@ -900,11 +904,11 @@ module MAVIC
         end
         if opts['cenas']
           sp = criar_corte(ents, tf, geral, cfg['inverter'], cfg['corte_pos'], 'Corte lateral')
-          sp_b = criar_corte(ents, tf, geral, cfg['corte_b_inv'], cfg['corte_b_pos'], 'Corte BB') if cfg['corte_b']
+          sp_b = criar_corte(ents, tf, geral, cfg['corte_b_inv'], cfg['corte_b_pos'], 'Corte BB', cfg['corte_b_dir']) if cfg['corte_b']
         end
         gerar_legendas(ents, tf, lista_leg, geral) if opts['legendas']
 
-        nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter'], sp_b, cfg['corte_b_inv']) : []
+        nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter'], sp_b, cfg['corte_b_inv'], cfg['corte_b_dir']) : []
         movel.set_attribute(DICT_MOVEL, 'cenas', JSON.generate(nomes))
         movel.set_attribute(DICT_MOVEL, 'corte_sig', assinatura_cortes(cfg)) if opts['cenas']
         m.commit_operation
@@ -1057,7 +1061,8 @@ module MAVIC
           'corte_pos'   => cfg['corte_pos'],
           'corte_b'     => cfg['corte_b'] ? true : false,
           'corte_b_pos' => cfg['corte_b_pos'],
-          'corte_b_inv' => cfg['corte_b_inv'] ? true : false
+          'corte_b_inv' => cfg['corte_b_inv'] ? true : false,
+          'corte_b_dir' => cfg['corte_b_dir'] == 'trans' ? 'trans' : 'long'
         }
       end
 
@@ -1120,26 +1125,60 @@ module MAVIC
         dim(e, p(u0, vf, w0), p(u0, vf, w1), vt(wi.size > 2 ? -off2 : -off1, 0, 0))
         finalizar_aux(g, tf)
 
-        # Corte lateral (no lado que fica visível)
-        g = grupo_aux(ents, 'Cotas corte', TAG_COT_CORTE)
+        # Corte AA (cotas no plano do corte, do lado que fica visível)
+        cotas_corte_3d(ents, tf, dc, 'trans', dc['corte_pos'], inverter, 'Cotas corte', TAG_COT_CORTE, off1, off2)
+        # Corte BB: transversal (como o AA) ou longitudinal (paralelo à frente)
+        if dc['corte_b']
+          cotas_corte_3d(ents, tf, dc, dc['corte_b_dir'], dc['corte_b_pos'], dc['corte_b_inv'], 'Cotas corte BB', TAG_COT_CORTE_B, off1, off2)
+        end
+      end
+
+      def self.cotas_corte_3d(ents, tf, dc, dir, pos, inv, nome_grupo, nome_tag, off1, off2)
+        u0, u1, v0, v1, w0, w1 = dc['u0'], dc['u1'], dc['v0'], dc['v1'], dc['w0'], dc['w1']
+        g = grupo_aux(ents, nome_grupo, nome_tag)
         e = g.entities
-        uc = (u0 + u1) / 2.0 + (inverter ? 5.mm : -5.mm)
-        if vs.size > 2
-          vs.each_cons(2) { |a, b| dim(e, p(uc, a, w0), p(uc, b, w0), vt(0, 0, -off1)) }
+        if dir == 'long'
+          # plano paralelo à frente: larguras internas embaixo e alturas internas à esquerda
+          vc = v0 + (v1 - v0) * clamp_corte(pos, 0.5) + (inv ? -5.mm : 5.mm)
+          ui = dc['ui']
+          wi = dc['wi']
+          if ui.size > 2
+            ui.each_cons(2) { |a, b| dim(e, p(a, vc, w0), p(b, vc, w0), vt(0, 0, -off1)) }
+          end
+          dim(e, p(u0, vc, w0), p(u1, vc, w0), vt(0, 0, ui.size > 2 ? -off2 : -off1))
+          if wi.size > 2
+            wi.each_cons(2) { |a, b| dim(e, p(u0, vc, a), p(u0, vc, b), vt(-off1, 0, 0)) }
+          end
+          dim(e, p(u0, vc, w0), p(u0, vc, w1), vt(wi.size > 2 ? -off2 : -off1, 0, 0))
+        else
+          vs = dc['vs']
+          ws = dc['ws']
+          uc = u0 + (u1 - u0) * clamp_corte(pos, 0.5) + (inv ? 5.mm : -5.mm)
+          if vs.size > 2
+            vs.each_cons(2) { |a, b| dim(e, p(uc, a, w0), p(uc, b, w0), vt(0, 0, -off1)) }
+          end
+          dim(e, p(uc, v0, w0), p(uc, v1, w0), vt(0, 0, vs.size > 2 ? -off2 : -off1))
+          if ws.size > 2
+            ws.each_cons(2) { |a, b| dim(e, p(uc, v0, a), p(uc, v0, b), vt(0, -off1, 0)) }
+          end
+          dim(e, p(uc, v0, w0), p(uc, v0, w1), vt(0, ws.size > 2 ? -off2 : -off1, 0))
         end
-        dim(e, p(uc, v0, w0), p(uc, v1, w0), vt(0, 0, vs.size > 2 ? -off2 : -off1))
-        if ws.size > 2
-          ws.each_cons(2) { |a, b| dim(e, p(uc, v0, a), p(uc, v0, b), vt(0, -off1, 0)) }
-        end
-        dim(e, p(uc, v0, w0), p(uc, v0, w1), vt(0, ws.size > 2 ? -off2 : -off1, 0))
         finalizar_aux(g, tf)
       end
 
-      def self.criar_corte(ents, tf, geral, inverter, pos = 0.5, nome_tipo = 'Corte lateral')
+      # dir 'trans': plano cruzando o comprimento (olha para o lado, como o Corte AA)
+      # dir 'long': plano paralelo à frente, na profundidade pos (olha para o fundo; invertido olha para a frente)
+      def self.criar_corte(ents, tf, geral, inverter, pos = 0.5, nome_tipo = 'Corte lateral', dir = 'trans')
         c = geral.center
-        u_corte = geral.min.x.to_f + (geral.max.x.to_f - geral.min.x.to_f) * clamp_corte(pos, 0.5)
-        pt_corte = p(u_corte, c.y, c.z)
-        normal = inverter ? vt(1, 0, 0) : vt(-1, 0, 0)
+        if dir == 'long'
+          v_corte = geral.min.y.to_f + (geral.max.y.to_f - geral.min.y.to_f) * clamp_corte(pos, 0.5)
+          pt_corte = p(c.x, v_corte, c.z)
+          normal = inverter ? vt(0, -1, 0) : vt(0, 1, 0)
+        else
+          u_corte = geral.min.x.to_f + (geral.max.x.to_f - geral.min.x.to_f) * clamp_corte(pos, 0.5)
+          pt_corte = p(u_corte, c.y, c.z)
+          normal = inverter ? vt(1, 0, 0) : vt(-1, 0, 0)
+        end
         sp = ents.add_section_plane([pt_corte.transform(tf), normal.transform(tf)])
         sp.set_attribute(DICT_GER, 'tipo', nome_tipo)
         sp.name = "MAVIC #{nome_tipo}" if sp.respond_to?(:name=)
@@ -1222,7 +1261,7 @@ module MAVIC
       end
 
       # ---- cenas ----
-      def self.gerar_cenas(movel, caminho, tf, geral, sp, nome, inverter, sp_b = nil, inv_b = false)
+      def self.gerar_cenas(movel, caminho, tf, geral, sp, nome, inverter, sp_b = nil, inv_b = false, dir_b = 'long')
         m = model
         aplicar_fundo_branco(m)
         view = m.active_view
@@ -1299,8 +1338,14 @@ module MAVIC
           lado = inverter ? escalar(rw, -d) : escalar(rw, d)
           cena.call('Corte lateral', cw + lado, up, prof, alt, [TAG_COT_CORTE], sp)
           if sp_b
-            lado_b = inv_b ? escalar(rw, -d) : escalar(rw, d)
-            cena.call('Corte BB', cw + lado_b, up, prof, alt, [TAG_COT_CORTE], sp_b)
+            if dir_b == 'long'
+              # corte longitudinal: câmera na frente olhando para o fundo (invertido: atrás olhando para a frente)
+              olho_b = inv_b ? cw + escalar(fw, d) : cw - escalar(fw, d)
+              cena.call('Corte BB', olho_b, up, larg, alt, [TAG_COT_CORTE_B], sp_b)
+            else
+              lado_b = inv_b ? escalar(rw, -d) : escalar(rw, d)
+              cena.call('Corte BB', cw + lado_b, up, prof, alt, [TAG_COT_CORTE_B], sp_b)
+            end
           end
 
           dir = escalar(fw, -1.0) + escalar(rw, 0.75) + escalar(up, 0.55)

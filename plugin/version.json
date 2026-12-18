@@ -1,8 +1,8 @@
 {
-    "version": "0.24.3",
+    "version": "0.25.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "d5b7a9834efef11c719717878bbb385281d018bd31e55cb801b9f35b9a188bee",
-    "changelog": "Caderno: entram todos os moveis do arquivo por padrao (antes so o movel selecionado). Escolha Todos os moveis ou So o selecionado na aba Caderno.",
+    "sha256": "2612fcbbd02e091d95b1ee80f292fdbb3a4105a540c9870e52dab7e9854bf7ce",
+    "changelog": "Corte BB em outra direcao: escolha Longitudinal (paralelo a frente, corta o movel no comprimento) ou Transversal (como o AA). Clicar no 3D com Tab troca a direcao. Linha do corte longitudinal na planta e cotas proprias do corte BB.",
     "mandatory": false,
     "published_at": "2026-12-18"
 }

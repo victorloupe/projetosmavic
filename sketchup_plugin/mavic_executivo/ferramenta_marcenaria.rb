@@ -785,8 +785,9 @@ module MAVIC
     # Ferramenta interativa 3D para posicionar o plano de corte (CORTE AA ou CORTE BB)
     # diretamente sobre o móvel, com visualização ao vivo do plano e da direção de visão.
     class FerramentaCorte
-      def initialize(movel, qual = 'a')
+      def initialize(movel, qual = 'a', dir = nil)
         @movel = movel
+        @dir_pedida = dir
         @qual = (qual.to_s.downcase == 'b') ? 'b' : 'a'
         @letra = (@qual == 'b') ? 'BB' : 'AA'
         @ip = Sketchup::InputPoint.new
@@ -807,6 +808,9 @@ module MAVIC
         return if @geral.nil? || @geral.empty?
         @pos = (@qual == 'b') ? cfg['corte_b_pos'] : cfg['corte_pos']
         @inv = (@qual == 'b') ? (cfg['corte_b_inv'] ? true : false) : (cfg['inverter'] ? true : false)
+        # só o Corte BB pode ser longitudinal (paralelo à frente)
+        dir = %w[long trans].include?(@dir_pedida.to_s) ? @dir_pedida.to_s : cfg['corte_b_dir']
+        @long = (@qual == 'b') && dir == 'long'
         @valido = true
       rescue StandardError
         @valido = false
@@ -840,19 +844,44 @@ module MAVIC
           view.invalidate
           return true
         end
+        # Tab troca a direção do Corte BB: longitudinal <-> transversal
+        if @qual == 'b' && key == 9
+          @long = !@long
+          @pos = 0.5
+          atualizar_status
+          view.invalidate
+          return true
+        end
         false
       end
 
+      def texto_lado
+        if @long
+          @inv ? 'olhando para a frente' : 'olhando para o fundo'
+        else
+          @inv ? 'olhando para a direita →' : 'olhando para a esquerda ←'
+        end
+      end
+
+      def texto_dir
+        return '' unless @qual == 'b'
+        @long ? 'longitudinal' : 'transversal'
+      end
+
       def atualizar_status
-        lado = @inv ? 'olhando para a direita →' : 'olhando para a esquerda ←'
-        Sketchup.status_text = "MAVIC CORTE #{@letra} (#{(@pos * 100).round}%, #{lado}): Clique onde o corte deve passar · Ctrl ou ←/→ inverte direção · Esc cancela."
+        tab = @qual == 'b' ? ' · Tab troca longitudinal/transversal' : ''
+        Sketchup.status_text = "MAVIC CORTE #{@letra} #{texto_dir} (#{(@pos * 100).round}%, #{texto_lado}): Clique onde o corte deve passar · Ctrl ou ←/→ inverte#{tab} · Esc cancela."
+      end
+
+      # eixo em que o corte anda: X (transversal) ou Y (longitudinal, profundidade)
+      def faixa
+        @long ? [@geral.min.y.to_f, @geral.max.y.to_f] : [@geral.min.x.to_f, @geral.max.x.to_f]
       end
 
       def atualizar_pos_por_cursor(view, x, y)
         return unless @valido
-        u0 = @geral.min.x.to_f
-        u1 = @geral.max.x.to_f
-        span = u1 - u0
+        a0, a1 = faixa
+        span = a1 - a0
         return if span < 10.mm.to_f
 
         pt_loc = nil
@@ -860,7 +889,7 @@ module MAVIC
         if @ip.valid?
           cand = @ip.position.transform(@twi)
           marg = 0.6.m.to_f
-          if cand.x >= u0 - marg && cand.x <= u1 + marg &&
+          if cand.x >= @geral.min.x.to_f - marg && cand.x <= @geral.max.x.to_f + marg &&
              cand.y >= @geral.min.y.to_f - marg && cand.y <= @geral.max.y.to_f + marg &&
              cand.z >= @geral.min.z.to_f - marg && cand.z <= @geral.max.z.to_f + marg
             pt_loc = cand
@@ -871,22 +900,24 @@ module MAVIC
           ray = view.pickray(x, y)
           cw = @geral.center.transform(@tw)
           fw = Y_AXIS.transform(@tw).normalize
+          rw = X_AXIS.transform(@tw).normalize
           up = Z_AXIS.transform(@tw).normalize
-          # Escolhe o plano menos rasante à câmera (frente em vista frontal/3D, horizontal em planta)
+          # Escolhe o plano menos rasante à câmera (frente/lado em vista 3D, horizontal em planta)
           cam_dir = view.camera.direction
-          plano = (cam_dir % fw).abs >= (cam_dir % up).abs ? [cw, fw] : [cw, up]
+          lateral = @long ? rw : fw
+          plano = (cam_dir % lateral).abs >= (cam_dir % up).abs ? [cw, lateral] : [cw, up]
           hit = Geom.intersect_line_plane(ray, plano)
           pt_loc = hit.transform(@twi) if hit
         end
 
         return unless pt_loc
-        @pos = Marcenaria.clamp_corte((pt_loc.x.to_f - u0) / span, 0.5)
+        val = @long ? pt_loc.y.to_f : pt_loc.x.to_f
+        @pos = Marcenaria.clamp_corte((val - a0) / span, 0.5)
       end
 
       def onMouseMove(_flags, x, y, view)
         atualizar_pos_por_cursor(view, x, y)
-        lado = @inv ? 'direita →' : '← esquerda'
-        view.tooltip = "CORTE #{@letra} · #{(@pos * 100).round}% · Olhando #{lado} (Ctrl inverte)"
+        view.tooltip = "CORTE #{@letra} #{texto_dir} · #{(@pos * 100).round}% · #{texto_lado} (Ctrl inverte)"
         atualizar_status
         view.invalidate
       end
@@ -900,6 +931,7 @@ module MAVIC
           @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_b', true)
           @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_b_pos', @pos)
           @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_b_inv', @inv ? true : false)
+          @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_b_dir', @long ? 'long' : 'trans')
         else
           @movel.set_attribute(Marcenaria::DICT_MOVEL, 'corte_pos', @pos)
           @movel.set_attribute(Marcenaria::DICT_MOVEL, 'inverter', @inv ? true : false)
@@ -911,21 +943,27 @@ module MAVIC
 
       def draw(view)
         return unless @valido
-        u0 = @geral.min.x.to_f
-        u1 = @geral.max.x.to_f
-        uc = u0 + (u1 - u0) * @pos
-        pad_v = 110.mm.to_f
+        a0, a1 = faixa
+        ac = a0 + (a1 - a0) * @pos
+        pad_b = 110.mm.to_f
         pad_w = 90.mm.to_f
-        v0 = @geral.min.y.to_f - pad_v
-        v1 = @geral.max.y.to_f + pad_v
+        # b = eixo horizontal que o plano ocupa (profundidade no transversal, comprimento no longitudinal)
+        b0, b1 = @long ? [@geral.min.x.to_f, @geral.max.x.to_f] : [@geral.min.y.to_f, @geral.max.y.to_f]
+        b0 -= pad_b
+        b1 += pad_b
         w0 = @geral.min.z.to_f - pad_w
         w1 = @geral.max.z.to_f + pad_w
 
-        w = ->(u, v, z) { Geom::Point3d.new(u, v, z).transform(@tw) }
-        p1 = w.call(uc, v0, w0)
-        p2 = w.call(uc, v1, w0)
-        p3 = w.call(uc, v1, w1)
-        p4 = w.call(uc, v0, w1)
+        # (a, b, z) -> ponto do mundo
+        w = if @long
+              ->(a, b, z) { Geom::Point3d.new(b, a, z).transform(@tw) }
+            else
+              ->(a, b, z) { Geom::Point3d.new(a, b, z).transform(@tw) }
+            end
+        p1 = w.call(ac, b0, w0)
+        p2 = w.call(ac, b1, w0)
+        p3 = w.call(ac, b1, w1)
+        p4 = w.call(ac, b0, w1)
 
         cor = (@qual == 'b') ? Sketchup::Color.new(26, 125, 148) : Sketchup::Color.new(186, 68, 40)
 
@@ -940,26 +978,26 @@ module MAVIC
         view.draw(GL_LINE_LOOP, [p1, p2, p3, p4])
 
         # Setas 3D indicando para qual lado o corte olha (sincronizado com a câmera do corte)
-        dir_x = @inv ? 1.0 : -1.0
-        comp = [(u1 - u0) * 0.16, 180.mm.to_f].min
+        dir_a = @long ? (@inv ? -1.0 : 1.0) : (@inv ? 1.0 : -1.0)
+        comp = [(a1 - a0) * 0.16, 180.mm.to_f].min
         comp = [comp, 70.mm.to_f].max
         asa = comp * 0.36
-        [[v0, w1], [v0, w0], [v1, w1]].each do |vv, ww|
-          base = w.call(uc, vv, ww)
-          ponta = w.call(uc + dir_x * comp, vv, ww)
-          a1 = w.call(uc + dir_x * (comp - asa), vv - asa * 0.65, ww)
-          a2 = w.call(uc + dir_x * (comp - asa), vv + asa * 0.65, ww)
-          a3 = w.call(uc + dir_x * (comp - asa), vv, ww + asa * 0.65)
-          a4 = w.call(uc + dir_x * (comp - asa), vv, ww - asa * 0.65)
+        [[b0, w1], [b0, w0], [b1, w1]].each do |bb, ww|
+          base = w.call(ac, bb, ww)
+          ponta = w.call(ac + dir_a * comp, bb, ww)
+          q1 = w.call(ac + dir_a * (comp - asa), bb - asa * 0.65, ww)
+          q2 = w.call(ac + dir_a * (comp - asa), bb + asa * 0.65, ww)
+          q3 = w.call(ac + dir_a * (comp - asa), bb, ww + asa * 0.65)
+          q4 = w.call(ac + dir_a * (comp - asa), bb, ww - asa * 0.65)
           view.line_width = 3.5
-          view.draw(GL_LINES, [base, ponta, ponta, a1, ponta, a2, ponta, a3, ponta, a4])
+          view.draw(GL_LINES, [base, ponta, ponta, q1, ponta, q2, ponta, q3, ponta, q4])
         end
 
         # Etiqueta HUD flutuante no topo do plano
-        topo_pt = w.call(uc, (v0 + v1) / 2.0, w1)
+        topo_pt = w.call(ac, (b0 + b1) / 2.0, w1)
         sp = view.screen_coords(topo_pt)
-        txt = "CORTE #{@letra} · #{(@pos * 100).round}%"
-        sub = @inv ? 'Olhando direita → (Ctrl inverte)' : 'Olhando ← esquerda (Ctrl inverte)'
+        txt = "CORTE #{@letra}#{@qual == 'b' ? ' ' + texto_dir.upcase : ''} · #{(@pos * 100).round}%"
+        sub = "#{texto_lado.capitalize} (Ctrl inverte#{@qual == 'b' ? ' · Tab direção' : ''})"
         larg = [[txt.size * 7.2 + 20, sub.size * 5.6 + 18].max, 150].max
         x0 = sp.x - larg / 2.0
         y0 = sp.y - 44
@@ -986,7 +1024,7 @@ module MAVIC
         vw = view.vpwidth.to_f
         vh = view.vpheight.to_f
         if vw >= 300 && vh >= 200
-          dica = "Clique: fixar CORTE #{@letra}   ·   Ctrl / ←→: inverter lado   ·   Esc: cancelar"
+          dica = "Clique: fixar CORTE #{@letra}   ·   Ctrl / ←→: inverter lado#{@qual == 'b' ? '   ·   Tab: longitudinal / transversal' : ''}   ·   Esc: cancelar"
           dl = [dica.size * 6.0 + 28, vw - 24].min
           dx0 = (vw - dl) / 2.0
           dy0 = vh - 34.0

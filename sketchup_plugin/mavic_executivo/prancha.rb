@@ -1013,20 +1013,41 @@ module MAVIC
           end
           desenhar_cadeia_cota(vp, [[pt.call(u1, v0, w1), v0], [pt.call(u1, v1, w1), v1]], vt.call(10.0, 0, 0), lim, vs.size > 2 ? 2 : 1, total: true)
 
-        when 'corte', 'corte_b'
-          pos_c = (k == 'corte_b') ? dc['corte_b_pos'] : dc['corte_pos']
-          uc = u0 + (u1 - u0) * Marcenaria.clamp_corte(pos_c, 0.5)
-          if vs.size > 2
-            desenhar_cadeia_cota(vp, vs.map { |v| [pt.call(uc, v, w0), v] }, vt.call(0, 0, -10.0), lim, 1)
+        when 'corte_b'
+          if dc['corte_b_dir'] == 'long'
+            # corte longitudinal: vista de frente no plano do corte (larguras internas embaixo, alturas à esquerda)
+            vc = v0 + (v1 - v0) * Marcenaria.clamp_corte(dc['corte_b_pos'], 0.5)
+            if ui.size > 2
+              desenhar_cadeia_cota(vp, ui.map { |u| [pt.call(u, vc, w0), u] }, vt.call(0, 0, -10.0), lim, 1)
+            end
+            desenhar_cadeia_cota(vp, [[pt.call(u0, vc, w0), u0], [pt.call(u1, vc, w0), u1]], vt.call(0, 0, -10.0), lim, ui.size > 2 ? 2 : 1, total: true)
+            if wi.size > 2
+              desenhar_cadeia_cota(vp, wi.map { |z| [pt.call(u0, vc, z), z] }, vt.call(-10.0, 0, 0), lim, 1)
+            end
+            desenhar_cadeia_cota(vp, [[pt.call(u0, vc, w0), w0], [pt.call(u0, vc, w1), w1]], vt.call(-10.0, 0, 0), lim, wi.size > 2 ? 2 : 1, total: true)
+          else
+            desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, dc['corte_b_pos'])
           end
-          desenhar_cadeia_cota(vp, [[pt.call(uc, v0, w0), v0], [pt.call(uc, v1, w0), v1]], vt.call(0, 0, -10.0), lim, vs.size > 2 ? 2 : 1, total: true)
-          if ws.size > 2
-            desenhar_cadeia_cota(vp, ws.map { |z| [pt.call(uc, v0, z), z] }, vt.call(0, -10.0, 0), lim, 1)
-          end
-          desenhar_cadeia_cota(vp, [[pt.call(uc, v0, w0), w0], [pt.call(uc, v0, w1), w1]], vt.call(0, -10.0, 0), lim, ws.size > 2 ? 2 : 1, total: true)
+        when 'corte'
+          desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, dc['corte_pos'])
         end
       rescue StandardError => e
         puts "[MAVIC Executivo] Cotas vista #{k}: #{e.message}"
+      end
+
+      def self.desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, pos_c)
+        u0, u1, v0, v1, w0, w1 = dc['u0'], dc['u1'], dc['v0'], dc['v1'], dc['w0'], dc['w1']
+        vs = dc['vs']
+        ws = dc['ws']
+        uc = u0 + (u1 - u0) * Marcenaria.clamp_corte(pos_c, 0.5)
+        if vs.size > 2
+          desenhar_cadeia_cota(vp, vs.map { |v| [pt.call(uc, v, w0), v] }, vt.call(0, 0, -10.0), lim, 1)
+        end
+        desenhar_cadeia_cota(vp, [[pt.call(uc, v0, w0), v0], [pt.call(uc, v1, w0), v1]], vt.call(0, 0, -10.0), lim, vs.size > 2 ? 2 : 1, total: true)
+        if ws.size > 2
+          desenhar_cadeia_cota(vp, ws.map { |z| [pt.call(uc, v0, z), z] }, vt.call(0, -10.0, 0), lim, 1)
+        end
+        desenhar_cadeia_cota(vp, [[pt.call(uc, v0, w0), w0], [pt.call(uc, v0, w1), w1]], vt.call(0, -10.0, 0), lim, ws.size > 2 ? 2 : 1, total: true)
       end
 
       # Cabeça do símbolo de corte NBR 6492 (triângulo escuro apontando para a direção de visão
@@ -1082,7 +1103,12 @@ module MAVIC
 
         cortes = [['A', dc['corte_pos'], dc['inverter'] ? true : false]]
         if dc['corte_b']
-          cortes << ['B', dc['corte_b_pos'], dc['corte_b_inv'] ? true : false]
+          if dc['corte_b_dir'] == 'long'
+            # corte longitudinal: só aparece na planta, como linha atravessando o móvel de um lado ao outro
+            desenhar_corte_longitudinal(vp, pt, vt, lim, dc, folha_num, r) if k == 'planta'
+          else
+            cortes << ['B', dc['corte_b_pos'], dc['corte_b_inv'] ? true : false]
+          end
         end
 
         cxs_anteriores = []
@@ -1124,6 +1150,43 @@ module MAVIC
       rescue StandardError => e
         puts "[MAVIC Executivo] Linha corte #{k}: #{e.message}"
         nil
+      end
+
+      # Linha do Corte BB longitudinal na planta: atravessa o móvel no comprimento, na profundidade escolhida,
+      # com as cabeças NBR 6492 nas duas pontas apontando para onde o corte olha (fundo ou frente).
+      def self.desenhar_corte_longitudinal(vp, pt, vt, lim, dc, folha_num, r)
+        u0, u1, v0, v1 = dc['u0'], dc['u1'], dc['v0'], dc['v1']
+        wm = (dc['w0'] + dc['w1']) / 2.0
+        vc = v0 + (v1 - v0) * Marcenaria.clamp_corte(dc['corte_b_pos'], 0.5)
+        pa = vp.model_to_paper_point(pt.call(u0, vc, wm)) rescue nil
+        pb = vp.model_to_paper_point(pt.call(u1, vc, wm)) rescue nil
+        return unless pa && pb
+        ax, ay = pa.x / MM, pa.y / MM
+        bx, by = pb.x / MM, pb.y / MM
+        dx, dy = bx - ax, by - ay
+        dl = Math.hypot(dx, dy)
+        return if dl < 1e-4
+        ex, ey = dx / dl, dy / dl
+        # direção de visão: para o fundo (+v) ou, invertido, para a frente (-v)
+        p_ref = pt.call((u0 + u1) / 2.0, vc, wm)
+        q_ref = vp.model_to_paper_point(p_ref) rescue nil
+        q_dir = vp.model_to_paper_point(p_ref + (dc['corte_b_inv'] ? vt.call(0, -10.0, 0) : vt.call(0, 10.0, 0))) rescue nil
+        return unless q_ref && q_dir
+        ox = (q_dir.x - q_ref.x) / MM
+        oy = (q_dir.y - q_ref.y) / MM
+        ol = Math.hypot(ox, oy)
+        return if ol < 1e-4
+        ox /= ol
+        oy /= ol
+        # passa das bordas do móvel e das cotas laterais
+        ext = 22.0
+        x1, y1 = ax - ex * ext, ay - ey * ext
+        x2, y2 = bx + ex * ext, by + ey * ext
+        linha_cor(x1, y1, x2, y2, PRETO, 0.34)
+        desenhar_cabeca_corte(x1, y1, ox, oy, 'B', folha_num, r)
+        desenhar_cabeca_corte(x2, y2, ox, oy, 'B', folha_num, r)
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Corte longitudinal: #{e.message}"
       end
 
       # Rótulos das frentes ("GAVETA", "PORTA DE ABRIR", etc.) em texto vetorial nativo do LayOut
@@ -1212,7 +1275,7 @@ module MAVIC
           'frontal' => fr,
           'sem'     => fr,
           'corte'   => ct,
-          'corte_b' => ct
+          'corte_b' => com_corte_b == 'long' ? fr : ct
         }
         ordem = com_corte_b ? (ORDEM_VISTAS + [['corte_b', 'Corte BB', '05', 'CORTE BB']]) : ORDEM_VISTAS
         # largura mínima para o título da vista caber embaixo dela
@@ -1472,7 +1535,8 @@ module MAVIC
         moveis.each_with_index do |mv, i|
           ext = extensao(mv)
           cod = moveis.size > 1 ? "M#{i + 1}" : nil
-          tem_b = Marcenaria.dados_movel(mv)['corte_b'] ? true : false
+          cfg_b = Marcenaria.dados_movel(mv)
+          tem_b = cfg_b['corte_b'] ? cfg_b['corte_b_dir'] : false
 
           # Quando há mais de um móvel, tenta encaixar em meia folha (dois por prancha).
           meia = (ah - SEP) / 2.0 - TT

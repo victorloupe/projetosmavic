@@ -1019,6 +1019,30 @@ module MAVIC
 
       def self.limpar_caixas_cota
         @caixas_cota = []
+        @ocupado_cota = {}
+      end
+
+      # até onde (no papel, mm) as cotas já ocupam cada lado da vista: [horizontal?, sinal] => coordenada mais externa
+      def self.ocupado_cota
+        @ocupado_cota ||= {}
+      end
+
+      def self.marcar_ocupado(chave, valor)
+        atual = ocupado_cota[chave]
+        ocupado_cota[chave] = atual.nil? ? valor : (chave[1] > 0 ? [atual, valor].max : [atual, valor].min)
+      end
+
+      # Tamanho aproximado do número no papel (mm): fonte em pt, algarismos ~0,58 em
+      def self.meia_largura_cota(txt, tam)
+        txt.size * tam * 0.3528 * 0.29 + 0.45
+      end
+
+      def self.meia_altura_cota(tam)
+        tam * 0.3528 * 0.5 + 0.25
+      end
+
+      def self.caixa_livre?(cx0, cy0, cx1, cy1, folga = 0.5)
+        caixas_cota.none? { |c| cx0 < c[2] + folga && cx1 > c[0] - folga && cy0 < c[3] + folga && cy1 > c[1] - folga }
       end
 
       # Linha que abre um vãozinho onde cruza um número de cota (só linhas verticais ou horizontais no papel)
@@ -1083,6 +1107,10 @@ module MAVIC
               sinal > 0 ? proj.map { |p| p[1] }.max : proj.map { |p| p[1] }.min
             end
           line_y = base_y + sinal * off_mm
+          chave = [true, sinal]
+          if nivel > 1 && ocupado_cota[chave]
+            line_y = sinal > 0 ? [line_y, ocupado_cota[chave] + 3.0].max : [line_y, ocupado_cota[chave] - 3.0].min
+          end
           pts = proj.sort_by { |p| p[0] }
           return if (pts.last[0] - pts.first[0]).abs < 1.5
 
@@ -1098,42 +1126,32 @@ module MAVIC
             linha_cor(px - sl, line_y + sl, px + sl, line_y - sl, COR_COTA_TIQ, 0.42)
           end
 
-          # Textos centralizados acima da linha (com alternância automática em trechos muito estreitos)
-          ultimo_fim_cima = -1e9
-          ultimo_fim_baixo = -1e9
-          (0...(pts.size - 1)).each do |i|
+          # Números: cada um vai para a primeira faixa livre (dentro da linha, logo fora, e mais para fora),
+          # nunca em cima de outro número, da cota total ou de outra cadeia
+          marcar_ocupado(chave, line_y + sinal * pass_mm)
+          nseg = pts.size - 1
+          (0...nseg).each do |i|
             ax, _, va = pts[i]
             bx, _, vb = pts[i + 1]
             dist_pol = (vb - va).abs
             seg_mm = (bx - ax).abs
-            next if dist_pol < 10.mm.to_f || seg_mm < 1.5
+            next if dist_pol < 10.mm.to_f || seg_mm < 1.0
             txt = fmt_metro_cota(dist_pol)
             tam = total ? 6.0 : (seg_mm < 7.0 ? 5.0 : 5.6)
-            meia_w = txt.size * (tam * 0.24) + 0.8
+            mw = meia_largura_cota(txt, tam)
+            mh = meia_altura_cota(tam)
             cx = (ax + bx) / 2.0
-
-            usar_baixo = false
-            terceira = false
-            if (cx - meia_w) < (ultimo_fim_cima + 0.6)
-              if (cx - meia_w) >= (ultimo_fim_baixo + 0.6)
-                usar_baixo = true
-              else
-                terceira = true
-              end
-            end
-
-            if terceira
-              # trecho muito estreito: texto numa terceira faixa, por fora, no próprio trecho
-              ty = line_y + sinal * 4.0
-            elsif usar_baixo
-              ty = line_y + 1.7
-              ultimo_fim_baixo = cx + meia_w
-            else
-              ty = line_y - 1.55
-              ultimo_fim_cima = cx + meia_w
-            end
-            caixas_cota << [cx - meia_w, ty - tam * 0.2, cx + meia_w, ty + tam * 0.2]
-            ft = texto_cor(txt, cx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+            dentro = line_y - sinal * (mh + 0.35)
+            fora = line_y + sinal * (mh + 0.45)
+            cands = [[cx, dentro], [cx, fora]]
+            # trechos das pontas: o número pode sair pela ponta da cadeia, na mesma linha
+            cands << [pts.first[0] - mw - 1.4, dentro] if i.zero? && seg_mm < 2 * mw
+            cands << [pts.last[0] + mw + 1.4, dentro] if i == nseg - 1 && seg_mm < 2 * mw
+            (1..6).each { |k| cands << [cx, fora + sinal * k * (2 * mh + 0.4)] }
+            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || cands.last
+            caixas_cota << [tx - mw, ty - mh, tx + mw, ty + mh]
+            marcar_ocupado(chave, ty + sinal * mh)
+            ft = texto_cor(txt, tx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
             estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
           end
         else
@@ -1146,6 +1164,10 @@ module MAVIC
               sinal > 0 ? proj.map { |p| p[0] }.max : proj.map { |p| p[0] }.min
             end
           line_x = base_x + sinal * off_mm
+          chave = [false, sinal]
+          if nivel > 1 && ocupado_cota[chave]
+            line_x = sinal > 0 ? [line_x, ocupado_cota[chave] + 3.0].max : [line_x, ocupado_cota[chave] - 3.0].min
+          end
           pts = proj.sort_by { |p| p[1] }
           return if (pts.last[1] - pts.first[1]).abs < 1.5
 
@@ -1160,47 +1182,33 @@ module MAVIC
             linha_cor(line_x - sl, py + sl, line_x + sl, py - sl, COR_COTA_TIQ, 0.42)
           end
 
-          # Textos rotacionados -90° (leitura de baixo para cima, NBR 10126) com anti-colisão
-          ultimo_fim_esq = -1e9
-          ultimo_fim_dir = -1e9
-          (0...(pts.size - 1)).each do |i|
+          # Textos girados -90° (leitura de baixo para cima, NBR 10126), na primeira faixa livre
+          marcar_ocupado(chave, line_x + sinal * pass_mm)
+          nseg = pts.size - 1
+          (0...nseg).each do |i|
             _, ay, va = pts[i]
             _, by, vb = pts[i + 1]
             dist_pol = (vb - va).abs
             seg_mm = (by - ay).abs
-            next if dist_pol < 10.mm.to_f || seg_mm < 1.5
+            next if dist_pol < 10.mm.to_f || seg_mm < 1.0
             txt = fmt_metro_cota(dist_pol)
             tam = total ? 6.0 : (seg_mm < 7.0 ? 5.0 : 5.6)
-            meia_h = txt.size * (tam * 0.24) + 0.8
+            mh = meia_largura_cota(txt, tam) # girado: a largura do texto vira altura
+            mw = meia_altura_cota(tam)
             cy = (ay + by) / 2.0
-
-            # Padrão NBR: texto à esquerda da linha vertical (para direita do móvel, fica entre móvel e linha com folga >4mm;
-            # para esquerda do móvel, fica do lado de fora à esquerda da linha!)
-            usar_outro_lado = false
-            terceira = false
-            if (cy - meia_h) < (ultimo_fim_esq + 0.6)
-              if (cy - meia_h) >= (ultimo_fim_dir + 0.6) && nivel == 1
-                usar_outro_lado = true
-              else
-                terceira = true
-              end
-            end
-
-            if terceira
-              # trecho muito estreito: texto numa terceira coluna, por fora, na altura do próprio trecho
-              tx = line_x + sinal * 4.3
-            elsif usar_outro_lado
-              tx = line_x + 1.65
-              ultimo_fim_dir = cy + meia_h
-            else
-              tx = line_x - 1.55
-              ultimo_fim_esq = cy + meia_h
-            end
-            caixas_cota << [tx - tam * 0.2, cy - meia_h, tx + tam * 0.2, cy + meia_h]
-            ft = texto_cor(txt, tx, cy, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+            dentro = line_x - sinal * (mw + 0.35)
+            fora = line_x + sinal * (mw + 0.45)
+            cands = [[dentro, cy], [fora, cy]]
+            cands << [dentro, pts.first[1] - mh - 1.4] if i.zero? && seg_mm < 2 * mh
+            cands << [dentro, pts.last[1] + mh + 1.4] if i == nseg - 1 && seg_mm < 2 * mh
+            (1..6).each { |k| cands << [fora + sinal * k * (2 * mw + 0.4), cy] }
+            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || cands.last
+            caixas_cota << [tx - mw, ty - mh, tx + mw, ty + mh]
+            marcar_ocupado(chave, tx + sinal * mw)
+            ft = texto_cor(txt, tx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
             estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
             if defined?(Geom::Transformation2d)
-              ft.transform!(Geom::Transformation2d.rotation(Geom::Point2d.new(tx * MM, cy * MM), -Math::PI / 2.0)) rescue nil
+              ft.transform!(Geom::Transformation2d.rotation(Geom::Point2d.new(tx * MM, ty * MM), -Math::PI / 2.0)) rescue nil
             end
           end
         end
@@ -1351,6 +1359,11 @@ module MAVIC
 
         y_top_base = lim[2] - (tem_cota_topo ? 13.0 : 5.0)
         y_bot_base = lim[3] + (tem_2_baixo ? 20.5 : 14.5)
+        # as cabeças do corte ficam depois do último número de cota (não encostam em nada)
+        oc_cima = ocupado_cota[[true, -1.0]]
+        oc_baixo = ocupado_cota[[true, 1.0]]
+        y_top_base = [y_top_base, oc_cima - r * 1.6 - 1.2].min if oc_cima
+        y_bot_base = [y_bot_base, oc_baixo + r * 1.6 + 1.2].max if oc_baixo
 
         cortes = [['A', dc['corte_pos'], dc['inverter'] ? true : false]]
         if dc['corte_b']
@@ -1473,20 +1486,54 @@ module MAVIC
         []
       end
 
+      ABREVIA_ROTULO = { 'PORTA DE ABRIR' => 'P. ABRIR', 'PORTA DE CORRER' => 'P. CORRER', 'BASCULANTE' => 'BASC.',
+                         'GAVETA' => 'GAV.', 'GAVETÃO' => 'GAV.' }.freeze
+
+      # Escolhe fonte e quebra de linha para o rótulo caber dentro da frente no papel (nil = não cabe)
+      def self.encaixar_rotulo(txt, larg_papel, alt_papel, tam_max)
+        palavras = txt.to_s.strip.split(/\s+/)
+        return nil if palavras.empty?
+        opcoes = [palavras.join(' ')]
+        opcoes << palavras.join("\n") if palavras.size > 1
+        if palavras.size > 2
+          opcoes << [palavras[0], palavras[1..-1].join(' ')].join("\n")
+          opcoes << [palavras[0..-2].join(' '), palavras[-1]].join("\n")
+        end
+        curto = ABREVIA_ROTULO[txt.to_s.strip.upcase]
+        opcoes << curto if curto
+        cabe_w = larg_papel * 0.86
+        cabe_h = alt_papel * 0.8
+        tam = tam_max
+        while tam >= 3.0
+          opcoes.each do |op|
+            linhas = op.split("\n")
+            w = linhas.map(&:size).max * tam * 0.3528 * 0.68
+            h = linhas.size * tam * 0.3528 * 1.25
+            return [op, tam, w, h] if w <= cabe_w && h <= cabe_h
+          end
+          tam -= 0.4
+        end
+        nil
+      end
+
       def self.desenhar_rotulos_frentes(vp, lista, escala)
         return if lista.empty?
         s = escala.to_f > 0 ? escala.to_f : 25.0
+        usadas = []
         lista.each do |txt, p3, larg_mm, alt_mm|
           p2 = vp.model_to_paper_point(p3) rescue nil
           next unless p2
-          # Ajusta a fonte e quebra linha se necessário para caber com folga dentro da frente no papel
           larg_papel = larg_mm.to_f / s
           alt_papel = (alt_mm || larg_mm).to_f / s
-          rotulo = txt.to_s
-          if larg_papel < 18.0 && alt_papel >= 8.0 && rotulo.include?(' ')
-            rotulo = rotulo.sub(' ', "\n")
-          end
-          tam = larg_papel < 15.0 || alt_papel < 5.5 ? 4.8 : (larg_papel < 24.0 || alt_papel < 8.5 ? 5.8 : 6.5)
+          tam_max = larg_papel < 15.0 || alt_papel < 5.5 ? 4.8 : (larg_papel < 24.0 || alt_papel < 8.5 ? 5.8 : 6.5)
+          enc = encaixar_rotulo(txt, larg_papel, alt_papel, tam_max)
+          next unless enc # frente pequena demais nesta escala: melhor sem rótulo que texto em cima de texto
+          rotulo, tam, w, h = enc
+          x = p2.x / MM
+          y = p2.y / MM
+          caixa = [x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0]
+          next if usadas.any? { |c| caixa[0] < c[2] && caixa[2] > c[0] && caixa[1] < c[3] && caixa[3] > c[1] }
+          usadas << caixa
           ft = add(Layout::FormattedText.new(rotulo, p2, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER))
           estilo(ft) do |st|
             st.font_size = tam

@@ -1,8 +1,8 @@
 {
-    "version": "0.28.2",
+    "version": "0.28.3",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "705c27c69ec9421b86504e63378cb6334f43ef14113c4de9c0176984c4cb7280",
-    "changelog": "Perspectiva do caderno enquadrada pelos cantos reais do móvel (rack comprido não corta mais), prévia igual ao LayOut; remove tarjas cinzas das miniaturas e a proporção travada (16:9) das cenas",
+    "sha256": "0a4d461b367016ff2e7de5b3d11d8862216741c005a8bb3a5124aba7c2387dbd",
+    "changelog": "Cotas do LayOut sem sobreposição: cada número procura uma faixa livre, a cota total e o símbolo do corte se afastam dos números; rótulos das frentes (porta, basculante, gaveta) cabem na peça ou são abreviados",
     "mandatory": false,
     "published_at": "2026-12-19"
 }

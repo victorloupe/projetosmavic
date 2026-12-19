@@ -1,8 +1,8 @@
 {
-    "version": "0.28.1",
+    "version": "0.28.2",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "e6d145ed56a7697a297bd50af8b04a8f3251e880175db143fd7b78003b3efd3b",
-    "changelog": "Prévia das vistas na escala e centralizada no móvel; foto da capa (arrastar, Ctrl+V, Print, 2 cliques), ajuste Inteira/Preencher, título em várias linhas, sumário maior; renders por arrastar/colar; prévia se atualiza sozinha",
+    "sha256": "705c27c69ec9421b86504e63378cb6334f43ef14113c4de9c0176984c4cb7280",
+    "changelog": "Perspectiva do caderno enquadrada pelos cantos reais do móvel (rack comprido não corta mais), prévia igual ao LayOut; remove tarjas cinzas das miniaturas e a proporção travada (16:9) das cenas",
     "mandatory": false,
     "published_at": "2026-12-19"
 }

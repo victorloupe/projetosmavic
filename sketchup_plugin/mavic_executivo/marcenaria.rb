@@ -660,6 +660,57 @@ module MAVIC
         end
       end
 
+      # Aproxima/afasta a câmera em perspectiva até os pontos ocuparem a fração pedida do quadro, centralizados.
+      # asp = largura/altura do quadro onde a cena vai aparecer
+      def self.enquadrar_perspectiva(cam, pts, asp, ocupacao = 0.9)
+        return cam if pts.nil? || pts.empty?
+        dir = cam.target - cam.eye
+        dir.normalize!
+        dir_r = dir * cam.up
+        return cam if dir_r.length < 1.0e-6
+        dir_r.normalize!
+        dir_u = dir_r * dir
+        dir_u.normalize!
+        asp = [asp.to_f, 0.2].max
+        t = Math.tan(cam.fov.to_f * Math::PI / 360.0)
+        # o ângulo de visão do SketchUp é vertical, a não ser que a câmera diga o contrário
+        if cam.respond_to?(:fov_is_height?) && !cam.fov_is_height?
+          th = t
+          tv = t / asp
+        else
+          tv = t
+          th = t * asp
+        end
+        c = Geom::Point3d.new(pts.map(&:x).sum / pts.size, pts.map(&:y).sum / pts.size, pts.map(&:z).sum / pts.size)
+        raio = pts.map { |pt| pt.distance(c) }.max.to_f
+        d = [raio / [tv, th].min, 1.0].max
+        8.times do
+          olho = c.offset(dir, -d)
+          xs = []
+          ys = []
+          pts.each do |pt|
+            v = pt - olho
+            z = v.dot(dir)
+            next if z <= 1.0e-3
+            xs << v.dot(dir_r) / z
+            ys << v.dot(dir_u) / z
+          end
+          break if xs.empty?
+          xc = (xs.max + xs.min) / 2.0
+          yc = (ys.max + ys.min) / 2.0
+          c = c.offset(dir_r, xc * d) if xc.abs > 1.0e-6
+          c = c.offset(dir_u, yc * d) if yc.abs > 1.0e-6
+          preench = [(xs.max - xs.min) / 2.0 / th, (ys.max - ys.min) / 2.0 / tv].max
+          break if preench <= 0
+          d *= preench / ocupacao
+        end
+        cam.set(c.offset(dir, -d), c, dir_u)
+        cam
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Enquadrar perspectiva: #{e.message}"
+        cam
+      end
+
       def self.limites_movel(movel)
         inv = quadro(dados_movel(movel)['frente']).inverse
         bb = Geom::BoundingBox.new
@@ -1466,6 +1517,7 @@ module MAVIC
           alt  = geral.depth.to_f
           d = [larg, prof, alt].max * 4 + 2.m.to_f
           asp = view.vpwidth.to_f / [view.vpheight, 1].max
+          cantos_geral = geral.empty? ? [] : (0..7).map { |i| geral.corner(i).transform(tw) }
 
           cena = lambda do |titulo, olho, cima, ext_h, ext_v, tags_on, sp_ativo, persp = false|
             TAGS_GERADAS.each { |n| tag(n).visible = tags_on.include?(n) }
@@ -1482,9 +1534,14 @@ module MAVIC
               ro_set(ro, 'SectionCutFilled', false)
             end
             cam = Sketchup::Camera.new(olho, cw, cima)
+            # proporção livre (uma proporção travada, ex. 16:9, corta a imagem e gera tarjas)
+            cam.aspect_ratio = 0.0 if cam.respond_to?(:aspect_ratio=)
             if persp
               cam.perspective = true
               cam.fov = 28
+              # enquadra pelos 8 cantos reais do móvel: cabe inteiro e centralizado, até rack comprido e baixo
+              ocup = persp.is_a?(Numeric) ? persp : 0.85
+              enquadrar_perspectiva(cam, cantos_geral, 1.5, ocup) unless cantos_geral.empty?
             else
               cam.perspective = false
               margem = [0.22.m.to_f, [ext_h, ext_v].max * 0.08].min
@@ -1526,10 +1583,10 @@ module MAVIC
           dir.normalize!
           raio = geral.diagonal.to_f / 2.0
           dist = raio / Math.tan((28 / 2.0) * Math::PI / 180.0) * 0.88
-          cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], nil, true)
+          cena.call('Perspectiva', cw + escalar(dir, dist), up, 0, 0, [TAG_LEG], nil, 0.72)
           # sem as legendas 3D: no caderno as chamadas com seta são desenhadas no LayOut (enquadramento bem próximo)
           dist_cad = raio / Math.tan((28 / 2.0) * Math::PI / 180.0) * 0.72
-          cena.call('Perspectiva caderno', cw + escalar(dir, dist_cad), up, 0, 0, [], nil, true)
+          cena.call('Perspectiva caderno', cw + escalar(dir, dist_cad), up, 0, 0, [], nil, 0.88)
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
           ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)

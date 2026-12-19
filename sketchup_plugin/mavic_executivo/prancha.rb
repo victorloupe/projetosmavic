@@ -2124,46 +2124,42 @@ module MAVIC
         []
       end
 
-      # Aproxima a câmera em perspectiva até o móvel ocupar ~90% da caixa, centralizado
       def self.enquadrar_perspectiva(cam, pts, asp, ocupacao = 0.9)
-        return cam if pts.nil? || pts.empty?
-        dir = cam.target - cam.eye
-        dir.normalize!
-        dir_r = dir * cam.up
-        return cam if dir_r.length < 1.0e-6
-        dir_r.normalize!
-        dir_u = dir_r * dir
-        dir_u.normalize!
-        tv = Math.tan(cam.fov.to_f * Math::PI / 360.0)
-        th = tv * [asp.to_f, 0.2].max
-        c = Geom::Point3d.new(pts.map(&:x).sum / pts.size, pts.map(&:y).sum / pts.size, pts.map(&:z).sum / pts.size)
-        raio = pts.map { |pt| pt.distance(c) }.max.to_f
-        d = [raio / [tv, th].min, 1.0].max
-        5.times do
-          olho = c.offset(dir, -d)
-          xs = []
-          ys = []
-          pts.each do |pt|
-            v = pt - olho
-            z = v.dot(dir)
-            next if z <= 1.0e-3
-            xs << v.dot(dir_r) / z
-            ys << v.dot(dir_u) / z
+        Marcenaria.enquadrar_perspectiva(cam, pts, asp, ocupacao)
+      end
+
+      # Reenquadra a câmera das cenas "Perspectiva caderno" na proporção real da caixa da prancha:
+      # a prévia e o LayOut usam a mesma cena, então os dois mostram o móvel inteiro e centralizado
+      def self.ajustar_perspectivas(plano)
+        m = model
+        mapa = Marcenaria.buscar_moveis(m.entities).map { |e| [e.get_attribute(Marcenaria::DICT_MOVEL, 'nome').to_s, e] }.to_h
+        alvos = {}
+        plano['folhas'].each do |f|
+          (f['vistas'] || []).each do |v|
+            next unless v['persp'] && !v['oculta']
+            alvos[v['cena']] ||= [v['w'].to_f - CHAMADA - 3.0, 40.0].max / [v['h'].to_f, 40.0].max
           end
-          break if xs.empty?
-          xc = (xs.max + xs.min) / 2.0
-          yc = (ys.max + ys.min) / 2.0
-          c = c.offset(dir_r, xc * d) if xc.abs > 1.0e-6
-          c = c.offset(dir_u, yc * d) if yc.abs > 1.0e-6
-          preench = [(xs.max - xs.min) / 2.0 / th, (ys.max - ys.min) / 2.0 / tv].max
-          break if preench <= 0
-          d *= preench / ocupacao
         end
-        cam.set(c.offset(dir, -d), c, dir_u)
-        cam
+        return if alvos.empty?
+        m.start_operation('MAVIC - Enquadrar perspectivas', true, false, true)
+        alvos.each do |cena, asp|
+          pg = m.pages[cena]
+          next unless pg && pg.valid? && pg.camera && pg.camera.perspective?
+          mv = movel_da_cena(cena, mapa)
+          next unless mv
+          pts = cantos_mundo(mv)
+          next if pts.empty?
+          c = pg.camera
+          nova = Sketchup::Camera.new(c.eye, c.target, c.up, true)
+          nova.fov = c.fov
+          Marcenaria.enquadrar_perspectiva(nova, pts, asp, 0.9)
+          c.aspect_ratio = 0.0 if c.respond_to?(:aspect_ratio=) && c.aspect_ratio.to_f != 0.0
+          c.set(nova.eye, nova.target, nova.up)
+        end
+        m.commit_operation
       rescue StandardError => e
-        puts "[MAVIC Executivo] Enquadrar perspectiva: #{e.message}"
-        cam
+        m.abort_operation rescue nil
+        puts "[MAVIC Executivo] Ajustar perspectivas: #{e.message}"
       end
 
       # Captura miniaturas reais (JPEG base64) das cenas existentes com fundo sempre branco
@@ -2257,13 +2253,14 @@ module MAVIC
               cam_z = Sketchup::Camera.new(cam_z.eye, cam_z.target, cam_z.up, cam_z.perspective?).tap do |c|
                 cam_z.perspective? ? (c.fov = cam_z.fov) : (c.height = cam_z.height)
               end
-              cam_z.aspect_ratio = box_asp if cam_z.respond_to?(:aspect_ratio=)
+              # proporção livre: travar a proporção faz o SketchUp desenhar tarjas cinzas na imagem
+              cam_z.aspect_ratio = 0.0 if cam_z.respond_to?(:aspect_ratio=)
               mv_cena = movel_da_cena(nome, moveis_por_nome)
               if !cam_z.perspective? && vinfo && vinfo['escala'].to_i > 0
                 # mesma escala e mesmo centro da janela do LayOut: a prévia mostra o que vai sair na prancha
                 cam_z.height = bh * vinfo['escala'].to_f / 25.4
               elsif cam_z.perspective? && mv_cena
-                enquadrar_perspectiva(cam_z, cantos_mundo(mv_cena), box_asp)
+                enquadrar_perspectiva(cam_z, cantos_mundo(mv_cena), box_asp) unless nome.end_with?(' - Perspectiva caderno')
               else
                 view.camera = cam_z
                 view.zoom_extents
@@ -2309,7 +2306,10 @@ module MAVIC
         com_imgs = opts.delete('com_imagens')
         salvar_config(opts)
         plano = planejar(config)
-        plano['thumbs'] = capturar_miniaturas(plano) if com_imgs != false
+        if com_imgs != false
+          ajustar_perspectivas(plano)
+          plano['thumbs'] = capturar_miniaturas(plano)
+        end
         plano
       rescue StandardError => e
         { 'erro' => e.message, 'folhas' => [] }
@@ -2463,9 +2463,11 @@ module MAVIC
         moveis = cfg['marcenaria'] ? moveis_alvo(cfg['alvo']) : []
         return unless nomes_unicos?(moveis)
         AutoCenas.pausar { preparar_cenas(cfg, moveis) }
+        plano = planejar(cfg, moveis)
+        # a câmera da perspectiva se ajusta à caixa da prancha antes de salvar (o LayOut lê o .skp salvo)
+        AutoCenas.pausar { ajustar_perspectivas(plano) }
         m.save
 
-        plano = planejar(cfg, moveis)
         folhas = plano['folhas']
         renders = (plano['renders'] || []).select { |r| r['existe'] }
         if folhas.empty? && renders.empty?

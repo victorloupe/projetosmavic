@@ -11,6 +11,7 @@ module MAVIC
     require File.join(PASTA, 'pontos')
     require File.join(PASTA, 'ferramenta')
     require File.join(PASTA, 'marcenaria')
+    require File.join(PASTA, 'auto')
     require File.join(PASTA, 'ferramenta_marcenaria')
     require File.join(PASTA, 'pontos_cenas')
     require File.join(PASTA, 'prancha')
@@ -41,8 +42,14 @@ module MAVIC
         end
       end
       menu.add_separator
+      item_aut = menu.add_item('Atualizar cenas automaticamente') do
+        AutoCenas.ligar(!AutoCenas.ligado?)
+        Painel.enviar_estado if Painel.visivel?
+      end
+      menu.set_validation_proc(item_aut) { AutoCenas.ligado? ? MF_CHECKED : MF_UNCHECKED }
+      menu.add_separator
       menu.add_item('Verificar atualização') { Atualizador.verificar_manual }
-      item_auto = menu.add_item('Atualização automática') { Atualizador.alternar_auto }
+      item_auto = menu.add_item('Atualizar o plugin sozinho') { Atualizador.alternar_auto }
       menu.set_validation_proc(item_auto) { Atualizador.auto? ? MF_CHECKED : MF_UNCHECKED }
       menu.add_separator
       item_sair = menu.add_item('Sair da conta') { Login.sair }
@@ -60,6 +67,7 @@ module MAVIC
       tb.restore
 
       Bolinhas.aplicar(Sketchup.active_model)
+      AutoCenas.iniciar
       Atualizador.iniciar
 
       file_loaded(__FILE__)

@@ -165,6 +165,8 @@ module MAVIC
                'bolinhas' => defined?(Bolinhas) ? Bolinhas.cfg : {},
                'bolinhasOk' => defined?(Bolinhas) ? Bolinhas.disponivel? : false,
                'prancha' => Prancha.config,
+               'auto' => defined?(AutoCenas) ? AutoCenas.ligado? : false,
+               'ger' => Marcenaria.opcoes_geracao,
                'limpeza' => defined?(Limpeza) ? Limpeza.resumo : {},
                'layout' => Prancha.disponivel?,
                'versao' => VERSION,
@@ -390,8 +392,28 @@ module MAVIC
         end
 
         dlg.add_action_callback('gerar') do |_c, txt|
-          Marcenaria.gerar(json(txt))
+          d = json(txt)
+          Marcenaria.salvar_opcoes_geracao(d)
+          AutoCenas.pausar { Marcenaria.gerar(d) }
           enviar_estado
+        end
+
+        dlg.add_action_callback('salvarOpcoesGer') do |_c, txt|
+          Marcenaria.salvar_opcoes_geracao(json(txt))
+        end
+
+        # liga/desliga a atualização automática das cenas
+        dlg.add_action_callback('autoCenas') do |_c, valor|
+          AutoCenas.ligar(valor.to_s == 'true')
+          enviar_estado
+        end
+
+        # "Gerar tudo": cenas e cortes de todos os móveis (e plantas de pontos) de uma vez
+        dlg.add_action_callback('gerarTudo') do |_c, txt|
+          opts = (txt && !txt.to_s.empty?) ? (json(txt) rescue {}) : {}
+          res = Prancha.gerar_tudo(opts)
+          enviar_estado
+          enviar('receberGerarTudo', res)
         end
 
         # ---- limpeza ----
@@ -413,10 +435,22 @@ module MAVIC
           enviar_estado
         end
 
+        # grava os campos do caderno (capa, renders…) sem gerar nada
+        dlg.add_action_callback('salvarCaderno') do |_c, txt|
+          Prancha.salvar_config(json(txt))
+        end
+
+        # renders: 'arquivo' (uma imagem) ou 'pasta' (todas as imagens da pasta)
+        dlg.add_action_callback('adicionarRenders') do |_c, modo|
+          lista = Prancha.adicionar_renders(modo)
+          enviar('receberRenders', lista)
+        end
+
         dlg.add_action_callback('previa') do |_c, txt|
           @previa_ocupada = true
           begin
-            res = Prancha.previa(json(txt))
+            res = nil
+            AutoCenas.pausar { res = Prancha.previa(json(txt)) }
           ensure
             # as trocas de cena da captura só terminam depois; espera um pouco antes de voltar a vigiar
             UI.start_timer(1.0, false) { @previa_ocupada = false; @previa_mostrada = true }

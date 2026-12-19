@@ -40,7 +40,7 @@ module MAVIC
                         # capa: título (vazio = ambiente), local, data (vazio = mês/ano atual) e imagem
                         # ('auto' = 1º render ou perspectiva do 1º móvel | 'render:N' | 'nenhuma')
                         'capa' => true, 'capa_titulo' => '', 'capa_local' => '', 'capa_data' => '',
-                        'capa_imagem' => 'auto',
+                        'capa_imagem' => 'auto', 'capa_foto' => '', 'capa_ajuste' => 'inteira',
                         # folhas de render: uma folha por imagem [{ 'arquivo' => caminho, 'titulo' => texto }]
                         'renders' => [] }.freeze
       MESES = %w[JANEIRO FEVEREIRO MARÇO ABRIL MAIO JUNHO JULHO AGOSTO SETEMBRO OUTUBRO NOVEMBRO DEZEMBRO].freeze
@@ -114,6 +114,60 @@ module MAVIC
         config['renders']
       end
 
+      # Pasta das imagens coladas/arrastadas no painel: ao lado do .skp ("<arquivo> - imagens MAVIC").
+      # Com o .skp ainda sem salvar, vai para a pasta temporária (o painel avisa).
+      def self.pasta_imagens
+        if model.path.to_s.empty?
+          File.join(Sketchup.temp_dir, 'MAVIC imagens')
+        else
+          File.join(File.dirname(model.path), "#{File.basename(model.path, '.*')} - imagens MAVIC")
+        end
+      end
+
+      # Grava uma imagem recebida do painel (data URL base64) e coloca na capa ou nos renders.
+      # alvo: 'capa' | 'render'. Devolve { 'ok', 'arquivo', 'temporaria' }.
+      def self.receber_imagem(alvo, nome, data_url)
+        m = data_url.to_s.match(%r{\Adata:image/(png|jpe?g|webp|gif|bmp);base64,(.+)\z}m)
+        return { 'ok' => false, 'erro' => 'Formato não aceito: use PNG ou JPG.' } unless m
+        ext = m[1] == 'jpeg' ? 'jpg' : m[1]
+        unless %w[png jpg].include?(ext)
+          return { 'ok' => false, 'erro' => "Imagem #{ext.upcase} não entra no LayOut: salve como PNG ou JPG." }
+        end
+        dir = pasta_imagens
+        Dir.mkdir(dir) unless File.directory?(dir)
+        base = File.basename(nome.to_s, '.*').gsub(/[\\\/:*?"<>|]/, '-').strip
+        base = alvo.to_s == 'capa' ? 'Capa' : 'Render' if base.empty? || base =~ /\Aimage\z/i
+        arq = File.join(dir, "#{base}.#{ext}")
+        n = 2
+        while File.exist?(arq)
+          arq = File.join(dir, "#{base} (#{n}).#{ext}")
+          n += 1
+        end
+        File.binwrite(arq, Base64.decode64(m[2]))
+        if alvo.to_s == 'capa'
+          salvar_config('capa_foto' => arq, 'capa_imagem' => 'foto')
+        else
+          salvar_config('renders' => config['renders'] + [{ 'arquivo' => arq, 'titulo' => titulo_de_arquivo(arq) }])
+        end
+        { 'ok' => true, 'arquivo' => arq, 'temporaria' => model.path.to_s.empty? }
+      rescue StandardError => e
+        { 'ok' => false, 'erro' => e.message }
+      end
+
+      # Procura a foto da capa no computador
+      def self.escolher_foto_capa
+        pasta_ini = Sketchup.read_default('MAVIC_Executivo', 'pasta_renders', '').to_s
+        pasta_ini = File.dirname(model.path) if pasta_ini.empty? && !model.path.to_s.empty?
+        arq = UI.openpanel('Escolher a foto da capa', pasta_ini, 'Imagens|*.jpg;*.jpeg;*.png||')
+        return unless arq && File.exist?(arq)
+        unless arq =~ EXT_IMAGEM
+          UI.messagebox('Use imagens .jpg ou .png.')
+          return
+        end
+        Sketchup.write_default('MAVIC_Executivo', 'pasta_renders', File.dirname(arq))
+        salvar_config('capa_foto' => arq, 'capa_imagem' => 'foto')
+      end
+
       # Largura e altura em pixels lidas do cabeçalho do arquivo (PNG / JPEG), sem carregar a imagem inteira
       def self.tamanho_imagem(arq)
         @tam_cache ||= {}
@@ -176,6 +230,11 @@ module MAVIC
       def self.imagem_capa(cfg, renders, moveis)
         modo = cfg['capa_imagem'].to_s
         return {} if modo == 'nenhuma'
+        foto = cfg['capa_foto'].to_s
+        if !foto.empty? && File.exist?(foto) && (modo == 'foto' || modo == 'auto')
+          tam = tamanho_imagem(foto)
+          return { 'arquivo' => foto, 'asp' => tam ? (tam[0].to_f / [tam[1].to_f, 1].max).round(4) : 1.4, 'foto' => true }
+        end
         ok = renders.select { |r| r['existe'] }
         if modo.start_with?('render:')
           r = renders[modo.split(':').last.to_i - 1]
@@ -185,7 +244,10 @@ module MAVIC
         mv = moveis.find { |e| e.valid? }
         if mv
           n = Marcenaria.dados_movel(mv)['nome']
-          return { 'cena' => "#{n} - Perspectiva" } if model.pages["#{n} - Perspectiva"]
+          # perspectiva sem as legendas 3D de material
+          %w[Perspectiva\ caderno Perspectiva].each do |suf|
+            return { 'cena' => "#{n} - #{suf}" } if model.pages["#{n} - #{suf}"]
+          end
         end
         {}
       end
@@ -2013,7 +2075,8 @@ module MAVIC
         plano['capa'] = tem_capa ? {
           'titulo' => titulo, 'cliente' => cfg['cliente'].to_s.strip, 'local' => cfg['capa_local'].to_s.strip,
           'data' => data_capa(cfg), 'disciplinas' => disc, 'sumario' => sumario,
-          'imagem' => imagem_capa(cfg, renders, moveis)
+          'imagem' => imagem_capa(cfg, renders, moveis),
+          'ajuste' => cfg['capa_ajuste'].to_s == 'preencher' ? 'preencher' : 'inteira'
         } : nil
       end
 
@@ -2035,6 +2098,72 @@ module MAVIC
             v['oculta'] = c['oculta'] ? true : false if c.key?('oculta')
           end
         end
+      end
+
+      # Móvel dono da cena "Nome - Vista frontal" (o nome do móvel pode ter " - " dentro)
+      def self.movel_da_cena(cena, mapa)
+        partes = cena.to_s.split(' - ')
+        (partes.size - 1).downto(1) do |n|
+          mv = mapa[partes[0, n].join(' - ')]
+          return mv if mv && mv.valid?
+        end
+        nil
+      end
+
+      # 8 cantos do móvel no mundo (só peças que entram no executivo: sem plano de corte, cotas ou decoração)
+      def self.cantos_mundo(mv)
+        cam = Marcenaria.encontrar_caminho(model.entities, mv)
+        return [] unless cam
+        w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
+        q = Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
+        lb = Marcenaria.limites_movel(mv)
+        return [] if lb.empty?
+        tr = w * q
+        (0..7).map { |i| lb.corner(i).transform(tr) }
+      rescue StandardError
+        []
+      end
+
+      # Aproxima a câmera em perspectiva até o móvel ocupar ~90% da caixa, centralizado
+      def self.enquadrar_perspectiva(cam, pts, asp, ocupacao = 0.9)
+        return cam if pts.nil? || pts.empty?
+        dir = cam.target - cam.eye
+        dir.normalize!
+        dir_r = dir * cam.up
+        return cam if dir_r.length < 1.0e-6
+        dir_r.normalize!
+        dir_u = dir_r * dir
+        dir_u.normalize!
+        tv = Math.tan(cam.fov.to_f * Math::PI / 360.0)
+        th = tv * [asp.to_f, 0.2].max
+        c = Geom::Point3d.new(pts.map(&:x).sum / pts.size, pts.map(&:y).sum / pts.size, pts.map(&:z).sum / pts.size)
+        raio = pts.map { |pt| pt.distance(c) }.max.to_f
+        d = [raio / [tv, th].min, 1.0].max
+        5.times do
+          olho = c.offset(dir, -d)
+          xs = []
+          ys = []
+          pts.each do |pt|
+            v = pt - olho
+            z = v.dot(dir)
+            next if z <= 1.0e-3
+            xs << v.dot(dir_r) / z
+            ys << v.dot(dir_u) / z
+          end
+          break if xs.empty?
+          xc = (xs.max + xs.min) / 2.0
+          yc = (ys.max + ys.min) / 2.0
+          c = c.offset(dir_r, xc * d) if xc.abs > 1.0e-6
+          c = c.offset(dir_u, yc * d) if yc.abs > 1.0e-6
+          preench = [(xs.max - xs.min) / 2.0 / th, (ys.max - ys.min) / 2.0 / tv].max
+          break if preench <= 0
+          d *= preench / ocupacao
+        end
+        cam.set(c.offset(dir, -d), c, dir_u)
+        cam
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Enquadrar perspectiva: #{e.message}"
+        cam
       end
 
       # Captura miniaturas reais (JPEG base64) das cenas existentes com fundo sempre branco
@@ -2081,6 +2210,7 @@ module MAVIC
           vista_por_cena[cena_capa] ||= { 'w' => plano['fw'] * 0.62, 'h' => plano['fh'] } if cena_capa
           tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_CORTE_B, Marcenaria::TAG_COT_INTERNA]
                        .map { |tn| m.layers[tn] }.compact
+          moveis_por_nome = Marcenaria.buscar_moveis(m.entities).map { |e| [e.get_attribute(Marcenaria::DICT_MOVEL, 'nome').to_s, e] }.to_h
 
           existentes.each_with_index do |nome, idx|
             pg = m.pages[nome]
@@ -2123,14 +2253,26 @@ module MAVIC
                 up = vinfo['girada'] ? X_AXIS.reverse : Y_AXIS
                 view.camera = Sketchup::Camera.new(cg.eye, cg.target, up, false) unless cg.up.parallel?(up) && cg.up.samedirection?(up)
               end
-              view.zoom_extents
               cam_z = view.camera
-              if !cam_z.perspective?
-                cam_z.height = cam_z.height * 1.12
-                view.camera = cam_z
+              cam_z = Sketchup::Camera.new(cam_z.eye, cam_z.target, cam_z.up, cam_z.perspective?).tap do |c|
+                cam_z.perspective? ? (c.fov = cam_z.fov) : (c.height = cam_z.height)
               end
-            rescue StandardError
-              nil
+              cam_z.aspect_ratio = box_asp if cam_z.respond_to?(:aspect_ratio=)
+              mv_cena = movel_da_cena(nome, moveis_por_nome)
+              if !cam_z.perspective? && vinfo && vinfo['escala'].to_i > 0
+                # mesma escala e mesmo centro da janela do LayOut: a prévia mostra o que vai sair na prancha
+                cam_z.height = bh * vinfo['escala'].to_f / 25.4
+              elsif cam_z.perspective? && mv_cena
+                enquadrar_perspectiva(cam_z, cantos_mundo(mv_cena), box_asp)
+              else
+                view.camera = cam_z
+                view.zoom_extents
+                cam_z = view.camera
+                cam_z.height = cam_z.height * 1.12 unless cam_z.perspective?
+              end
+              view.camera = cam_z
+            rescue StandardError => e
+              puts "[MAVIC Executivo] Enquadrar prévia: #{e.message}"
             end
 
             tmp = File.join(Sketchup.temp_dir, "mavic_thumb_#{idx}_#{Time.now.to_i}.jpg")
@@ -2495,9 +2637,12 @@ module MAVIC
         iw = fw - MARGEM - col
         ih = fh - 2 * MARGEM
         img = c['imagem'] || {}
-        retangulo_cheio(ix, iy, iw, ih, AREIA)
+        preencher = c['ajuste'] == 'preencher'
+        retangulo_cheio(ix, iy, iw, ih, AREIA) if preencher
         if img['arquivo'] && File.exist?(img['arquivo'].to_s)
-          imagem_ajustada(img['arquivo'], img['asp'], ix, iy, iw, ih, true)
+          # inteira: desenho/foto cabe todo, com respiro, em fundo branco (bom para croqui em papel branco)
+          folga = preencher ? 0.0 : 8.0 * k
+          imagem_ajustada(img['arquivo'], img['asp'], ix + folga, iy + folga, iw - 2 * folga, ih - 2 * folga, preencher)
         elsif img['cena']
           begin
             v = viewport(path, img['cena'], ix + 6 * k, iy + 6 * k, iw - 12 * k, ih - 12 * k, nil)
@@ -2561,23 +2706,23 @@ module MAVIC
         unless itens.empty?
           ys = [y + 4 * k, fh * 0.58].max
           base = fh - MARGEM - 12 * k
-          texto_cor('SUMÁRIO', lx, ys, 6.5, true, BRONZE)
+          texto_cor('SUMÁRIO', lx, ys, 7.5, true, BRONZE)
           linha_cor(lx, ys + 4.4 * k, lx + lw, ys + 4.4 * k, [212, 200, 186], 0.3)
           y0 = ys + 6.5 * k
-          passo = 3.9 * k
+          passo = 4.8 * k
           por_coluna = [((base - y0) / passo).floor, 1].max
           colunas = itens.size > por_coluna ? 2 : 1
           passo = [(base - y0) / (itens.size.to_f / colunas).ceil, passo].min if colunas == 2
-          tam = colunas == 2 ? 5.4 : 6.2
+          tam = colunas == 2 ? 6.2 : 7.6
           cw = lw / colunas
           por_col = (itens.size.to_f / colunas).ceil
           itens.each_with_index do |(n, t), i2|
             cx = lx + (i2 / por_col) * cw
             cy = y0 + (i2 % por_col) * passo
             texto_cor(n.to_s, cx, cy, tam, true, BRONZE2)
-            max_c = colunas == 2 ? 26 : 46
+            max_c = colunas == 2 ? 24 : 40
             tt = t.to_s.length > max_c ? t.to_s[0, max_c - 1] + '…' : t.to_s
-            texto_cor(tt, cx + 6.5 * k, cy, tam, false, PRETO)
+            texto_cor(tt, cx + 7.5 * k, cy, tam, false, PRETO)
           end
         end
 

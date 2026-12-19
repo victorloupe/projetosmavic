@@ -446,6 +446,23 @@ module MAVIC
           enviar('receberRenders', lista)
         end
 
+        dlg.add_action_callback('escolherFotoCapa') do |_c|
+          Prancha.escolher_foto_capa
+          enviar('receberCaderno', Prancha.config)
+        end
+
+        # imagem colada (Ctrl+V) ou arrastada: chega em pedaços {id, i, n, alvo, nome, dados}
+        dlg.add_action_callback('imagemParte') do |_c, txt|
+          d = json(txt)
+          @partes ||= {}
+          pc = (@partes[d['id']] ||= [])
+          pc[d['i'].to_i] = d['dados'].to_s
+          next unless pc.compact.size == d['n'].to_i
+          @partes.delete(d['id'])
+          res = Prancha.receber_imagem(d['alvo'], d['nome'], pc.join)
+          enviar('receberImagemSalva', res.merge('alvo' => d['alvo'], 'cfg' => Prancha.config))
+        end
+
         dlg.add_action_callback('previa') do |_c, txt|
           @previa_ocupada = true
           begin

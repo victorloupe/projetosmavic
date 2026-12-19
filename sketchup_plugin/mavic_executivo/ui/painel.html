@@ -710,6 +710,26 @@
     font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:999px;
     background:var(--accent-soft);color:var(--accent-2);border:1px solid var(--line2);
   }
+  /* ===== ZONA DE IMAGEM (ARRASTAR / COLAR / 2 CLIQUES) ===== */
+  .zona-img{
+    position:relative;display:flex;align-items:center;gap:11px;padding:10px 12px 26px;border-radius:13px;cursor:pointer;
+    border:1.5px dashed var(--line2);background:var(--surface2);transition:all .15s;outline:none;user-select:none;
+  }
+  .zona-img:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .zona-img.sobre{border-style:solid;border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 4px var(--accent-ring)}
+  .zona-img.ativa{border-style:solid;border-color:var(--ok);background:var(--ok-soft);box-shadow:0 0 0 3px rgba(31,138,77,.15)}
+  .zona-ico{width:42px;height:42px;border-radius:11px;flex:none;display:grid;place-items:center;background:var(--card);color:var(--accent);border:1px solid var(--line)}
+  .zona-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .zona-txt b{font-size:12px}
+  .zona-txt small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .zona-foto{position:relative;width:96px;height:64px;border-radius:9px;overflow:hidden;flex:none;background:#fff;border:1px solid var(--line)}
+  .zona-foto img{width:100%;height:100%;object-fit:contain;display:block}
+  .zona-x{position:absolute;top:3px;right:3px;padding:1.5px 4px}
+  .zona-dica{position:absolute;left:12px;right:12px;bottom:6px;font-size:10px;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .zona-dica kbd{font:inherit;font-size:9px;font-weight:700;border:1px solid var(--line2);border-radius:4px;padding:0 3px;background:var(--card);color:var(--txt)}
+  .zona-dica .ativo-txt{display:none;color:var(--ok);font-weight:700;align-items:center;gap:4px}
+  .zona-img.ativa .zona-dica .ativo-txt{display:inline-flex}
+  .zona-img.ativa .zona-dica .inativo-txt{display:none}
 </style>
 </head>
 <body>
@@ -1029,6 +1049,7 @@ document.getElementById('abas').addEventListener('click', e => {
   S.busca = ''; S.grupoAtivo = 'todos'; S.subPonto = 'catalogo';
   if (S.aba === 'ajustes') sketchup.pedirLimpeza();
   renderAbas(); render(); window.scrollTo(0, 0);
+  if (S.aba === 'caderno' && S.previa && S.previaVelha && !S.gerando) pedirPrevia();
 });
 
 function render(){
@@ -1150,7 +1171,11 @@ function receberAuto(d){
   if (d && typeof d.ligado === 'boolean') S.auto = d.ligado;
   if (d && d.feitos && d.feitos.length){
     toast(`Cenas atualizadas: ${d.feitos.join(', ')}`);
-    if (S.previa) S.previaVelha = true;
+    if (S.previa){
+      S.previaVelha = true;
+      // na aba do caderno a prévia se refaz sozinha; nas outras, ao voltar para ela
+      if (S.aba === 'caderno' && !S.gerando) setTimeout(() => { if (!S.gerando) pedirPrevia(); }, 300);
+    }
   }
   const mudouLista = JSON.stringify(ant.desatualizados || []) !== JSON.stringify(S.autoInfo.desatualizados || []);
   if (mudouLista && S.aba === 'marcenaria') render(); else renderDock();
@@ -1976,7 +2001,7 @@ function lerCaderno(){
     vistas_paredes: chk('prVistas', !!c.vistas_paredes), inverter_cortes: chk('prInv', !!c.inverter_cortes),
     capa: c.capa !== false,
     capa_titulo: val('prCapaTit', c.capa_titulo || ''), capa_local: val('prCapaLocal', c.capa_local || ''), capa_data: val('prCapaData', c.capa_data || ''),
-    capa_imagem: c.capa_imagem || 'auto',
+    capa_imagem: c.capa_imagem || 'auto', capa_foto: c.capa_foto || '', capa_ajuste: c.capa_ajuste || 'inteira',
     renders: (c.renders || []).map(r => ({arquivo: r.arquivo, titulo: r.titulo || ''})),
     alvo: alvoCad(),
     layout_custom: layoutCustom()
@@ -2029,6 +2054,103 @@ function removerRender(i){
 }
 function tituloRender(i, v){ const l = (S.prancha || {}).renders || []; if (l[i]){ l[i].titulo = v; salvarCaderno(); } }
 function imgFalhou(el, i){ S.rendFalta = S.rendFalta || {}; S.rendFalta[i] = true; el.remove(); }
+// ---------- imagens: arrastar, colar (Ctrl+V), clique ativa, 2 cliques procura ----------
+// LayOut só aceita PNG/JPG: o que vier em outro formato (WEBP, GIF, BMP…) é convertido aqui antes de ir para o SketchUp
+function lerComoDataUrl(arquivo){
+  return new Promise((ok, erro) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(fr.result);
+    fr.onerror = () => erro(fr.error);
+    fr.readAsDataURL(arquivo);
+  });
+}
+function converterParaJpeg(dataUrl){
+  return new Promise((ok, erro) => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      cx.drawImage(img, 0, 0);
+      ok(cv.toDataURL('image/jpeg', 0.93));
+    };
+    img.onerror = () => erro(new Error('não consegui ler a imagem'));
+    img.src = dataUrl;
+  });
+}
+async function enviarImagem(arquivo, alvo){
+  if (!arquivo || !/^image\//.test(arquivo.type || '')){ toast('Isso não é uma imagem'); return; }
+  let url = await lerComoDataUrl(arquivo);
+  if (!/^data:image\/(png|jpe?g);/.test(url)) url = await converterParaJpeg(url);
+  const nome = (arquivo.name && !/^image\.\w+$/i.test(arquivo.name)) ? arquivo.name : (alvo === 'capa' ? 'Capa' : 'Render');
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const TAM = 400000, n = Math.ceil(url.length / TAM);
+  for (let i = 0; i < n; i++) sketchup.imagemParte(JSON.stringify({id, i, n, alvo, nome, dados: url.slice(i * TAM, (i + 1) * TAM)}));
+  S.enviandoImg = (S.enviandoImg || 0) + 1;
+  toast(alvo === 'capa' ? 'Enviando a foto da capa…' : 'Enviando imagem…');
+}
+async function enviarImagens(lista, alvo){
+  const imgs = Array.from(lista || []).filter(f => /^image\//.test(f.type || ''));
+  if (!imgs.length){ toast('Nenhuma imagem encontrada'); return; }
+  lerCaderno(); sketchup.salvarCaderno(JSON.stringify(S.prancha));
+  const usar = alvo === 'capa' ? imgs.slice(0, 1) : imgs;
+  for (const f of usar){ try { await enviarImagem(f, alvo); } catch (e){ toast('Erro ao ler a imagem: ' + e.message); } }
+}
+function receberImagemSalva(r){
+  S.enviandoImg = Math.max(0, (S.enviandoImg || 1) - 1);
+  if (!r || !r.ok){ toast((r && r.erro) || 'Não consegui salvar a imagem'); return; }
+  if (r.cfg) S.prancha = r.cfg;
+  S.rendFalta = {};
+  if (S.previa) S.previaVelha = true;
+  toast(r.temporaria ? 'Imagem salva na pasta temporária: salve o .skp para guardar junto do projeto' : (r.alvo === 'capa' ? 'Foto da capa pronta' : 'Render adicionado'));
+  if (S.aba === 'caderno') render();
+}
+function receberCaderno(cfg){ S.prancha = cfg || S.prancha; if (S.previa) S.previaVelha = true; if (S.aba === 'caderno') render(); }
+function ativarZona(alvo, ev){
+  if (ev) ev.stopPropagation();
+  S.zonaAtiva = alvo;
+  document.querySelectorAll('.zona-img').forEach(z => z.classList.toggle('ativa', z.dataset.alvo === alvo));
+}
+function procurarImagem(alvo){
+  lerCaderno(); sketchup.salvarCaderno(JSON.stringify(S.prancha));
+  if (alvo === 'capa') sketchup.escolherFotoCapa(); else sketchup.adicionarRenders('arquivo');
+}
+function tirarFotoCapa(ev){
+  if (ev) ev.stopPropagation();
+  lerCaderno(); S.prancha.capa_foto = ''; if (S.prancha.capa_imagem === 'foto') S.prancha.capa_imagem = 'auto';
+  if (S.previa) S.previaVelha = true;
+  salvarCaderno(true); render();
+}
+function zonaHtml(alvo, conteudo){
+  const ativa = S.zonaAtiva === alvo;
+  return `<div class="zona-img ${ativa ? 'ativa' : ''}" data-alvo="${alvo}" tabindex="0"
+      onclick="ativarZona('${alvo}', event)" ondblclick="procurarImagem('${alvo}')"
+      ondragover="event.preventDefault();this.classList.add('sobre')" ondragleave="this.classList.remove('sobre')"
+      ondrop="event.preventDefault();event.stopPropagation();this.classList.remove('sobre');enviarImagens(event.dataTransfer.files,'${alvo}')">
+      ${conteudo}
+      <span class="zona-dica"><span class="ativo-txt">${ico('check', 11, 2.6)}Pronto: aperte <kbd>Ctrl</kbd>+<kbd>V</kbd></span><span class="inativo-txt">Arraste · clique e <kbd>Ctrl</kbd>+<kbd>V</kbd> · 2 cliques procura no PC</span></span>
+    </div>`;
+}
+// impede o SketchUp de "abrir" a imagem solta fora da zona (o painel sairia da tela)
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  if (S.aba === 'caderno' && e.dataTransfer && e.dataTransfer.files.length) enviarImagens(e.dataTransfer.files, S.zonaAtiva || 'render');
+});
+document.addEventListener('click', () => { if (S.zonaAtiva){ S.zonaAtiva = null; document.querySelectorAll('.zona-img.ativa').forEach(z => z.classList.remove('ativa')); } });
+document.addEventListener('paste', e => {
+  if (S.aba !== 'caderno') return;
+  const el = document.activeElement;
+  const digitando = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !S.zonaAtiva;
+  const itens = Array.from((e.clipboardData && e.clipboardData.items) || []).filter(it => it.kind === 'file' && /^image\//.test(it.type));
+  if (!itens.length){ if (S.zonaAtiva) toast('Não há imagem copiada (use Print Screen ou copie a imagem)'); return; }
+  if (digitando) return;
+  e.preventDefault();
+  enviarImagens(itens.map(it => it.getAsFile()).filter(Boolean), S.zonaAtiva || 'render');
+});
+
+function escolherAjusteCapa(v){ lerCaderno(); S.prancha.capa_ajuste = v; if (S.previa) S.previaVelha = true; salvarCaderno(true); render(); }
 function escolherImagemCapa(v){ lerCaderno(); S.prancha.capa_imagem = v; if (S.previa) S.previaVelha = true; salvarCaderno(true); render(); }
 function alternarCapa(v){ lerCaderno(); S.prancha.capa = !!v; S.previa = null; salvarCaderno(true); render(); }
 
@@ -2235,32 +2357,43 @@ function toggleDisc(id, el){
   el.classList.toggle('on', cb.checked);
 }
 
+// quebra o título da capa em até 3 linhas que cabem na coluna (mesma lógica de tamanho do LayOut)
+function linhasTitulo(titulo, largura, k){
+  const t = String(titulo || '').toUpperCase().trim();
+  const fs = (t.length > 38 ? 17 : (t.length > 22 ? 20 : 24)) * 0.3528 * k; // pt -> mm
+  const porLinha = Math.max(6, Math.floor(largura / (fs * 0.62)));
+  const linhas = []; let atual = '';
+  t.split(/\s+/).forEach(p => { if ((atual + ' ' + p).trim().length > porLinha && atual){ linhas.push(atual); atual = p; } else atual = (atual + ' ' + p).trim(); });
+  if (atual) linhas.push(atual);
+  const r = linhas.slice(0, 3); r.fs = fs; return r;
+}
 // prévia da capa: coluna com título/sumário à esquerda e a imagem à direita (igual ao LayOut)
 function miniaturaCapa(p){
   const c = p.capa || {}, fw = p.fw, fh = p.fh, m = p.margem, k = fw / 420, col = fw * 0.36, lx = m + 8 * k;
   const img = c.imagem || {}, ix = col, iy = m, iw = fw - m - col, ih = fh - 2 * m;
   let imagem = `<text x="${ix + iw / 2}" y="${iy + ih / 2}" font-size="${9 * k}" text-anchor="middle" fill="#92623A" font-weight="700">MAVIC</text>`;
-  if (img.arquivo) imagem = `<image href="${urlArquivo(img.arquivo)}" x="${ix}" y="${iy}" width="${iw}" height="${ih}" preserveAspectRatio="xMidYMid slice"/>`;
+  const preencher = c.ajuste === 'preencher', fg = preencher ? 0 : 8 * k;
+  if (img.arquivo) imagem = `<image href="${urlArquivo(img.arquivo)}" x="${ix + fg}" y="${iy + fg}" width="${iw - 2 * fg}" height="${ih - 2 * fg}" preserveAspectRatio="xMidYMid ${preencher ? 'slice' : 'meet'}"/>`;
   else if (img.cena && (p.thumbs || {})[img.cena]) imagem = `<image href="${p.thumbs[img.cena]}" x="${ix + 6 * k}" y="${iy + 6 * k}" width="${iw - 12 * k}" height="${ih - 12 * k}" preserveAspectRatio="xMidYMid meet"/>`;
   else if (img.cena) imagem = `<text x="${ix + iw / 2}" y="${iy + ih / 2}" font-size="${7 * k}" text-anchor="middle" fill="#754E2E" font-weight="600">Perspectiva 3D · ${esc(img.cena)}</text>`;
   const linhas = [['CLIENTE', c.cliente], ['LOCAL', c.local], ['DATA', c.data]].filter(([, v]) => v);
   let y = fh * 0.27 + 37 * k + ((c.disciplinas || []).length ? 7 * k : 0) + 6 * k;
   const campos = linhas.map(([r, v]) => { const t = `<text x="${lx}" y="${y + 2}" font-size="${3.6 * k}" font-weight="700" fill="#92623A">${r}</text><text x="${lx}" y="${y + 8 * k}" font-size="${6.2 * k}" font-weight="700" fill="#1C1B19">${esc(String(v).toUpperCase()).slice(0, 34)}</text>`; y += 12.5 * k; return t; }).join('');
   const sum = c.sumario || [], ys = Math.max(y + 4 * k, fh * 0.58), por = Math.max(1, Math.floor((fh - m - 12 * k - ys - 6.5 * k) / (3.9 * k)));
-  const cols = sum.length > por ? 2 : 1, porCol = Math.ceil(sum.length / cols), passo = Math.min(3.9 * k, (fh - m - 12 * k - ys - 6.5 * k) / porCol);
+  const cols = sum.length > por ? 2 : 1, porCol = Math.ceil(sum.length / cols), passo = Math.min(4.8 * k, (fh - m - 12 * k - ys - 6.5 * k) / porCol);
   const sumTxt = sum.map(([n, t], i) => { const cx = lx + Math.floor(i / porCol) * ((col - lx - 10 * k) / cols), cy = ys + 6.5 * k + (i % porCol) * passo + 2.6;
-    return `<text x="${cx}" y="${cy}" font-size="${(cols === 2 ? 3.4 : 3.9) * k}" fill="#1C1B19"><tspan font-weight="700" fill="#754E2E">${n}</tspan>  ${esc(t).slice(0, cols === 2 ? 24 : 44)}</text>`; }).join('');
+    return `<text x="${cx}" y="${cy}" font-size="${(cols === 2 ? 3.9 : 4.6) * k}" fill="#1C1B19"><tspan font-weight="700" fill="#754E2E">${n}</tspan>  ${esc(t).slice(0, cols === 2 ? 22 : 38)}</text>`; }).join('');
   return `
     <div class="card">
       <div class="prev-topo"><h4>Folha 01 · Capa</h4><span class="folha-tag">CAPA</span></div>
       <div class="prancheta"><svg class="folha-svg" viewBox="0 0 ${fw} ${fh}">
-        <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#F3EFE9"/>${imagem}
+        ${preencher ? `<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#F3EFE9"/>` : ''}${imagem}
         <rect x="${col - 1.6 * k}" y="${iy}" width="${1.6 * k}" height="${ih}" fill="#92623A"/>
         <rect x="${fw - m - 34 * k}" y="${fh - m - 14 * k}" width="${34 * k}" height="${14 * k}" fill="#92623A"/>
         <text x="${fw - m - 17 * k}" y="${fh - m - 5 * k}" font-size="${6 * k}" font-weight="700" text-anchor="middle" fill="#fff">01/${String(p.total || 1).padStart(2, '0')}</text>
         <text x="${lx}" y="${m + 14 * k}" font-size="${11 * k}" font-weight="800" letter-spacing="2" fill="#754E2E">MAVIC</text>
         <text x="${lx}" y="${fh * 0.27 + 2}" font-size="${5.2 * k}" font-weight="700" fill="#92623A" letter-spacing=".6">CADERNO EXECUTIVO</text>
-        <text x="${lx}" y="${fh * 0.27 + 16 * k}" font-size="${(String(c.titulo || '').length > 22 ? 11 : 14) * k}" font-weight="800" fill="#1C1B19">${esc(String(c.titulo || '').toUpperCase()).slice(0, 30)}</text>
+        ${linhasTitulo(c.titulo, col - lx - 10 * k, k).map((t, i, l) => `<text x="${lx}" y="${fh * 0.27 + 14 * k + i * (l.fs * 1.15)}" font-size="${l.fs}" font-weight="800" fill="#1C1B19">${esc(t)}</text>`).join('')}
         ${(c.disciplinas || []).length ? `<text x="${lx}" y="${fh * 0.27 + 37 * k + 2}" font-size="${4.6 * k}" font-weight="700" fill="#6B655D">${esc(c.disciplinas.join('  ·  '))}</text>` : ''}
         <rect x="${lx}" y="${fh * 0.27 + 37 * k + ((c.disciplinas || []).length ? 7 * k : 0)}" width="${22 * k}" height="0.9" fill="#92623A"/>
         ${campos}
@@ -2310,7 +2443,13 @@ function telaCaderno(){
   const capaOn = c.capa !== false;
   const renders = c.renders || [];
   const ci = c.capa_imagem || 'auto';
-  const optsImg = [['auto', 'Automática'], ...renders.map((r, i) => [`render:${i + 1}`, `Imagem ${String(i + 1).padStart(2, '0')}`]), ['nenhuma', 'Sem imagem']];
+  const foto = c.capa_foto || '';
+  const optsImg = [['auto', 'Automática'], ...(foto ? [['foto', 'Foto da capa']] : []), ...renders.map((r, i) => [`render:${i + 1}`, `Imagem ${String(i + 1).padStart(2, '0')}`]), ['nenhuma', 'Sem imagem']];
+  const ajuste = c.capa_ajuste === 'preencher' ? 'preencher' : 'inteira';
+  const zonaCapa = zonaHtml('capa', foto
+    ? `<div class="zona-foto"><img src="${urlArquivo(foto)}" alt="" onerror="this.style.display='none'"><button class="marc-btn del zona-x" onclick="tirarFotoCapa(event)" title="Tirar a foto da capa">${ico('x', 11)}</button></div>
+       <div class="zona-txt"><b>Foto da capa</b><small title="${esc(foto)}">${esc(String(foto).split(/[\\/]/).pop())}</small></div>`
+    : `<span class="zona-ico">${ico('imagem', 20, 1.6)}</span><div class="zona-txt"><b>Foto da capa</b><small>Desenho, croqui ou render (PNG, JPG, WEBP…)</small></div>`);
   const cardCapa = `
     <div class="card ${capaOn ? '' : 'desligado'}">
       <div class="card-head">
@@ -2319,14 +2458,22 @@ function telaCaderno(){
         <label class="chave"><input type="checkbox" ${capaOn ? 'checked' : ''} onchange="alternarCapa(this.checked)"><span class="trilho2"></span></label>
       </div>
       <div class="corpo-opc">
-        <div class="grade2">
+        ${zonaCapa}
+        <div class="grade2" style="margin-top:11px">
           <div class="campo inteira"><span class="sub">Título do projeto</span><input id="prCapaTit" value="${esc(c.capa_titulo || '')}" placeholder="Vazio: usa o nome do ambiente" oninput="salvarCaderno()"></div>
           <div class="campo"><span class="sub">Data</span><input id="prCapaData" value="${esc(c.capa_data || '')}" placeholder="Vazio: mês/ano atual" oninput="salvarCaderno()"></div>
           <div class="campo"><span class="sub">Local / endereço</span><input id="prCapaLocal" value="${esc(c.capa_local || '')}" placeholder="Ex.: Ed. Jardins, apto 1202" oninput="salvarCaderno()"></div>
         </div>
         <div class="campo" style="margin-top:10px"><span class="sub">Imagem da capa</span>
           <div class="capa-sel">${optsImg.map(([v, t]) => `<button type="button" class="${ci === v ? 'on' : ''}" onclick="escolherImagemCapa('${v}')">${t}</button>`).join('')}</div>
-          <span class="sub" style="margin-top:3px">${ci === 'auto' ? 'Automática: o 1º render; sem render, a perspectiva do 1º móvel.' : ci === 'nenhuma' ? 'Capa só com texto e a marca MAVIC.' : 'Usa o render escolhido, preenchendo o lado direito.'}</span>
+          <span class="sub" style="margin-top:3px">${ci === 'auto' ? 'Automática: a foto da capa; sem foto, o 1º render; sem render, a perspectiva do 1º móvel.' : ci === 'nenhuma' ? 'Capa só com texto e a marca MAVIC.' : ci === 'foto' ? 'Usa a foto da capa.' : 'Usa o render escolhido.'}</span>
+        </div>
+        <div class="campo" style="margin-top:10px"><span class="sub">Ajuste da imagem</span>
+          <div class="capa-sel">
+            <button type="button" class="${ajuste === 'inteira' ? 'on' : ''}" onclick="escolherAjusteCapa('inteira')">Inteira (sem cortar)</button>
+            <button type="button" class="${ajuste === 'preencher' ? 'on' : ''}" onclick="escolherAjusteCapa('preencher')">Preencher o lado</button>
+          </div>
+          <span class="sub" style="margin-top:3px">${ajuste === 'inteira' ? 'Ideal para croqui em papel branco: aparece todo, em fundo branco.' : 'Ideal para foto ou render colorido: ocupa todo o lado direito (corta as bordas).'}</span>
         </div>
       </div>
     </div>`;
@@ -2346,7 +2493,7 @@ function telaCaderno(){
         </div>
         <button class="marc-btn del" onclick="removerRender(${i})" title="Tirar do caderno">${ico('x', 11)}</button>
       </div>`).join('')}</div>`
-    : `<div class="rend-vazio">${ico('imagem', 22, 1.6)}<b>Nenhum render ainda</b>Adicione 1, 2, 3 ou quantas imagens quiser. Cada uma vira uma folha, logo depois da capa.</div>`;
+    : `<div class="sub" style="margin:-2px 2px 0">Nenhum render ainda. Adicione 1, 2, 3 ou quantas imagens quiser: cada uma vira uma folha, logo depois da capa.</div>`;
   const cardRenders = `
     <div class="card">
       <div class="card-head">
@@ -2355,10 +2502,8 @@ function telaCaderno(){
         ${renders.length ? `<span class="folha-tag">${renders.length} folha${renders.length > 1 ? 's' : ''}</span>` : ''}
       </div>
       ${listaRend}
-      <div class="rend-add">
-        <button class="btn sm" onclick="adicionarRenders('arquivo')">${ico('plus', 12)}Adicionar imagem</button>
-        <button class="btn sm" onclick="adicionarRenders('pasta')">${ico('pasta', 12)}Pasta inteira</button>
-      </div>
+      <div style="margin-top:9px">${zonaHtml('render', `<span class="zona-ico">${ico('plus', 20, 1.8)}</span><div class="zona-txt"><b>Adicionar renders</b><small>Solte várias imagens de uma vez · cada uma vira uma folha</small></div>`)}</div>
+      <button class="btn sm larga" style="margin-top:7px" onclick="adicionarRenders('pasta')">${ico('pasta', 12)}Adicionar uma pasta inteira</button>
     </div>`;
 
   // ---- prévia ----

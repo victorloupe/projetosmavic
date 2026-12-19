@@ -980,18 +980,23 @@ module MAVIC
         t.display_leader = false if t.respond_to?(:display_leader=)
       end
 
+      # Gera (ou refaz) o executivo de um móvel. Devolve true quando deu certo.
+      # opts['auto'] = chamado pela atualização automática: sem mensagens, sem mexer na seleção e
+      # numa operação transparente (o Ctrl+Z desfaz a edição do usuário junto com a atualização).
       def self.gerar(opts, movel = nil)
+        auto = opts['auto'] ? true : false
+        avisar = lambda { |msg| auto ? puts("[MAVIC Executivo] #{msg.tr("\n", ' ')}") : UI.messagebox(msg) }
         movel ||= movel_da_selecao
-        unless movel
-          UI.messagebox('Selecione o móvel (grupo definido como móvel) ou entre nele.')
-          return
+        unless movel && movel.valid?
+          avisar.call('Selecione o móvel (grupo definido como móvel) ou entre nele.')
+          return false
         end
         m = model
-        20.times { break unless m.active_path; m.close_active }
+        20.times { break unless m.active_path; m.close_active } unless auto
         caminho = encontrar_caminho(m.entities, movel)
         unless caminho
-          UI.messagebox('Não encontrei o móvel no modelo.')
-          return
+          avisar.call('Não encontrei o móvel no modelo.')
+          return false
         end
 
         cfg = dados_movel(movel)
@@ -1000,15 +1005,21 @@ module MAVIC
         ents = defn(movel).entities
         so_marcadas = opts.key?('so_marcadas') ? (opts['so_marcadas'] ? true : false) : true
 
-        m.start_operation('MAVIC - Gerar executivo', true)
+        # confere antes de abrir a operação: abortar uma operação transparente não deve mexer na edição do usuário
+        if limites_movel(movel).empty? && ler_pecas(movel, so_marcadas: false).empty?
+          avisar.call("O móvel \"#{nome}\" está vazio ou todas as peças foram ignoradas.")
+          return false
+        end
+
+        m.start_operation(auto ? 'MAVIC - Atualizar executivo' : 'MAVIC - Gerar executivo', true, false, auto)
         limpar_gerados(movel)
         geral = limites_movel(movel)
         lista_todas = ler_pecas(movel, so_marcadas: false)
         lista_leg = ler_pecas(movel, so_marcadas: so_marcadas)
         if geral.empty? && lista_todas.empty?
           m.abort_operation
-          UI.messagebox('O móvel está vazio ou todas as peças foram ignoradas.')
-          return
+          avisar.call("O móvel \"#{nome}\" está vazio ou todas as peças foram ignoradas.")
+          return false
         end
         if geral.empty?
           lista_todas.each { |x| geral.add(x['bb']) }
@@ -1031,15 +1042,59 @@ module MAVIC
         movel.set_attribute(DICT_MOVEL, 'corte_sig', assinatura_cortes(cfg)) if opts['cenas']
         movel.set_attribute(DICT_MOVEL, 'pecas_sig', assinatura_pecas(movel)) if opts['cenas']
         m.commit_operation
-        m.selection.clear
-        m.selection.add(movel) if caminho.size == 1
-        unless nomes.empty? || opts['silencioso']
+        unless auto
+          m.selection.clear
+          m.selection.add(movel) if caminho.size == 1
+        end
+        unless nomes.empty? || opts['silencioso'] || auto
           UI.messagebox("Executivo gerado: #{nome}\n#{nomes.size} cenas criadas.\n\nClique nas abas das cenas no topo do SketchUp para ver cada vista.")
         end
+        true
       rescue StandardError => e
         m.abort_operation if m
-        UI.messagebox("Erro ao gerar o executivo:\n#{e.message}")
+        if auto
+          puts "[MAVIC Executivo] Atualização automática de \"#{nome}\": #{e.message}"
+        else
+          UI.messagebox("Erro ao gerar o executivo:\n#{e.message}")
+        end
         puts e.backtrace.first(6).join("\n")
+        false
+      end
+
+      # ---- estado das cenas do móvel (atualização automática e caderno) ----
+      OPCOES_PADRAO = { 'cenas' => true, 'cotas' => true, 'simbologia' => true, 'legendas' => true, 'so_marcadas' => true }.freeze
+
+      def self.opcoes_geracao
+        txt = model.get_attribute(DICT_CFG, 'opcoes_geracao')
+        OPCOES_PADRAO.merge(txt ? JSON.parse(txt) : {})
+      rescue StandardError
+        OPCOES_PADRAO.dup
+      end
+
+      def self.salvar_opcoes_geracao(d)
+        return unless d.is_a?(Hash)
+        limpo = OPCOES_PADRAO.keys.map { |k| [k, d.key?(k) ? (d[k] ? true : false) : opcoes_geracao[k]] }.to_h
+        model.set_attribute(DICT_CFG, 'opcoes_geracao', JSON.generate(limpo))
+      end
+
+      # As cenas do móvel faltam ou não batem mais com as peças / cortes?
+      def self.desatualizado?(mv)
+        cfg = dados_movel(mv)
+        nome = cfg['nome']
+        cenas = JSON.parse(mv.get_attribute(DICT_MOVEL, 'cenas') || '[]') rescue []
+        requeridas = CENAS + (cfg['corte_b'] ? ['Corte BB'] : [])
+        return true unless requeridas.all? { |c| cenas.include?("#{nome} - #{c}") && model.pages["#{nome} - #{c}"] }
+        return true unless mv.get_attribute(DICT_MOVEL, 'corte_sig').to_s == assinatura_cortes(cfg)
+        mv.get_attribute(DICT_MOVEL, 'pecas_sig').to_s != assinatura_pecas(mv)
+      rescue StandardError
+        false
+      end
+
+      # A atualização automática cuida do móvel? Sim para móvel novo ou já gerado;
+      # não quando o usuário limpou as cenas dele de propósito (lista de cenas gravada vazia).
+      def self.auto_elegivel?(mv)
+        c = mv.get_attribute(DICT_MOVEL, 'cenas')
+        c.nil? || c.to_s.strip != '[]'
       end
 
       # ---- simbologia de abertura na face frontal ----

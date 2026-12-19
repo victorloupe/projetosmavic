@@ -35,9 +35,15 @@ module MAVIC
         ['planta',  'Planta',             '01', 'VISTA SUPERIOR']
       ].freeze
       CONFIG_PADRAO = { 'folha' => 'A3', 'escala' => 'auto', 'ambiente' => '', 'cliente' => '',
-                        'responsavel' => 'Victor Lourenço Pereira - Eng. Civil',
                         'marcenaria' => true, 'eletrica' => true, 'hidraulica' => true,
-                        'vistas_paredes' => false, 'inverter_cortes' => false }.freeze
+                        'vistas_paredes' => false, 'inverter_cortes' => false,
+                        # capa: título (vazio = ambiente), local, data (vazio = mês/ano atual) e imagem
+                        # ('auto' = 1º render ou perspectiva do 1º móvel | 'render:N' | 'nenhuma')
+                        'capa' => true, 'capa_titulo' => '', 'capa_local' => '', 'capa_data' => '',
+                        'capa_imagem' => 'auto',
+                        # folhas de render: uma folha por imagem [{ 'arquivo' => caminho, 'titulo' => texto }]
+                        'renders' => [] }.freeze
+      MESES = %w[JANEIRO FEVEREIRO MARÇO ABRIL MAIO JUNHO JULHO AGOSTO SETEMBRO OUTUBRO NOVEMBRO DEZEMBRO].freeze
 
       def self.model
         Sketchup.active_model
@@ -49,13 +55,139 @@ module MAVIC
 
       def self.config
         txt = model.get_attribute(Marcenaria::DICT_CFG, 'prancha')
-        CONFIG_PADRAO.merge(txt ? JSON.parse(txt) : {})
+        c = CONFIG_PADRAO.merge(txt ? JSON.parse(txt) : {})
+        c.delete('responsavel')
+        c['renders'] = [] unless c['renders'].is_a?(Array)
+        c
       rescue StandardError
         CONFIG_PADRAO.dup
       end
 
       def self.salvar_config(cfg)
-        model.set_attribute(Marcenaria::DICT_CFG, 'prancha', JSON.generate(config.merge(cfg)))
+        return unless cfg.is_a?(Hash)
+        novo = config.merge(cfg)
+        novo.delete('responsavel')
+        novo['renders'] = limpar_renders(novo['renders'])
+        model.set_attribute(Marcenaria::DICT_CFG, 'prancha', JSON.generate(novo))
+      end
+
+      # ---------- renders (uma folha por imagem) ----------
+      EXT_IMAGEM = /\.(jpe?g|png)\z/i.freeze
+
+      def self.limpar_renders(lista)
+        return [] unless lista.is_a?(Array)
+        lista.map do |r|
+          r = { 'arquivo' => r.to_s } unless r.is_a?(Hash)
+          arq = r['arquivo'].to_s.strip
+          next nil if arq.empty?
+          { 'arquivo' => arq, 'titulo' => r['titulo'].to_s.strip }
+        end.compact.uniq { |r| r['arquivo'].downcase }
+      end
+
+      def self.titulo_de_arquivo(arq)
+        File.basename(arq.to_s, '.*').tr('_', ' ').gsub(/\s+/, ' ').strip
+      end
+
+      # Abre o seletor do SketchUp e acrescenta imagens à lista ('arquivo' = uma imagem, 'pasta' = todas da pasta)
+      def self.adicionar_renders(modo)
+        pasta_ini = Sketchup.read_default('MAVIC_Executivo', 'pasta_renders', '').to_s
+        pasta_ini = File.dirname(model.path) if pasta_ini.empty? && !model.path.to_s.empty?
+        novos = []
+        if modo.to_s == 'pasta'
+          dir = UI.select_directory(title: 'Pasta com as imagens dos renders', directory: pasta_ini)
+          return config['renders'] unless dir && File.directory?(dir)
+          novos = Dir.entries(dir).select { |n| n =~ EXT_IMAGEM }.sort_by(&:downcase).map { |n| File.join(dir, n) }
+          UI.messagebox('Nenhuma imagem .jpg ou .png nesta pasta.') if novos.empty?
+          Sketchup.write_default('MAVIC_Executivo', 'pasta_renders', dir)
+        else
+          arq = UI.openpanel('Escolher imagem do render', pasta_ini, 'Imagens|*.jpg;*.jpeg;*.png||')
+          return config['renders'] unless arq && File.exist?(arq)
+          unless arq =~ EXT_IMAGEM
+            UI.messagebox('Use imagens .jpg ou .png.')
+            return config['renders']
+          end
+          novos = [arq]
+          Sketchup.write_default('MAVIC_Executivo', 'pasta_renders', File.dirname(arq))
+        end
+        lista = config['renders'] + novos.map { |a| { 'arquivo' => a, 'titulo' => titulo_de_arquivo(a) } }
+        salvar_config('renders' => lista)
+        config['renders']
+      end
+
+      # Largura e altura em pixels lidas do cabeçalho do arquivo (PNG / JPEG), sem carregar a imagem inteira
+      def self.tamanho_imagem(arq)
+        @tam_cache ||= {}
+        chave = "#{arq}|#{File.mtime(arq).to_i rescue 0}"
+        return @tam_cache[chave] if @tam_cache.key?(chave)
+        tam = nil
+        File.open(arq, 'rb') do |f|
+          cab = f.read(24).to_s.b
+          if cab[0, 8] == "\x89PNG\r\n\x1A\n".b
+            tam = cab[16, 8].unpack('NN')
+          elsif cab[0, 2] == "\xFF\xD8".b
+            f.seek(2)
+            loop do
+              b = f.read(1)
+              break unless b
+              next unless b.ord == 0xFF
+              cod = f.read(1)
+              cod = f.read(1) while cod && cod.ord == 0xFF
+              break unless cod
+              c = cod.ord
+              next if c == 0xD8 || c == 0x01 || (0xD0..0xD7).cover?(c)
+              tam_seg = f.read(2).to_s.unpack1('n').to_i
+              break if tam_seg < 2
+              if (0xC0..0xCF).cover?(c) && ![0xC4, 0xC8, 0xCC].include?(c)
+                h, w = f.read(5).to_s[1, 4].unpack('nn')
+                tam = [w, h]
+                break
+              end
+              f.seek(tam_seg - 2, IO::SEEK_CUR)
+            end
+          end
+        end
+        if (tam.nil? || tam.any? { |v| v.to_i <= 0 }) && defined?(Sketchup::ImageRep)
+          ir = Sketchup::ImageRep.new(arq) rescue nil
+          tam = [ir.width, ir.height] if ir && ir.width.to_i > 0
+        end
+        @tam_cache[chave] = tam
+      rescue StandardError
+        nil
+      end
+
+      def self.renders_validos(cfg)
+        limpar_renders(cfg['renders']).each_with_index.map do |r, i|
+          existe = File.exist?(r['arquivo'])
+          tam = existe ? tamanho_imagem(r['arquivo']) : nil
+          titulo = r['titulo'].to_s.empty? ? titulo_de_arquivo(r['arquivo']) : r['titulo']
+          r.merge('titulo' => titulo, 'existe' => existe, 'n' => i + 1,
+                  'asp' => tam ? (tam[0].to_f / [tam[1].to_f, 1].max).round(4) : 1.5)
+        end
+      end
+
+      def self.data_capa(cfg)
+        d = cfg['capa_data'].to_s.strip
+        return d.upcase unless d.empty?
+        t = Time.now
+        "#{MESES[t.month - 1]} / #{t.year}"
+      end
+
+      # Escolhe a imagem da capa: arquivo de render ou cena de perspectiva do 1º móvel
+      def self.imagem_capa(cfg, renders, moveis)
+        modo = cfg['capa_imagem'].to_s
+        return {} if modo == 'nenhuma'
+        ok = renders.select { |r| r['existe'] }
+        if modo.start_with?('render:')
+          r = renders[modo.split(':').last.to_i - 1]
+          return { 'arquivo' => r['arquivo'], 'asp' => r['asp'] } if r && r['existe']
+        end
+        return { 'arquivo' => ok[0]['arquivo'], 'asp' => ok[0]['asp'] } unless ok.empty?
+        mv = moveis.find { |e| e.valid? }
+        if mv
+          n = Marcenaria.dados_movel(mv)['nome']
+          return { 'cena' => "#{n} - Perspectiva" } if model.pages["#{n} - Perspectiva"]
+        end
+        {}
       end
 
       # ---------- quais móveis ----------
@@ -1848,7 +1980,41 @@ module MAVIC
         plano = { 'fw' => fw, 'fh' => fh, 'margem' => MARGEM, 'cabecalho' => CABECALHO, 'rodape' => RODAPE, 'tt' => TT,
                   'aw' => aw, 'ah' => ah, 'ambiente' => ambiente, 'folhas' => folhas }
         aplicar_custom(plano, cfg['layout_custom'])
+        planejar_capa_e_renders(plano, cfg, moveis_fixos || (cfg['marcenaria'] ? moveis_alvo(cfg['alvo']) : []))
         plano
+      end
+
+      # Capa e folhas de render vêm antes dos desenhos: capa (01), renders (02, 03…), depois as pranchas técnicas.
+      # 'extras' = quantas folhas vêm antes; os desenhos são numerados a partir daí.
+      def self.planejar_capa_e_renders(plano, cfg, moveis)
+        renders = renders_validos(cfg)
+        usar = renders.select { |r| r['existe'] }
+        tem_capa = cfg['capa'] != false
+        extras = (tem_capa ? 1 : 0) + usar.size
+        total = extras + plano['folhas'].size
+        sumario = []
+        sumario << ['01', 'CAPA'] if tem_capa
+        usar.each_with_index do |r, i|
+          sumario << [format('%02d', (tem_capa ? 2 : 1) + i), "IMAGEM #{format('%02d', i + 1)} - #{r['titulo'].to_s.upcase}"]
+        end
+        plano['folhas'].each_with_index do |f, i|
+          tit = f['titulo'].to_s.empty? ? f['cabecalho'].to_s : f['titulo'].to_s
+          sumario << [format('%02d', extras + i + 1), tit.upcase]
+        end
+        disc = []
+        disc << 'MARCENARIA' if cfg['marcenaria'] && plano['folhas'].any? { |f| f['cabecalho'].to_s.include?('MARCENARIA') }
+        disc << 'ELÉTRICA' if plano['folhas'].any? { |f| f['legenda_cat'] == 'eletrica' }
+        disc << 'HIDRÁULICA' if plano['folhas'].any? { |f| f['legenda_cat'] == 'hidraulica' }
+        titulo = cfg['capa_titulo'].to_s.strip
+        titulo = plano['ambiente'].to_s if titulo.empty?
+        plano['renders'] = renders
+        plano['extras'] = extras
+        plano['total'] = total
+        plano['capa'] = tem_capa ? {
+          'titulo' => titulo, 'cliente' => cfg['cliente'].to_s.strip, 'local' => cfg['capa_local'].to_s.strip,
+          'data' => data_capa(cfg), 'disciplinas' => disc, 'sumario' => sumario,
+          'imagem' => imagem_capa(cfg, renders, moveis)
+        } : nil
       end
 
       LAYOUT_VER = 5
@@ -1875,7 +2041,10 @@ module MAVIC
       def self.capturar_miniaturas(plano)
         m = model
         view = m.active_view
-        cenas = plano['folhas'].flat_map { |f| f['vistas'].map { |v| v['cena'] } }.uniq
+        cenas = plano['folhas'].flat_map { |f| f['vistas'].map { |v| v['cena'] } }
+        cena_capa = plano['capa'] && plano['capa']['imagem'] && plano['capa']['imagem']['cena']
+        cenas << cena_capa if cena_capa
+        cenas.uniq!
         existentes = cenas.select { |n| m.pages[n] }
         return {} if existentes.empty?
 
@@ -1909,6 +2078,7 @@ module MAVIC
           plano['folhas'].each do |f|
             (f['vistas'] || []).each { |v| vista_por_cena[v['cena']] ||= v }
           end
+          vista_por_cena[cena_capa] ||= { 'w' => plano['fw'] * 0.62, 'h' => plano['fh'] } if cena_capa
           tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_CORTE_B, Marcenaria::TAG_COT_INTERNA]
                        .map { |tn| m.layers[tn] }.compact
 
@@ -2013,41 +2183,28 @@ module MAVIC
       end
 
       # ---------- gerar ----------
-      def self.gerar(opts)
-        unless disponivel?
-          UI.messagebox('O caderno no LayOut precisa do SketchUp Pro 2018 ou mais novo.')
-          return
-        end
-        salvar_config(opts)
-        cfg = config
-        m = model
-        if m.path.to_s.empty?
-          UI.messagebox('Salve o arquivo .skp antes de gerar o caderno.')
-          return
-        end
+      # Confere nomes repetidos (as cenas de dois móveis com o mesmo nome colidiriam)
+      def self.nomes_unicos?(moveis)
+        nomes = moveis.map { |e| Marcenaria.dados_movel(e)['nome'] }
+        repetidos = nomes.select { |n| nomes.count(n) > 1 }.uniq
+        return true if repetidos.empty?
+        UI.messagebox("Há móveis com o mesmo nome: #{repetidos.join(', ')}.\nRenomeie para gerar.")
+        false
+      end
 
+      # Cria/atualiza todas as cenas do caderno: executivo de cada móvel (cenas, cotas e cortes AA/BB),
+      # planta geral, plantas de pontos e acabamento das cenas para o LayOut.
+      # forcar = true refaz todos os móveis; senão só os que faltam ou mudaram. Devolve os nomes refeitos.
+      def self.preparar_cenas(cfg, moveis, forcar: false)
+        m = model
         op_ativa = false
-        moveis = []
+        refeitos = []
         if cfg['marcenaria']
-          moveis = moveis_alvo(cfg['alvo'])
-          nomes = moveis.map { |e| Marcenaria.dados_movel(e)['nome'] }
-          repetidos = nomes.select { |n| nomes.count(n) > 1 }.uniq
-          unless repetidos.empty?
-            UI.messagebox("Há móveis com o mesmo nome: #{repetidos.join(', ')}.\nRenomeie para gerar o caderno.")
-            return
-          end
+          opts = Marcenaria.opcoes_geracao.merge('cenas' => true, 'silencioso' => true)
           moveis.each do |mv|
-            cenas = JSON.parse(mv.get_attribute(Marcenaria::DICT_MOVEL, 'cenas') || '[]') rescue []
-            cfg_mv = Marcenaria.dados_movel(mv)
-            nome_mv = cfg_mv['nome']
-            requeridas = Marcenaria::CENAS + (cfg_mv['corte_b'] ? ['Corte BB'] : [])
-            sig_atual = mv.get_attribute(Marcenaria::DICT_MOVEL, 'corte_sig').to_s
-            sig_esperada = Marcenaria.assinatura_cortes(cfg_mv)
-            # peças mudaram (gaveta nova, porta remarcada, móvel maior ou movido)? refaz as cenas do móvel
-            pecas_ok = mv.get_attribute(Marcenaria::DICT_MOVEL, 'pecas_sig').to_s == Marcenaria.assinatura_pecas(mv)
-            next if pecas_ok && sig_atual == sig_esperada && requeridas.all? { |c| cenas.include?("#{nome_mv} - #{c}") && m.pages["#{nome_mv} - #{c}"] }
-            Marcenaria.gerar({ 'cenas' => true, 'cotas' => true, 'simbologia' => true,
-                               'legendas' => true, 'silencioso' => true }, mv)
+            next unless mv.valid?
+            next unless forcar || Marcenaria.desatualizado?(mv)
+            refeitos << Marcenaria.dados_movel(mv)['nome'] if Marcenaria.gerar(opts, mv)
           end
           20.times { break unless m.active_path; m.close_active }
           if moveis.size > 1
@@ -2093,6 +2250,7 @@ module MAVIC
                      .map { |tn| m.layers[tn] }.compact
         cor_corte = Sketchup::Color.new(58, 55, 52)
         moveis.each do |mv|
+          next unless mv.valid?
           nome_mv = Marcenaria.dados_movel(mv)['nome']
           (Marcenaria::CENAS + ['Corte BB']).each do |c|
             pg = m.pages["#{nome_mv} - #{c}"]
@@ -2117,12 +2275,59 @@ module MAVIC
         end
         m.commit_operation
         op_ativa = false
+        refeitos
+      rescue StandardError
+        m.abort_operation if m && op_ativa
+        raise
+      end
+
+      # Botão "Gerar tudo": todas as cenas e cortes de uma vez, sem abrir o LayOut
+      def self.gerar_tudo(opts)
+        salvar_config(opts) if opts.is_a?(Hash) && !opts.empty?
+        cfg = config
+        m = model
+        moveis = cfg['marcenaria'] ? moveis_alvo(cfg['alvo']) : []
+        return { 'ok' => false } unless nomes_unicos?(moveis)
+        if moveis.empty? && !%w[eletrica hidraulica].any? { |c| cfg[c] && PontosCenas.planta(c) }
+          UI.messagebox('Nada para gerar: defina móveis ou insira pontos elétricos/hidráulicos.')
+          return { 'ok' => false }
+        end
+        antes = m.pages.size
+        refeitos = []
+        t0 = Time.now
+        AutoCenas.pausar { refeitos = preparar_cenas(cfg, moveis, forcar: true) }
+        mavic = defined?(Limpeza) ? (Limpeza.resumo['cenas'] rescue nil) : nil
+        { 'ok' => true, 'moveis' => refeitos, 'cenas' => mavic || m.pages.size, 'novas' => [m.pages.size - antes, 0].max,
+          'segundos' => (Time.now - t0).round(1) }
+      rescue StandardError => e
+        UI.messagebox("Erro ao gerar as cenas:\n#{e.message}")
+        puts e.backtrace.first(6).join("\n")
+        { 'ok' => false }
+      end
+
+      def self.gerar(opts)
+        unless disponivel?
+          UI.messagebox('O caderno no LayOut precisa do SketchUp Pro 2018 ou mais novo.')
+          return
+        end
+        salvar_config(opts)
+        cfg = config
+        m = model
+        if m.path.to_s.empty?
+          UI.messagebox('Salve o arquivo .skp antes de gerar o caderno.')
+          return
+        end
+
+        moveis = cfg['marcenaria'] ? moveis_alvo(cfg['alvo']) : []
+        return unless nomes_unicos?(moveis)
+        AutoCenas.pausar { preparar_cenas(cfg, moveis) }
         m.save
 
         plano = planejar(cfg, moveis)
         folhas = plano['folhas']
-        if folhas.empty?
-          UI.messagebox('Nada para colocar no caderno: defina móveis ou insira pontos.')
+        renders = (plano['renders'] || []).select { |r| r['existe'] }
+        if folhas.empty? && renders.empty?
+          UI.messagebox('Nada para colocar no caderno: defina móveis, insira pontos ou adicione renders.')
           return
         end
         fw = plano['fw']
@@ -2135,7 +2340,9 @@ module MAVIC
         @doc.units = Layout::Document::DECIMAL_MILLIMETERS if defined?(Layout::Document::DECIMAL_MILLIMETERS)
         @camada = @doc.layers.first
         path = m.path
-        total = folhas.size
+        total = plano['total'] || folhas.size
+        extras = plano['extras'].to_i
+        @primeira_pagina = true
         x0 = MARGEM + 4
         y0 = MARGEM + CABECALHO + 2
         moveis_cad = moveis
@@ -2143,9 +2350,18 @@ module MAVIC
         cadeias_cache = {}
         caminhos_cache = {}
 
+        if plano['capa']
+          nova_pagina('Capa')
+          desenhar_capa(plano, path, format('01/%02d', total))
+        end
+        renders.each_with_index do |r, i|
+          num = (plano['capa'] ? 2 : 1) + i
+          nova_pagina("Imagem #{format('%02d', i + 1)}")
+          desenhar_folha_render(plano, r, i, cfg, format('%02d/%02d', num, total))
+        end
+
         folhas.each_with_index do |f, idx|
-          @pagina = idx.zero? ? @doc.pages.first : @doc.pages.add(f['titulo'].to_s.empty? ? "Folha #{idx + 1}" : f['titulo'])
-          @pagina.name = f['titulo'] unless f['titulo'].to_s.empty?
+          nova_pagina(f['titulo'].to_s.empty? ? "Folha #{extras + idx + 1}" : f['titulo'])
           retangulo(MARGEM, MARGEM, fw - 2 * MARGEM, fh - 2 * MARGEM, 0.7)
           cabecalho_folha(fw, f['nome_cab'] || ambiente, f)
           (f['secoes'] || []).each { |sc| texto_cor(sc['nome'], x0, y0 + sc['y'], 9, true, VERMELHO) }
@@ -2183,7 +2399,7 @@ module MAVIC
                     desenhar_cotas_vista(vp, mv, v['k'], cadeias_cache[mv], caminhos_cache[mv])
                   end
                   if %w[planta frontal].include?(v['k'])
-                    y_extra = desenhar_linhas_corte(vp, mv, v['k'], cadeias_cache[mv], caminhos_cache[mv], format('%02d', idx + 1))
+                    y_extra = desenhar_linhas_corte(vp, mv, v['k'], cadeias_cache[mv], caminhos_cache[mv], format('%02d', extras + idx + 1))
                   end
                   desenhar_rotulos_frentes(vp, rotulos_frentes(mv), v['escala']) if v['k'] == 'frontal'
                   desenhar_rotulos_frentes(vp, rotulos_frentes(mv, so_eletros: true), v['escala']) if v['k'] == 'sem'
@@ -2199,7 +2415,7 @@ module MAVIC
               titulo_vista(v['nome'], v['escala'], x, yt)
             end
           end
-          rodape(fw, fh, ambiente, f, cfg, format('%02d/%02d', idx + 1, total))
+          rodape(fw, fh, ambiente, f, cfg, format('%02d/%02d', extras + idx + 1, total))
         end
 
         arq_seguro = ambiente.gsub(/[\\\/:*?"<>|]/, '-').strip
@@ -2213,9 +2429,179 @@ module MAVIC
           UI.openURL('file://' + URI::DEFAULT_PARSER.escape(destino.tr('\\', '/')))
         end
       rescue StandardError => e
-        m.abort_operation if m && op_ativa
         UI.messagebox("Erro ao gerar o caderno:\n#{e.message}\n\nSe o arquivo .layout estiver aberto, feche-o e tente de novo.")
         puts e.backtrace.first(6).join("\n")
+      end
+
+      def self.nova_pagina(nome)
+        if @primeira_pagina
+          @pagina = @doc.pages.first
+          @primeira_pagina = false
+        else
+          @pagina = @doc.pages.add(nome.to_s)
+        end
+        @pagina.name = nome.to_s unless nome.to_s.empty?
+        @pagina
+      end
+
+      def self.caixa_texto_cor(str, x, y, w, h, tam, negrito, rgb)
+        t = add(Layout::FormattedText.new(str.to_s, Geom::Bounds2d.new(x * MM, y * MM, w * MM, h * MM)))
+        estilo(t) do |st|
+          st.font_size = tam
+          st.text_bold = negrito
+          st.text_color = cor(rgb)
+        end
+        t
+      end
+
+      # Coloca a imagem na caixa sem distorcer. cobrir = preenche a caixa e recorta o excesso (máscara);
+      # senão cabe inteira, centralizada. Devolve [x, y, w, h] da parte visível.
+      def self.imagem_ajustada(arq, asp, x, y, w, h, cobrir = false)
+        asp = asp.to_f > 0 ? asp.to_f : 1.5
+        caixa = w / h
+        if cobrir
+          iw, ih = asp > caixa ? [h * asp, h] : [w, w / asp]
+          begin
+            img = Layout::Image.new(arq, Geom::Bounds2d.new((x - (iw - w) / 2.0) * MM, (y - (ih - h) / 2.0) * MM, iw * MM, ih * MM))
+            img.clip_mask = Layout::Rectangle.new(Geom::Bounds2d.new(x * MM, y * MM, w * MM, h * MM))
+            add(img)
+            return [x, y, w, h]
+          rescue StandardError => e
+            puts "[MAVIC Executivo] Máscara da imagem: #{e.message}"
+          end
+        end
+        iw, ih = asp > caixa ? [w, w / asp] : [h * asp, h]
+        ix = x + (w - iw) / 2.0
+        iy = y + (h - ih) / 2.0
+        add(Layout::Image.new(arq, Geom::Bounds2d.new(ix * MM, iy * MM, iw * MM, ih * MM)))
+        [ix, iy, iw, ih]
+      end
+
+      # ---------- capa ----------
+      # Coluna da esquerda com logo, título, cliente/local/data e sumário; à direita a imagem de capa
+      # (render escolhido ou perspectiva do 1º móvel).
+      def self.desenhar_capa(plano, path, folha)
+        c = plano['capa'] || {}
+        fw = plano['fw']
+        fh = plano['fh']
+        k = fw / 420.0
+        col = (fw * 0.36).round(1)
+        lx = MARGEM + 8 * k
+        lw = col - lx - 10 * k
+
+        # imagem (lado direito)
+        ix = col
+        iy = MARGEM
+        iw = fw - MARGEM - col
+        ih = fh - 2 * MARGEM
+        img = c['imagem'] || {}
+        retangulo_cheio(ix, iy, iw, ih, AREIA)
+        if img['arquivo'] && File.exist?(img['arquivo'].to_s)
+          imagem_ajustada(img['arquivo'], img['asp'], ix, iy, iw, ih, true)
+        elsif img['cena']
+          begin
+            v = viewport(path, img['cena'], ix + 6 * k, iy + 6 * k, iw - 12 * k, ih - 12 * k, nil)
+            v.render_mode = Layout::SketchUpModel::RASTER_RENDER if defined?(Layout::SketchUpModel::RASTER_RENDER)
+            v.render if v.render_needed?
+          rescue StandardError => e
+            puts "[MAVIC Executivo] Imagem da capa: #{e.message}"
+          end
+        else
+          marca = File.join(PASTA, 'icones', 'logo-mark.png')
+          if File.exist?(marca)
+            lado = 46 * k
+            add(Layout::Image.new(marca, Geom::Bounds2d.new((ix + (iw - lado) / 2.0) * MM, (iy + (ih - lado * 1.07) / 2.0) * MM,
+                                                            lado * MM, lado * 1.07 * MM))) rescue nil
+          end
+        end
+        retangulo_cheio(col - 1.6 * k, iy, 1.6 * k, ih, BRONZE)
+
+        # selo da prancha no canto da imagem
+        sw = 34.0 * k
+        sh = 14.0 * k
+        retangulo_cheio(fw - MARGEM - sw, fh - MARGEM - sh, sw, sh, BRONZE)
+        texto_cor('PRANCHA', fw - MARGEM - sw / 2.0, fh - MARGEM - sh + 2.6 * k, 5.2, true, BRANCO,
+                  Layout::FormattedText::ANCHOR_TYPE_TOP_CENTER)
+        texto_cor(folha.to_s, fw - MARGEM - sw / 2.0, fh - MARGEM - sh + 6.6 * k, 9.5, true, BRANCO,
+                  Layout::FormattedText::ANCHOR_TYPE_TOP_CENTER)
+
+        # logo
+        logo = File.join(PASTA, 'icones', 'logo-horizontal.png')
+        if File.exist?(logo)
+          lgw = [58.0 * k, lw].min
+          add(Layout::Image.new(logo, Geom::Bounds2d.new(lx * MM, (MARGEM + 6 * k) * MM, lgw * MM, (lgw * 120.0 / 396.0) * MM))) rescue nil
+        else
+          texto_cor('MAVIC', lx, MARGEM + 8 * k, 18, true, BRONZE2)
+        end
+
+        # título
+        y = fh * 0.27
+        texto_cor('CADERNO EXECUTIVO', lx, y, 8, true, BRONZE)
+        titulo = c['titulo'].to_s.upcase
+        tam_tit = titulo.length > 38 ? 17 : (titulo.length > 22 ? 20 : 24)
+        caixa_texto_cor(titulo, lx, y + 5 * k, lw, 30 * k, tam_tit, true, PRETO)
+        y += 37 * k
+        disc = (c['disciplinas'] || []).join('  ·  ')
+        unless disc.empty?
+          texto_cor(disc, lx, y, 7, true, CINZA)
+          y += 7 * k
+        end
+        retangulo_cheio(lx, y, 22 * k, 0.9, BRONZE)
+        y += 6 * k
+
+        [['CLIENTE', c['cliente']], ['LOCAL', c['local']], ['DATA', c['data']]].each do |rot, val|
+          next if val.to_s.strip.empty?
+          texto_cor(rot, lx, y, 5.4, true, BRONZE)
+          caixa_texto_cor(val.to_s.upcase, lx, y + 3 * k, lw, 9 * k, 9.5, true, PRETO)
+          y += 12.5 * k
+        end
+
+        # sumário
+        itens = c['sumario'] || []
+        unless itens.empty?
+          ys = [y + 4 * k, fh * 0.58].max
+          base = fh - MARGEM - 12 * k
+          texto_cor('SUMÁRIO', lx, ys, 6.5, true, BRONZE)
+          linha_cor(lx, ys + 4.4 * k, lx + lw, ys + 4.4 * k, [212, 200, 186], 0.3)
+          y0 = ys + 6.5 * k
+          passo = 3.9 * k
+          por_coluna = [((base - y0) / passo).floor, 1].max
+          colunas = itens.size > por_coluna ? 2 : 1
+          passo = [(base - y0) / (itens.size.to_f / colunas).ceil, passo].min if colunas == 2
+          tam = colunas == 2 ? 5.4 : 6.2
+          cw = lw / colunas
+          por_col = (itens.size.to_f / colunas).ceil
+          itens.each_with_index do |(n, t), i2|
+            cx = lx + (i2 / por_col) * cw
+            cy = y0 + (i2 % por_col) * passo
+            texto_cor(n.to_s, cx, cy, tam, true, BRONZE2)
+            max_c = colunas == 2 ? 26 : 46
+            tt = t.to_s.length > max_c ? t.to_s[0, max_c - 1] + '…' : t.to_s
+            texto_cor(tt, cx + 6.5 * k, cy, tam, false, PRETO)
+          end
+        end
+
+        texto_cor('MAVIC ARQUITETURA E ENGENHARIA', lx, fh - MARGEM - 5 * k, 5.4, true, CINZA)
+      end
+
+      # ---------- folha de render: uma imagem por folha, com cabeçalho e carimbo ----------
+      def self.desenhar_folha_render(plano, r, i, cfg, folha)
+        fw = plano['fw']
+        fh = plano['fh']
+        amb = plano['ambiente']
+        f = { 'cabecalho' => 'IMAGENS ILUSTRATIVAS', 'escala_txt' => 'S/ ESC.', 'nome_cab' => amb,
+              'nota' => 'IMAGEM MERAMENTE ILUSTRATIVA  ·  CORES E TEXTURAS PODEM VARIAR' }
+        retangulo(MARGEM, MARGEM, fw - 2 * MARGEM, fh - 2 * MARGEM, 0.7)
+        cabecalho_folha(fw, amb, f)
+        x = MARGEM + 4
+        y = MARGEM + CABECALHO + 3
+        w = fw - 2 * MARGEM - 8
+        h = fh - 2 * MARGEM - CABECALHO - RODAPE - 17
+        bx, by, _bw, bh = imagem_ajustada(r['arquivo'], r['asp'], x, y, w, h, false)
+        ty = by + bh + 2.5
+        texto_cor("IMAGEM #{format('%02d', i + 1)}  ·  #{r['titulo'].to_s.upcase}", bx, ty, 8, true, PRETO)
+        texto_cor('IMAGEM ILUSTRATIVA', bx, ty + 4, 5.5, true, BRONZE)
+        rodape(fw, fh, amb, f, cfg, folha)
       end
 
       # Faixa de cima: nota limpa à esquerda e caixa elegante do ambiente à direita (identidade MAVIC)
@@ -2224,7 +2610,7 @@ module MAVIC
         bw = 118.0
         bx = fw - MARGEM - bw
         bh = CABECALHO - 2.0
-        texto_cor('CONFERIR TODAS AS MEDIDAS NO LOCAL  ·  MEDIDAS EM METROS', x, MARGEM + bh / 2.0, 6.8, true, PRETO,
+        texto_cor(f['nota'] || 'CONFERIR TODAS AS MEDIDAS NO LOCAL  ·  MEDIDAS EM METROS', x, MARGEM + bh / 2.0, 6.8, true, PRETO,
                   Layout::FormattedText::ANCHOR_TYPE_CENTER_LEFT)
         retangulo_cheio(bx, MARGEM, bw, bh, AREIA)
         retangulo_cheio(bx, MARGEM, 2.2, bh, BRONZE)

@@ -4,34 +4,40 @@
 <meta charset="UTF-8">
 <title>MAVIC Executivo</title>
 <style>
+  @font-face{font-family:"MAVIC Display";src:url("fonts/Outfit-SemiBold.ttf") format("truetype");font-weight:600 800;font-display:swap}
   :root{
-    --bg:#F2F1EE; --card:#FFFFFF; --surface2:#F6F5F2; --track:#EAE8E3;
-    --line:rgba(24,23,22,.08); --line2:rgba(24,23,22,.15);
-    --txt:#181716; --muted:#63605B; --muted2:#94908A;
-    --ink:#181716; --ink-h:#2D2B29;
-    --accent:#A46E42; --accent-2:#82542F; --accent-soft:rgba(164,110,66,.10); --accent-ring:rgba(164,110,66,.20);
-    --danger:#DC2626; --danger-soft:#FEF2F2;
-    --ok:#16A34A; --ok-soft:#F0FDF4;
-    --warn:#D97706; --warn-soft:#FFFBEB;
-    --blue:#2563EB; --blue-soft:#EFF6FF;
-    --wall:#F5F4F1; --floor:#9B948B;
-    --sh:0 1px 3px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.03);
-    --sh2:0 8px 24px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.04);
-    --r:14px; --r-sm:10px;
+    --bg:#F4F2EE; --card:#FFFFFF; --surface2:#F7F5F1; --track:#ECE8E1;
+    --line:rgba(146,98,58,.13); --line2:rgba(146,98,58,.24);
+    --txt:#1C1B19; --muted:#5C5852; --muted2:#9C958A;
+    --ink:#1C1B19; --ink-h:#34312D;
+    --accent:#92623A; --accent-2:#754E2E; --accent-soft:rgba(146,98,58,.09); --accent-ring:rgba(146,98,58,.22);
+    --accent-grad:linear-gradient(135deg,#A8754A 0%,#8A5B35 100%);
+    --danger:#C53030; --danger-soft:#FDF2F2;
+    --ok:#1F8A4D; --ok-soft:#EAF7EE;
+    --warn:#B7791F; --warn-soft:#FEF9E7;
+    --blue:#2B6CB0; --blue-soft:#EBF8FF;
+    --wall:#F5F3EF; --floor:#9B948B;
+    --sh:0 1px 2px rgba(28,27,25,.04),0 6px 18px rgba(146,98,58,.05);
+    --sh2:0 14px 34px rgba(146,98,58,.12),0 4px 10px rgba(0,0,0,.04);
+    --r:16px; --r-sm:11px;
+    --head-bg:rgba(250,249,246,.86); --dock-bg:rgba(250,249,246,.92);
+    --display:"MAVIC Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
   }
   [data-theme="dark"]{
-    --bg:#0E0D0C; --card:#171615; --surface2:#211F1D; --track:#22201E;
-    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
-    --txt:#F5F4F1; --muted:#A6A29B; --muted2:#76726C;
-    --ink:#F5F4F1; --ink-h:#FFFFFF;
-    --accent:#D29B6B; --accent-2:#E4B488; --accent-soft:rgba(210,155,107,.14); --accent-ring:rgba(210,155,107,.24);
+    --bg:#0C0B0A; --card:#151412; --surface2:#1E1C19; --track:#25221F;
+    --line:rgba(197,147,95,.13); --line2:rgba(197,147,95,.24);
+    --txt:#F7F5F2; --muted:#AFA99E; --muted2:#7E786E;
+    --ink:#F7F5F2; --ink-h:#FFFFFF;
+    --accent:#C5935F; --accent-2:#DBA774; --accent-soft:rgba(197,147,95,.13); --accent-ring:rgba(197,147,95,.26);
+    --accent-grad:linear-gradient(135deg,#C99A66 0%,#A87747 100%);
     --danger:#F87171; --danger-soft:rgba(248,113,113,.14);
-    --ok:#4ADE80; --ok-soft:rgba(74,222,128,.13);
-    --warn:#FBBF24; --warn-soft:rgba(251,191,36,.13);
+    --ok:#2BBD6E; --ok-soft:rgba(43,189,110,.13);
+    --warn:#DD9B3A; --warn-soft:rgba(221,155,58,.13);
     --blue:#60A5FA; --blue-soft:rgba(96,165,250,.13);
-    --wall:#211F1D; --floor:#6B655D;
-    --sh:0 2px 10px rgba(0,0,0,.28);
-    --sh2:0 10px 26px rgba(0,0,0,.42);
+    --wall:#1E1C19; --floor:#6B655D;
+    --sh:0 2px 10px rgba(0,0,0,.3);
+    --sh2:0 12px 30px rgba(0,0,0,.45);
+    --head-bg:rgba(16,15,13,.86); --dock-bg:rgba(16,15,13,.92);
   }
   *{box-sizing:border-box}
   ::-webkit-scrollbar{width:6px;height:6px}
@@ -40,102 +46,103 @@
   ::-webkit-scrollbar-thumb:hover{background:rgba(120,114,106,.48)}
   body{
     margin:0;
-    font:12.5px/1.45 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+    font:12.5px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
     color:var(--txt); background:var(--bg);
     -webkit-font-smoothing:antialiased;
     transition:background .2s,color .2s;
   }
 
-  /* ===== STUDIO DARK HEADER ===== */
+  /* ===== CABEÇALHO GALERIA (CLARO, VIDRO) ===== */
   header{
     position:sticky; top:0; z-index:30;
-    background:#161514; color:#F5F4F1;
-    padding:11px 16px 11px;
-    border-bottom:1px solid rgba(255,255,255,.08);
-    box-shadow:0 4px 18px rgba(0,0,0,.16);
+    background:var(--head-bg); color:var(--txt);
+    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+    padding:12px 16px 0;
+    border-bottom:1px solid var(--line);
   }
-  .marca{display:flex;align-items:center;gap:9px;margin-bottom:10px;max-width:740px;margin-left:auto;margin-right:auto}
+  .marca{display:flex;align-items:center;gap:9px;margin:0 auto 11px;max-width:740px}
   .brand-left{display:flex;align-items:center;gap:10px;min-width:0}
   .logo-box{
-    width:32px;height:32px;border-radius:9px;
-    background:rgba(255,255,255,.95);border:1px solid rgba(255,255,255,.15);
-    display:grid;place-items:center;padding:4px;flex:none;
+    width:34px;height:34px;border-radius:11px;
+    background:#FFFFFF;border:1px solid var(--line2);
+    display:grid;place-items:center;padding:5px;flex:none;box-shadow:var(--sh);
   }
   .logo-box img{width:100%;height:100%;object-fit:contain;display:block}
-  .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
-  .brand-txt b{font-size:13.5px;letter-spacing:.1em;color:#FFFFFF;display:flex;align-items:center;gap:7px;font-weight:800}
+  .brand-txt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+  .brand-txt b{font-family:var(--display);font-size:15px;letter-spacing:.16em;color:var(--txt);display:flex;align-items:center;gap:8px;font-weight:700}
   .brand-txt .ver{
-    font-weight:700;font-size:9.5px;color:#E2B387;
-    background:rgba(210,155,107,.16);border:1px solid rgba(210,155,107,.28);
-    border-radius:999px;padding:1.5px 7px;letter-spacing:.03em;font-variant-numeric:tabular-nums;
+    font-family:inherit;font-weight:700;font-size:9.5px;color:var(--accent-2);letter-spacing:.02em;
+    background:var(--accent-soft);border:1px solid var(--line2);
+    border-radius:999px;padding:1.5px 7px;font-variant-numeric:tabular-nums;
   }
-  .brand-txt small{font-size:9.5px;color:rgba(255,255,255,.48);letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
+  .brand-txt small{font-size:9.5px;color:var(--muted2);letter-spacing:.14em;text-transform:uppercase;margin-top:3px;font-weight:600}
   .brand-acoes{margin-left:auto;display:flex;align-items:center;gap:5px}
 
   .ico-btn{
-    border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:rgba(255,255,255,.76);
-    font:inherit;cursor:pointer;width:29px;height:29px;border-radius:999px;
+    border:1px solid var(--line);background:var(--card);color:var(--muted);
+    font:inherit;cursor:pointer;width:30px;height:30px;border-radius:10px;
     display:inline-flex;align-items:center;justify-content:center;
     transition:all .15s;position:relative;
   }
-  .ico-btn:hover{color:#fff;border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.14)}
-  .ico-btn.warn-on{border-color:rgba(248,113,113,.45);color:#FCA5A5;background:rgba(220,38,38,.22)}
+  .ico-btn:hover{color:var(--accent-2);border-color:var(--line2);background:var(--accent-soft)}
+  .ico-btn.warn-on{border-color:rgba(197,48,48,.35);color:var(--danger);background:var(--danger-soft)}
   .ico-btn .dot-cnt{
-    position:absolute;top:-3px;right:-3px;min-width:14px;height:14px;padding:0 3.5px;
-    border-radius:999px;background:#EF4444;color:#fff;font-size:8.5px;font-weight:700;
-    display:inline-flex;align-items:center;justify-content:center;
+    position:absolute;top:-4px;right:-4px;min-width:15px;height:15px;padding:0 4px;
+    border-radius:999px;background:var(--danger);color:#fff;font-size:8.5px;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--card);
   }
   .nova-versao{
     display:inline-flex;align-items:center;gap:4px;
-    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:rgba(255,255,255,.8);
-    font:inherit;font-size:10.5px;font-weight:600;padding:4.5px 10px;border-radius:999px;
+    border:1px solid var(--line);background:var(--card);color:var(--muted);
+    font:inherit;font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:10px;
     cursor:pointer;white-space:nowrap;transition:all .15s;
   }
-  .nova-versao:hover{border-color:rgba(255,255,255,.32);color:#fff;background:rgba(255,255,255,.14)}
-  .nova-versao.on{border-color:#D97706;background:#D97706;color:#fff;box-shadow:0 2px 10px rgba(217,119,6,.4)}
+  .nova-versao:hover{border-color:var(--line2);color:var(--accent-2);background:var(--accent-soft)}
+  .nova-versao.on{border-color:transparent;background:var(--accent-grad);color:#fff;box-shadow:0 4px 14px rgba(146,98,58,.35)}
   .nova-versao.girando svg{animation:girar 1s linear infinite}
   @keyframes girar{to{transform:rotate(360deg)}}
 
-  /* ===== NAVEGAÇÃO 5 ABAS (GLASS PILL NO HEADER ESCURO) ===== */
+  /* ===== ABAS SUBLINHADAS ===== */
   nav{
-    display:grid;grid-template-columns:repeat(5,1fr);gap:3px;
-    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);
-    border-radius:10px;padding:3px;max-width:740px;margin:0 auto;
+    display:grid;grid-template-columns:repeat(5,1fr);gap:2px;
+    max-width:740px;margin:0 auto;
   }
   nav button{
     position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:2px;border:0;background:transparent;border-radius:7.5px;padding:6px 2px;
-    font:inherit;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.62);cursor:pointer;min-width:0;
-    transition:all .15s;
+    gap:3px;border:0;background:transparent;padding:7px 2px 10px;
+    font:inherit;font-size:10.5px;font-weight:600;color:var(--muted2);cursor:pointer;min-width:0;
+    transition:color .15s;
   }
-  nav button svg{opacity:.75;transition:opacity .15s}
-  nav button:hover{color:#fff;background:rgba(255,255,255,.08)}
-  nav button.ativo{
-    color:#161514;background:#FFFFFF;
-    box-shadow:0 2px 8px rgba(0,0,0,.22);font-weight:700;
+  nav button:after{
+    content:'';position:absolute;left:18%;right:18%;bottom:-1px;height:2.5px;border-radius:3px 3px 0 0;
+    background:var(--accent-grad);transform:scaleX(0);transition:transform .2s ease;
   }
-  nav button.ativo svg{opacity:1;color:#A46E42}
+  nav button svg{opacity:.8}
+  nav button:hover{color:var(--txt)}
+  nav button.ativo{color:var(--txt);font-weight:700}
+  nav button.ativo svg{opacity:1;color:var(--accent)}
+  nav button.ativo:after{transform:scaleX(1)}
   nav button .badge-aba{
-    position:absolute;top:2px;right:4px;min-width:14px;height:14px;padding:0 4px;
-    border-radius:999px;background:#A46E42;color:#fff;font-size:8.5px;font-weight:700;
+    position:absolute;top:2px;right:calc(50% - 22px);min-width:15px;height:15px;padding:0 4px;
+    border-radius:999px;background:var(--accent);color:#fff;font-size:8.5px;font-weight:700;
     display:inline-flex;align-items:center;justify-content:center;line-height:1;
     font-variant-numeric:tabular-nums;
   }
-  nav button .badge-aba.warn{background:#EF4444}
+  nav button .badge-aba.warn{background:var(--danger)}
   @media (min-width:480px){
-    nav button{flex-direction:row;gap:5px;padding:6.5px 6px;font-size:11px}
+    nav button{flex-direction:row;gap:6px;font-size:11.5px;padding:9px 6px 12px}
     nav button .badge-aba{position:static;margin-left:1px}
   }
 
-  main{padding:14px 16px 32px;max-width:772px;margin:0 auto}
+  main{padding:16px 16px 104px;max-width:772px;margin:0 auto}
 
-  /* ===== BANNER FERRAMENTA ATIVA (SLIM CARBONO) ===== */
+  /* ===== BANNER FERRAMENTA ATIVA ===== */
   .banner{
     display:none;margin:10px 16px 0;max-width:740px;
-    padding:9px 12px;background:#1C1B19;color:#F5F4F1;
-    border:1px solid rgba(210,155,107,.35);
-    border-radius:12px;font-size:11.5px;gap:10px;align-items:center;
-    box-shadow:0 8px 24px rgba(0,0,0,.2);
+    padding:10px 12px;background:#1C1B19;color:#F7F5F2;
+    border:1px solid rgba(197,147,95,.4);
+    border-radius:14px;font-size:11.5px;gap:10px;align-items:center;
+    box-shadow:0 10px 26px rgba(0,0,0,.22);
   }
   @media (min-width:772px){.banner{margin-left:auto;margin-right:auto}}
   .banner.on{display:flex}
@@ -148,8 +155,8 @@
     padding:0 4px;background:rgba(255,255,255,.1);
   }
   .banner .btn-parar{
-    flex:none;border:0;background:#EF4444;
-    color:#fff;border-radius:8px;padding:5px 11px;font:inherit;font-size:11px;font-weight:700;
+    flex:none;border:0;background:#E53E3E;
+    color:#fff;border-radius:9px;padding:6px 12px;font:inherit;font-size:11px;font-weight:700;
     cursor:pointer;transition:opacity .15s;
   }
   .banner .btn-parar:hover{opacity:.88}
@@ -157,56 +164,69 @@
   @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(74,222,128,.75)}70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
 
   /* ===== CONTROLES BASE ===== */
-  input,select{
+  input,select,textarea{
     font:inherit;color:var(--txt);
-    border:1px solid var(--line2);border-radius:9px;
-    padding:7px 10px;background:var(--surface2);width:100%;
+    border:1px solid var(--line2);border-radius:10px;
+    padding:8px 10px;background:var(--surface2);width:100%;
     transition:border-color .15s,background .15s,box-shadow .15s;
   }
-  input:focus,select:focus{
+  input::placeholder{color:var(--muted2)}
+  input:focus,select:focus,textarea:focus{
     outline:none;border-color:var(--accent);background:var(--card);
     box-shadow:0 0 0 3px var(--accent-ring);
   }
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:6px;
-    border:1px solid var(--line2);background:var(--card);border-radius:9px;
-    padding:7px 12px;font:inherit;font-weight:600;font-size:12px;
+    border:1px solid var(--line2);background:var(--card);border-radius:10px;
+    padding:8px 13px;font:inherit;font-weight:600;font-size:12px;
     cursor:pointer;color:var(--txt);white-space:nowrap;transition:all .15s;
   }
-  .btn:hover:not(:disabled){border-color:var(--txt);background:var(--surface2)}
+  .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
   .btn:active:not(:disabled){transform:scale(.98)}
   .btn.prim{
-    background:var(--ink);border-color:var(--ink);color:var(--bg);
-    box-shadow:0 2px 8px rgba(0,0,0,.14);font-weight:700;
+    background:var(--accent-grad);border-color:transparent;color:#fff;
+    box-shadow:0 4px 14px rgba(146,98,58,.28);font-weight:700;
   }
-  [data-theme="dark"] .btn.prim{color:#121110}
-  .btn.prim:hover:not(:disabled){background:var(--ink-h);border-color:var(--ink-h);box-shadow:0 4px 14px rgba(0,0,0,.22)}
-  .btn.sm{padding:5.5px 10px;font-size:11px;border-radius:8px;gap:4px}
-  .btn.xs{padding:3.5px 8px;font-size:10.5px;border-radius:7px;gap:4px}
-  .btn.perigo{color:var(--danger);border-color:rgba(220,38,38,.28)}
+  .btn.prim:hover:not(:disabled){color:#fff;background:var(--accent-grad);filter:brightness(1.06);box-shadow:0 6px 18px rgba(146,98,58,.36)}
+  .btn.escuro{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+  [data-theme="dark"] .btn.escuro{color:#121110}
+  .btn.escuro:hover:not(:disabled){background:var(--ink-h);border-color:var(--ink-h);color:var(--bg)}
+  .btn.sm{padding:6px 10px;font-size:11px;border-radius:9px;gap:4px}
+  .btn.xs{padding:4px 8px;font-size:10.5px;border-radius:8px;gap:4px}
+  .btn.perigo{color:var(--danger);border-color:rgba(197,48,48,.28)}
   .btn.perigo:hover:not(:disabled){border-color:var(--danger);color:#fff;background:var(--danger)}
   .btn.perigo-solido{background:var(--danger);border-color:var(--danger);color:#fff}
-  .btn.perigo-solido:hover:not(:disabled){opacity:.9;color:#fff}
-  .btn:disabled{opacity:.38;cursor:default}
+  .btn.perigo-solido:hover:not(:disabled){opacity:.9;color:#fff;background:var(--danger)}
+  .btn:disabled{opacity:.4;cursor:default}
   .btn.larga{width:100%}
+  .btn.ocupado{pointer-events:none;opacity:.75}
+  .btn.ocupado svg{animation:girar 1s linear infinite}
   svg{flex:none}
 
   /* ===== CARDS E LAYOUT ===== */
   .card{
     background:var(--card);border:1px solid var(--line);border-radius:var(--r);
-    padding:14px;margin-bottom:11px;box-shadow:var(--sh);
+    padding:15px;margin-bottom:12px;box-shadow:var(--sh);
   }
-  .card-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-  .card-head h4{margin:0;font-size:13px;font-weight:700;letter-spacing:-.01em;flex:1;min-width:0}
+  .card-head{display:flex;align-items:center;gap:9px;margin-bottom:11px}
+  .card-head h4{margin:0;font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:-.005em;flex:1;min-width:0}
+  .card-head h4 small{display:block;font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:1px}
+  .passo{
+    width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;
+    background:var(--accent-soft);color:var(--accent-2);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;
+    border:1px solid var(--line2);
+  }
   .sec{
     display:flex;align-items:center;gap:6px;
-    font-size:10px;text-transform:uppercase;letter-spacing:.1em;
-    color:var(--muted2);margin:14px 2px 7px;font-weight:700;
+    font-size:10px;text-transform:uppercase;letter-spacing:.14em;
+    color:var(--muted2);margin:18px 2px 8px;font-weight:700;
   }
+  .sec:after{content:'';flex:1;height:1px;background:var(--line);margin-left:4px}
   .sec .cont{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
-  .sub{font-size:11px;color:var(--muted);line-height:1.4}
-  .linha{display:flex;gap:7px;align-items:center;margin-top:8px}
-  .campo{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+  .sub{font-size:11px;color:var(--muted);line-height:1.45}
+  .linha{display:flex;gap:8px;align-items:center;margin-top:9px}
+  .campo{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+  .campo > .sub:first-child{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted2)}
   label.chk{display:flex;align-items:flex-start;gap:8px;padding:5px 2px;cursor:pointer}
   label.chk input{width:auto;margin-top:2px;accent-color:var(--accent)}
   label.chk small{display:block;color:var(--muted);font-size:11px;font-weight:400}
@@ -508,7 +528,7 @@
   .folha-svg{width:100%;background:#fff;border-radius:3px;touch-action:none;display:block;box-shadow:0 10px 28px rgba(0,0,0,.16),0 2px 6px rgba(0,0,0,.06)}
 
   /* ===== TILES DE DISCIPLINA (CADERNO) E TAGS (AJUSTES) ===== */
-  .disc-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .disc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .disc-tile{
     display:flex;align-items:center;gap:9px;padding:9px 10px;
     border:1px solid var(--line);border-radius:11px;background:var(--surface2);
@@ -594,7 +614,7 @@
   }
 
   .toast{
-    position:fixed;left:50%;bottom:14px;transform:translate(-50%,16px);
+    position:fixed;left:50%;bottom:118px;transform:translate(-50%,16px);
     background:#1C1B19;color:#FAF9F6;font-size:11.5px;font-weight:600;
     padding:7px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.28);
     opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;white-space:nowrap;
@@ -605,6 +625,91 @@
   border-radius:10px;background:#FFF4E5;border:1px solid #F2C98A;color:#7A4A12;font-size:11.5px}
 .aviso-velha span{display:flex;align-items:center;gap:6px;line-height:1.35}
 .aviso-velha .btn{flex-shrink:0}
+  /* ===== REPAGINADA: AJUSTES FINOS ===== */
+  .hero-vazio{border-radius:20px;padding:30px 20px;background:var(--card) radial-gradient(120% 90% at 50% 0%,var(--accent-soft),transparent 70%)}
+  .hero-vazio .h-ico{background:var(--accent-grad);color:#fff;border-radius:16px;box-shadow:0 8px 22px rgba(146,98,58,.3)}
+  [data-theme="dark"] .hero-vazio .h-ico{color:#fff}
+  .hero-vazio h3{font-family:var(--display);font-weight:600;font-size:17px}
+  .mv-strip{border-radius:var(--r);padding:12px 13px}
+  .mv-pill{border-radius:10px}
+  .tile{border-radius:12px}
+  .disc-tile{border-radius:13px}
+  .disc-tile.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .disc-tile.on .disc-ico{background:var(--accent-grad);color:#fff}
+  [data-theme="dark"] .disc-tile.on .disc-ico{color:#fff}
+  .chave input:checked + .trilho2{background:var(--accent)}
+  .stat-box b{font-family:var(--display);font-weight:600;font-size:18px}
+  .vazio{border-radius:var(--r);padding:26px 18px}
+  .prancheta{background:var(--track)}
+  .opt-chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2)}
+
+  /* ===== BARRA DE AÇÕES FIXA (DOCK) ===== */
+  #dock{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:var(--dock-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(28,27,25,.06);
+    padding:10px 16px 12px;display:none;
+  }
+  #dock.on{display:block}
+  .dock-in{max-width:740px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+  .dock-linha{display:flex;gap:7px;align-items:center}
+  .dock-linha .btn{flex:1;min-width:0;padding:9px 10px}
+  .dock-linha .btn span.tx{overflow:hidden;text-overflow:ellipsis}
+  .dock-status{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);min-height:20px}
+  .dock-status .chave b{font-size:11.5px;color:var(--txt)}
+  .auto-msg{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
+  .auto-msg .ponto{width:7px;height:7px;border-radius:50%;background:var(--muted2);flex:none}
+  .auto-msg.ok .ponto{background:var(--ok)}
+  .auto-msg.ok{color:var(--ok)}
+  .auto-msg.trab .ponto{background:var(--accent);animation:pulsoB 1.2s infinite}
+  .auto-msg.trab{color:var(--accent-2)}
+  .auto-msg.alerta .ponto{background:var(--warn)}
+  .auto-msg.alerta{color:var(--warn)}
+  @keyframes pulsoB{0%{box-shadow:0 0 0 0 rgba(146,98,58,.6)}70%{box-shadow:0 0 0 6px rgba(146,98,58,0)}100%{box-shadow:0 0 0 0 rgba(146,98,58,0)}}
+  .mv-badge.alerta{background:var(--warn-soft);color:var(--warn);border-color:rgba(183,121,31,.28)}
+
+  /* ===== CADERNO: CAPA E RENDERS ===== */
+  .grade2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .grade2 .inteira{grid-column:1 / -1}
+  .card.desligado .corpo-opc{opacity:.45;pointer-events:none}
+  .card-head .chave{margin-left:auto}
+  .rend-lista{display:flex;flex-direction:column;gap:7px}
+  .rend{
+    display:flex;align-items:center;gap:10px;padding:7px;border-radius:13px;
+    border:1px solid var(--line);background:var(--surface2);transition:border-color .15s;
+  }
+  .rend:hover{border-color:var(--line2)}
+  .rend.falta{border-color:rgba(197,48,48,.35);background:var(--danger-soft)}
+  .rend-img{
+    width:74px;height:50px;border-radius:9px;flex:none;overflow:hidden;position:relative;
+    background:repeating-linear-gradient(45deg,var(--track) 0 6px,var(--surface2) 6px 12px);border:1px solid var(--line);
+    display:grid;place-items:center;color:var(--muted2);
+  }
+  .rend-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .rend-num{position:absolute;left:4px;top:4px;z-index:1;background:rgba(28,27,25,.72);color:#fff;font-size:9px;font-weight:800;border-radius:6px;padding:1px 5px}
+  .rend-corpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .rend-corpo input{padding:6px 8px;font-weight:600;background:var(--card)}
+  .rend-corpo small{font-size:10px;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rend.falta small{color:var(--danger)}
+  .rend-acoes{display:flex;flex-direction:column;gap:3px;flex:none}
+  .rend-acoes .marc-btn{padding:2.5px 6px;justify-content:center}
+  .rend-add{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+  .rend-vazio{
+    display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:16px 12px;
+    border:1.5px dashed var(--line2);border-radius:13px;color:var(--muted);font-size:11px;background:var(--surface2);
+  }
+  .rend-vazio b{color:var(--txt);font-size:12px}
+  .rend-vazio svg{color:var(--accent)}
+  .capa-sel{display:flex;gap:5px;flex-wrap:wrap}
+  .capa-sel button{
+    border:1px solid var(--line2);background:var(--surface2);color:var(--muted);border-radius:9px;
+    padding:5px 10px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:all .14s;
+  }
+  .capa-sel button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2);font-weight:700}
+  .folha-tag{
+    font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:999px;
+    background:var(--accent-soft);color:var(--accent-2);border:1px solid var(--line2);
+  }
 </style>
 </head>
 <body>
@@ -637,6 +742,7 @@
 </div>
 
 <main id="conteudo"></main>
+<div id="dock"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -691,7 +797,13 @@ const I = {
   tanque:'<path d="M3 8h18v4a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z"/><path d="M8 18v3M16 18v3M12 8V4h3"/>',
   registro:'<circle cx="12" cy="12" r="4"/><path d="M12 8V4M9 4h6M2 12h6M16 12h6"/>',
   chama:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.5 3 2.5 3 0-3-1-5 0-8z"/>',
-  ponto:'<circle cx="12" cy="12" r="6"/>'
+  ponto:'<circle cx="12" cy="12" r="6"/>',
+  camadas:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  imagem:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5L5 20"/>',
+  pasta:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  capa:'<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 8h6M9 11h4"/><path d="M5 15h14"/>',
+  cima:'<path d="M6 15l6-6 6 6"/>',
+  baixo:'<path d="M6 9l6 6 6-6"/>'
 };
 const ico = (n,s=14,w=2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n] || I.ponto}</svg>`;
 
@@ -729,6 +841,8 @@ const S = {
   modoMarcar:'pincel',
   pincelAtivo:null,
   ger:{cenas:true, cotas:true, simbologia:true, legendas:true, so_marcadas:true},
+  auto:true, autoInfo:{estado:'ok', desatualizados:[], repetidos:[]},
+  gerando:null, // 'movel' | 'tudo' | 'layout' enquanto o SketchUp trabalha
   previa:null,
   vistaSel:null
 };
@@ -842,6 +956,8 @@ function verificarAtualizacao(){
 
 function receberEstado(d){
   Object.assign(S, d);
+  S.ger = Object.assign({cenas:true, cotas:true, simbologia:true, legendas:true, so_marcadas:true}, d.ger || {});
+  S.gerando = null;
   receberVersao(d);
   atualizarTopo();
   renderAbas();
@@ -923,6 +1039,7 @@ function render(){
   else if (S.aba === 'marcenaria'){ c.innerHTML = telaMarcenaria(); autoMateriais(); }
   else if (S.aba === 'caderno') c.innerHTML = telaCaderno();
   else c.innerHTML = telaPontos(S.aba);
+  renderDock();
   enviarPreviaFrente();
   const b = document.getElementById('busca');
   if (b){ b.value = S.busca; b.oninput = () => { S.busca = b.value; filtrar(); }; filtrar(); }
@@ -989,7 +1106,101 @@ function autoMateriais(){
 // Ao gerar, grava o que foi digitado nos materiais sem precisar clicar em "Salvar materiais"
 function gerarExecutivo(){
   if (S.mats && document.querySelector('input[data-mat]')) salvarMateriais(true);
-  sketchup.gerar(JSON.stringify(S.ger));
+  trabalhar('movel', () => sketchup.gerar(JSON.stringify(Object.assign({}, S.ger, {cenas: true}))));
+}
+
+// ================= AÇÕES PESADAS, AUTO-ATUALIZAÇÃO E DOCK =================
+// Mostra "Gerando…" antes de chamar o SketchUp (que trava o painel enquanto trabalha)
+function trabalhar(tipo, fn){
+  S.gerando = tipo;
+  renderDock();
+  // a resposta do SketchUp (receberEstado / receberPrevia / receberGerarTudo) desliga o "Gerando…"
+  clearTimeout(S.tmGerando);
+  S.tmGerando = setTimeout(() => { if (S.gerando === tipo){ S.gerando = null; renderDock(); } }, 180000);
+  setTimeout(fn, 40);
+}
+function gerarTudo(){
+  const opts = S.aba === 'caderno' && document.getElementById('prAmb') ? lerCaderno() : '';
+  trabalhar('tudo', () => sketchup.gerarTudo(opts));
+}
+function gerarLayout(){ trabalhar('layout', () => sketchup.gerarPrancha(lerCaderno())); }
+function pedirPrevia(){ trabalhar('previa', () => sketchup.previa(lerCaderno())); }
+function receberGerarTudo(r){
+  S.gerando = null;
+  if (r && r.ok){
+    const n = (r.moveis || []).length;
+    toast(`Pronto: ${n} móve${n === 1 ? 'l' : 'is'} · ${r.cenas} cenas (${r.segundos}s)`);
+    if (S.previa) S.previaVelha = true;
+  }
+  render();
+}
+function alternarAuto(v){
+  S.auto = !!v;
+  sketchup.autoCenas(String(!!v));
+  renderDock();
+}
+function mudarOpcaoGer(k, v){
+  S.ger[k] = !!v;
+  sketchup.salvarOpcoesGer(JSON.stringify(S.ger));
+  render();
+}
+function receberAuto(d){
+  const ant = S.autoInfo || {};
+  S.autoInfo = Object.assign({desatualizados:[], repetidos:[]}, d || {});
+  if (d && typeof d.ligado === 'boolean') S.auto = d.ligado;
+  if (d && d.feitos && d.feitos.length){
+    toast(`Cenas atualizadas: ${d.feitos.join(', ')}`);
+    if (S.previa) S.previaVelha = true;
+  }
+  const mudouLista = JSON.stringify(ant.desatualizados || []) !== JSON.stringify(S.autoInfo.desatualizados || []);
+  if (mudouLista && S.aba === 'marcenaria') render(); else renderDock();
+}
+function statusAuto(){
+  const a = S.autoInfo || {}, n = (a.desatualizados || []).length, rep = (a.repetidos || []);
+  if (S.gerando === 'tudo') return ['trab', 'Gerando todas as cenas e cortes…'];
+  if (S.gerando === 'movel') return ['trab', 'Gerando o executivo…'];
+  if (S.gerando === 'layout') return ['trab', 'Montando o caderno no LayOut…'];
+  if (S.gerando === 'previa') return ['trab', 'Capturando a prévia…'];
+  if (a.estado === 'atualizando') return ['trab', `Atualizando ${(a.nomes || []).join(', ')}…`];
+  if (rep.length) return ['alerta', `Nomes repetidos: ${rep.join(', ')}`];
+  if (!S.auto) return n ? ['alerta', `${n} móve${n === 1 ? 'l' : 'is'} desatualizado${n === 1 ? '' : 's'}`] : ['', 'Atualização manual'];
+  if (a.estado === 'esperando') return ['trab', 'Atualiza quando você terminar a edição'];
+  return ['ok', 'Cenas em dia'];
+}
+function renderDock(){
+  const d = document.getElementById('dock');
+  if (!d) return;
+  const s = S.selecao || {}, mv = s.movel, moveis = s.moveis || [];
+  const g = S.gerando, gir = t => g === t ? 'ocupado' : '';
+  const [cls, msg] = statusAuto();
+  const status = `
+    <div class="dock-status">
+      <label class="chave" title="Refaz sozinho as cenas, cotas e cortes do móvel que você alterar">
+        <input type="checkbox" ${S.auto ? 'checked' : ''} onchange="alternarAuto(this.checked)">
+        <span class="trilho2"></span><b>Atualizar sozinho</b>
+      </label>
+      <span class="auto-msg ${cls}"><span class="ponto"></span>${esc(msg)}</span>
+    </div>`;
+  let html = '';
+  if (S.aba === 'marcenaria' && (moveis.length || s.pode_definir)){
+    html = `${status}
+      <div class="dock-linha">
+        <button class="btn ${gir('movel')}" ${mv && !g ? '' : 'disabled'} onclick="gerarExecutivo()" title="Gera cenas, cotas, cortes e legendas só do móvel selecionado">
+          ${ico(g === 'movel' ? 'refresh' : 'check', 13)}<span class="tx">${mv ? 'Gerar ' + esc(mv.nome) : 'Gerar este móvel'}</span></button>
+        <button class="btn prim ${gir('tudo')}" ${moveis.length && !g ? '' : 'disabled'} onclick="gerarTudo()" title="Cenas e cortes de todos os móveis, planta geral e plantas de pontos">
+          ${ico(g === 'tudo' ? 'refresh' : 'camadas', 13)}<span class="tx">Gerar tudo${moveis.length ? ` (${moveis.length})` : ''}</span></button>
+      </div>`;
+  } else if (S.aba === 'caderno' && S.layout !== false){
+    html = `${status}
+      <div class="dock-linha">
+        <button class="btn ${gir('tudo')}" ${g ? 'disabled' : ''} onclick="gerarTudo()" title="Cria todas as cenas e cortes no SketchUp, sem abrir o LayOut">
+          ${ico(g === 'tudo' ? 'refresh' : 'camadas', 13)}<span class="tx">Cenas e cortes</span></button>
+        <button class="btn ${gir('previa')}" style="flex:none;width:42px;padding:9px 0" title="Prévia das folhas" ${g ? 'disabled' : ''} onclick="pedirPrevia()">${ico(g === 'previa' ? 'refresh' : 'search', 14)}</button>
+        <button class="btn prim ${gir('layout')}" ${g ? 'disabled' : ''} onclick="gerarLayout()">${ico(g === 'layout' ? 'refresh' : 'download', 13)}<span class="tx">Gerar no LayOut</span></button>
+      </div>`;
+  }
+  d.innerHTML = html ? `<div class="dock-in">${html}</div>` : '';
+  d.classList.toggle('on', !!html);
 }
 
 function setModoMarcar(modo){
@@ -1205,7 +1416,9 @@ function telaMarcenaria(){
         <button type="button" class="mv-badge btn-badge" onclick="S.editMovel=!S.editMovel;render()" title="Ajustar posição e direção dos cortes AA e BB">
           ${temB ? `AA ${pctA}% · BB ${pctB}%` : `Corte AA · ${pctA}%`}
         </button>
-        <span class="mv-badge ${mv.cenas ? 'ok' : ''}">${mv.cenas ? `${mv.cenas} cenas` : 'Sem cenas'}</span>
+        ${((S.autoInfo || {}).desatualizados || []).includes(mv.pid)
+          ? `<span class="mv-badge alerta" title="O móvel mudou depois da última geração">Desatualizado</span>`
+          : `<span class="mv-badge ${mv.cenas ? 'ok' : ''}">${mv.cenas ? `${mv.cenas} cenas` : 'Sem cenas'}</span>`}
         <span style="margin-left:auto;display:flex;gap:4px">
           <button class="btn xs" onclick="S.editMovel=!S.editMovel;render()">${ico('edit', 11)}${S.editMovel ? 'Fechar' : 'Editar'}</button>
           ${(mv.gerados || mv.cenas > 0) ? `<button class="btn xs perigo" title="Limpar cenas e cotas" onclick="limparMovel(${mv.pid}, false)">${ico('broom', 11)}</button>` : ''}
@@ -1229,7 +1442,7 @@ function telaMarcenaria(){
       <div class="moveis-bar">
         ${moveis.map(m => `
           <button class="mv-pill ${mv && mv.pid === m.pid ? 'on' : ''}" onclick="sketchup.localizarMovel(${m.pid})">
-            ${m.cenas ? '<span class="dot-ok"></span>' : ''}${esc(m.nome)}
+            ${((S.autoInfo || {}).desatualizados || []).includes(m.pid) ? '<span class="dot-ok" style="background:var(--warn)"></span>' : (m.cenas ? '<span class="dot-ok"></span>' : '')}${esc(m.nome)}
           </button>`).join('')}
         <button class="mv-pill add" onclick="sketchup.definirFrente3d('')">${ico('plus', 11)}Novo</button>
       </div>
@@ -1341,7 +1554,7 @@ function telaMarcenaria(){
         + `<button class="btn sm" style="margin-top:8px" onclick="salvarMateriais()">${ico('save', 12)}Salvar materiais</button>`
       : '<div class="sub" style="margin-top:6px">Nenhum material encontrado nas peças do móvel.</div>';
   }
-  const optChip = (k, t) => `<label class="opt-chip ${S.ger[k] ? 'on' : ''}"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="S.ger.${k}=this.checked;render()">${S.ger[k] ? ico('check', 11, 2.5) : ''}${t}</label>`;
+  const optChip = (k, t) => `<label class="opt-chip ${S.ger[k] ? 'on' : ''}"><input type="checkbox" ${S.ger[k] ? 'checked' : ''} onchange="mudarOpcaoGer('${k}', this.checked)">${S.ger[k] ? ico('check', 11, 2.5) : ''}${t}</label>`;
 
   return `
     ${cardMovel}
@@ -1386,20 +1599,17 @@ function telaMarcenaria(){
 
     <div class="card">
       <div class="card-head">
-        <h4>Gerar Executivo</h4>
+        <h4>Materiais e opções<small>Legenda do executivo e o que cada geração cria</small></h4>
         <button class="btn xs" ${mv ? '' : 'disabled'} onclick="sketchup.lerMateriais(JSON.stringify({so_marcadas: S.ger.so_marcadas}))">${ico('refresh', 11)}Materiais</button>
       </div>
-      ${matsHtml ? `<div style="margin-bottom:10px">${matsHtml}</div>` : ''}
-      <div class="opt-chips">
-        ${optChip('cenas', 'Cenas')}
+      ${matsHtml ? `<div style="margin-bottom:10px">${matsHtml}</div>` : (mv ? '' : '<div class="sub" style="margin-bottom:9px">Selecione um móvel para ver os materiais.</div>')}
+      <div class="opt-chips" style="margin-bottom:2px">
         ${optChip('cotas', 'Cotas')}
         ${optChip('simbologia', 'Simbologia')}
         ${optChip('legendas', 'Legendas')}
-        ${optChip('so_marcadas', 'Só marcadas')}
+        ${optChip('so_marcadas', 'Legenda só das marcadas')}
       </div>
-      <button class="btn prim larga" ${mv ? '' : 'disabled'} onclick="gerarExecutivo()">
-        ${ico('check', 14)}Gerar Executivo${mv ? ` · ${esc(mv.nome)}` : ''}
-      </button>
+      <div class="dica-box">${ico('info', 13)}<span>Com <b>Atualizar sozinho</b> ligado (barra de baixo), o móvel que você mexer tem as cenas, cotas e cortes refeitos sozinho. <b>Gerar tudo</b> refaz todos de uma vez.</span></div>
     </div>`;
 }
 
@@ -1743,7 +1953,7 @@ function excluir(pid){
 }
 
 // ================= CADERNO (LAYOUT) =================
-const LAYOUT_VER = 4;
+const LAYOUT_VER = 5;
 function layoutCustom(){
   S.prancha = S.prancha || {};
   if (!S.prancha.layout_custom || typeof S.prancha.layout_custom !== 'object' || S.prancha.layout_custom._v !== LAYOUT_VER){
@@ -1756,17 +1966,73 @@ function limparCustomAoMudar(){ S.prancha = S.prancha || {}; S.prancha.layout_cu
 
 function lerCaderno(){
   const g = id => document.getElementById(id);
-  S.prancha = {
-    ambiente: g('prAmb').value, folha: g('prFolha').value, escala: g('prEscala').value,
-    cliente: g('prCliente').value, 
-    marcenaria: g('prMarc').checked, eletrica: g('prElet').checked, hidraulica: g('prHid').checked,
-    vistas_paredes: g('prVistas').checked, inverter_cortes: g('prInv').checked,
+  const val = (id, padrao) => g(id) ? g(id).value : padrao;
+  const chk = (id, padrao) => g(id) ? g(id).checked : padrao;
+  const c = S.prancha || {};
+  S.prancha = Object.assign({}, c, {
+    ambiente: val('prAmb', c.ambiente || ''), folha: val('prFolha', c.folha || 'A3'), escala: val('prEscala', c.escala || 'auto'),
+    cliente: val('prCliente', c.cliente || ''),
+    marcenaria: chk('prMarc', c.marcenaria !== false), eletrica: chk('prElet', c.eletrica !== false), hidraulica: chk('prHid', c.hidraulica !== false),
+    vistas_paredes: chk('prVistas', !!c.vistas_paredes), inverter_cortes: chk('prInv', !!c.inverter_cortes),
+    capa: c.capa !== false,
+    capa_titulo: val('prCapaTit', c.capa_titulo || ''), capa_local: val('prCapaLocal', c.capa_local || ''), capa_data: val('prCapaData', c.capa_data || ''),
+    capa_imagem: c.capa_imagem || 'auto',
+    renders: (c.renders || []).map(r => ({arquivo: r.arquivo, titulo: r.titulo || ''})),
     alvo: alvoCad(),
     layout_custom: layoutCustom()
-  };
+  });
+  delete S.prancha.responsavel;
   return JSON.stringify(S.prancha);
 }
-function receberPrevia(p){ S.previa = p; S.previaVelha = false; if (S.aba === 'caderno') render(); }
+// grava os campos do caderno sem gerar (capa, renders…); espera parar de digitar
+let tmCaderno = null;
+function salvarCaderno(semEspera){
+  clearTimeout(tmCaderno);
+  const ir = () => sketchup.salvarCaderno(lerCaderno());
+  if (semEspera) ir(); else tmCaderno = setTimeout(ir, 450);
+}
+
+// ---------- renders: uma folha por imagem ----------
+function urlArquivo(caminho){
+  const c = String(caminho || '').replace(/\\/g, '/');
+  const pref = c.startsWith('/') ? 'file://' : 'file:///';
+  return pref + encodeURI(c).replace(/#/g, '%23').replace(/\?/g, '%3F');
+}
+function receberRenders(lista){
+  S.prancha = S.prancha || {};
+  S.prancha.renders = lista || [];
+  S.rendFalta = {};
+  if (S.previa) S.previaVelha = true;
+  if (S.aba === 'caderno') render();
+}
+function adicionarRenders(modo){ lerCaderno(); sketchup.salvarCaderno(JSON.stringify(S.prancha)); sketchup.adicionarRenders(modo); }
+function moverRender(i, d){
+  const l = (S.prancha || {}).renders || [], j = i + d;
+  if (j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]];
+  if (S.prancha.capa_imagem === `render:${i + 1}`) S.prancha.capa_imagem = `render:${j + 1}`;
+  else if (S.prancha.capa_imagem === `render:${j + 1}`) S.prancha.capa_imagem = `render:${i + 1}`;
+  if (S.previa) S.previaVelha = true;
+  salvarCaderno(true); render();
+}
+function removerRender(i){
+  const l = (S.prancha || {}).renders || [];
+  l.splice(i, 1);
+  const ci = S.prancha.capa_imagem || 'auto';
+  if (ci.startsWith('render:')){
+    const n = parseInt(ci.split(':')[1], 10);
+    if (n === i + 1) S.prancha.capa_imagem = 'auto';
+    else if (n > i + 1) S.prancha.capa_imagem = `render:${n - 1}`;
+  }
+  if (S.previa) S.previaVelha = true;
+  salvarCaderno(true); render();
+}
+function tituloRender(i, v){ const l = (S.prancha || {}).renders || []; if (l[i]){ l[i].titulo = v; salvarCaderno(); } }
+function imgFalhou(el, i){ S.rendFalta = S.rendFalta || {}; S.rendFalta[i] = true; el.remove(); }
+function escolherImagemCapa(v){ lerCaderno(); S.prancha.capa_imagem = v; if (S.previa) S.previaVelha = true; salvarCaderno(true); render(); }
+function alternarCapa(v){ lerCaderno(); S.prancha.capa = !!v; S.previa = null; salvarCaderno(true); render(); }
+
+function receberPrevia(p){ S.previa = p; S.previaVelha = false; S.gerando = null; if (S.aba === 'caderno') render(); else renderDock(); }
 // o modelo mudou depois da última prévia (gaveta nova, corte movido, etc.)
 function previaDesatualizada(){ if (!S.previa) return; S.previaVelha = true; if (S.aba === 'caderno') render(); }
 const alvoCad = () => S.alvoCad || (S.prancha && S.prancha.alvo) || 'todos';
@@ -1936,7 +2202,7 @@ function miniatura(f, i, p){
   return `
     <div class="card">
       <div class="prev-topo">
-        <h4>Folha ${String(i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4>
+        <h4>Folha ${String((p.extras || 0) + i + 1).padStart(2, '0')} · ${esc(f.titulo)}</h4>
         <span class="sub">${esc(f.escala_txt || '')}</span>
         <button class="btn xs" onclick="autoOrganizarFolha(${i})">Auto</button>
         ${temCustom ? `<button class="btn xs" onclick="restaurarFolha(${i})">Reset</button>` : ''}
@@ -1954,7 +2220,7 @@ function miniatura(f, i, p){
         <text x="${m + 4}" y="${fh - m - rod + 9.5}" font-size="6.2" font-weight="700" fill="#754E2E">MAVIC</text>
         <rect x="${fw - m - 32}" y="${fh - m - rod}" width="32" height="${rod}" fill="#92623A"/>
         <text x="${fw - m - 16}" y="${fh - m - rod + 6}" font-size="4" font-weight="700" text-anchor="middle" fill="#fff">PRANCHA</text>
-        <text x="${fw - m - 16}" y="${fh - m - rod + 12.5}" font-size="6.8" font-weight="700" text-anchor="middle" fill="#fff">${String(i + 1).padStart(2, '0')}/${String(p.folhas.length).padStart(2, '0')}</text>
+        <text x="${fw - m - 16}" y="${fh - m - rod + 12.5}" font-size="6.8" font-weight="700" text-anchor="middle" fill="#fff">${String((p.extras || 0) + i + 1).padStart(2, '0')}/${String(p.total || p.folhas.length).padStart(2, '0')}</text>
         ${f.legenda_cat ? `<rect x="${fw - m - 66}" y="${m + cab + 4}" width="64" height="${fh - 2*m - cab - rod - 8}" fill="#FAF9F6" stroke="#D4C8BA" stroke-width=".5"/><rect x="${fw - m - 66}" y="${m + cab + 4}" width="64" height="7.5" fill="#F3EFE9"/><rect x="${fw - m - 66}" y="${m + cab + 4}" width="2" height="7.5" fill="#92623A"/><text x="${fw - m - 61.5}" y="${m + cab + 9.2}" font-size="4.6" font-weight="700" fill="#1C1B19">LEGENDA · ${f.legenda_cat === 'eletrica' ? 'ELÉTRICA' : 'HIDRÁULICA'}</text>` : ''}
         ${seps}${secoes}${caixas}
       </svg>
@@ -1969,26 +2235,150 @@ function toggleDisc(id, el){
   el.classList.toggle('on', cb.checked);
 }
 
+// prévia da capa: coluna com título/sumário à esquerda e a imagem à direita (igual ao LayOut)
+function miniaturaCapa(p){
+  const c = p.capa || {}, fw = p.fw, fh = p.fh, m = p.margem, k = fw / 420, col = fw * 0.36, lx = m + 8 * k;
+  const img = c.imagem || {}, ix = col, iy = m, iw = fw - m - col, ih = fh - 2 * m;
+  let imagem = `<text x="${ix + iw / 2}" y="${iy + ih / 2}" font-size="${9 * k}" text-anchor="middle" fill="#92623A" font-weight="700">MAVIC</text>`;
+  if (img.arquivo) imagem = `<image href="${urlArquivo(img.arquivo)}" x="${ix}" y="${iy}" width="${iw}" height="${ih}" preserveAspectRatio="xMidYMid slice"/>`;
+  else if (img.cena && (p.thumbs || {})[img.cena]) imagem = `<image href="${p.thumbs[img.cena]}" x="${ix + 6 * k}" y="${iy + 6 * k}" width="${iw - 12 * k}" height="${ih - 12 * k}" preserveAspectRatio="xMidYMid meet"/>`;
+  else if (img.cena) imagem = `<text x="${ix + iw / 2}" y="${iy + ih / 2}" font-size="${7 * k}" text-anchor="middle" fill="#754E2E" font-weight="600">Perspectiva 3D · ${esc(img.cena)}</text>`;
+  const linhas = [['CLIENTE', c.cliente], ['LOCAL', c.local], ['DATA', c.data]].filter(([, v]) => v);
+  let y = fh * 0.27 + 37 * k + ((c.disciplinas || []).length ? 7 * k : 0) + 6 * k;
+  const campos = linhas.map(([r, v]) => { const t = `<text x="${lx}" y="${y + 2}" font-size="${3.6 * k}" font-weight="700" fill="#92623A">${r}</text><text x="${lx}" y="${y + 8 * k}" font-size="${6.2 * k}" font-weight="700" fill="#1C1B19">${esc(String(v).toUpperCase()).slice(0, 34)}</text>`; y += 12.5 * k; return t; }).join('');
+  const sum = c.sumario || [], ys = Math.max(y + 4 * k, fh * 0.58), por = Math.max(1, Math.floor((fh - m - 12 * k - ys - 6.5 * k) / (3.9 * k)));
+  const cols = sum.length > por ? 2 : 1, porCol = Math.ceil(sum.length / cols), passo = Math.min(3.9 * k, (fh - m - 12 * k - ys - 6.5 * k) / porCol);
+  const sumTxt = sum.map(([n, t], i) => { const cx = lx + Math.floor(i / porCol) * ((col - lx - 10 * k) / cols), cy = ys + 6.5 * k + (i % porCol) * passo + 2.6;
+    return `<text x="${cx}" y="${cy}" font-size="${(cols === 2 ? 3.4 : 3.9) * k}" fill="#1C1B19"><tspan font-weight="700" fill="#754E2E">${n}</tspan>  ${esc(t).slice(0, cols === 2 ? 24 : 44)}</text>`; }).join('');
+  return `
+    <div class="card">
+      <div class="prev-topo"><h4>Folha 01 · Capa</h4><span class="folha-tag">CAPA</span></div>
+      <div class="prancheta"><svg class="folha-svg" viewBox="0 0 ${fw} ${fh}">
+        <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#F3EFE9"/>${imagem}
+        <rect x="${col - 1.6 * k}" y="${iy}" width="${1.6 * k}" height="${ih}" fill="#92623A"/>
+        <rect x="${fw - m - 34 * k}" y="${fh - m - 14 * k}" width="${34 * k}" height="${14 * k}" fill="#92623A"/>
+        <text x="${fw - m - 17 * k}" y="${fh - m - 5 * k}" font-size="${6 * k}" font-weight="700" text-anchor="middle" fill="#fff">01/${String(p.total || 1).padStart(2, '0')}</text>
+        <text x="${lx}" y="${m + 14 * k}" font-size="${11 * k}" font-weight="800" letter-spacing="2" fill="#754E2E">MAVIC</text>
+        <text x="${lx}" y="${fh * 0.27 + 2}" font-size="${5.2 * k}" font-weight="700" fill="#92623A" letter-spacing=".6">CADERNO EXECUTIVO</text>
+        <text x="${lx}" y="${fh * 0.27 + 16 * k}" font-size="${(String(c.titulo || '').length > 22 ? 11 : 14) * k}" font-weight="800" fill="#1C1B19">${esc(String(c.titulo || '').toUpperCase()).slice(0, 30)}</text>
+        ${(c.disciplinas || []).length ? `<text x="${lx}" y="${fh * 0.27 + 37 * k + 2}" font-size="${4.6 * k}" font-weight="700" fill="#6B655D">${esc(c.disciplinas.join('  ·  '))}</text>` : ''}
+        <rect x="${lx}" y="${fh * 0.27 + 37 * k + ((c.disciplinas || []).length ? 7 * k : 0)}" width="${22 * k}" height="0.9" fill="#92623A"/>
+        ${campos}
+        ${sum.length ? `<text x="${lx}" y="${ys + 2.4}" font-size="${4.3 * k}" font-weight="700" fill="#92623A">SUMÁRIO</text><line x1="${lx}" x2="${col - 10 * k}" y1="${ys + 4.4 * k}" y2="${ys + 4.4 * k}" stroke="#D4C8BA" stroke-width=".4"/>${sumTxt}` : ''}
+      </svg></div>
+    </div>`;
+}
+// prévia de uma folha de render (a imagem cabe inteira, sem distorcer)
+function miniaturaRender(p, r, i){
+  const fw = p.fw, fh = p.fh, m = p.margem, cab = p.cabecalho || 16, rod = p.rodape || 16;
+  const x = m + 4, y = m + cab + 3, w = fw - 2 * m - 8, h = fh - 2 * m - cab - rod - 17;
+  const asp = r.asp || 1.5, box = w / h, iw = asp > box ? w : h * asp, ih = asp > box ? w / asp : h, ix = x + (w - iw) / 2, iy = y + (h - ih) / 2;
+  const num = (p.capa ? 2 : 1) + i;
+  return `
+    <div class="card">
+      <div class="prev-topo"><h4>Folha ${String(num).padStart(2, '0')} · Imagem ${String(i + 1).padStart(2, '0')}</h4><span class="sub">${esc(r.titulo)}</span><span class="folha-tag">RENDER</span></div>
+      <div class="prancheta"><svg class="folha-svg" viewBox="0 0 ${fw} ${fh}">
+        <rect x="${m}" y="${m}" width="${fw - 2 * m}" height="${fh - 2 * m}" fill="#fff" stroke="#1C1B19" stroke-width="1"/>
+        <text x="${m + 4}" y="${m + 8}" font-size="4.4" font-weight="700" fill="#1C1B19">IMAGEM MERAMENTE ILUSTRATIVA  ·  CORES E TEXTURAS PODEM VARIAR</text>
+        <rect x="${fw - m - 118}" y="${m}" width="118" height="${cab - 2}" fill="#F3EFE9"/><rect x="${fw - m - 118}" y="${m}" width="2.2" height="${cab - 2}" fill="#92623A"/>
+        <text x="${fw - m - 58}" y="${m + 9}" font-size="7" font-weight="700" text-anchor="middle" fill="#1C1B19">${esc(String(p.ambiente || '').toUpperCase())}</text>
+        <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="#F3EFE9"/>
+        <image href="${urlArquivo(r.arquivo)}" x="${ix}" y="${iy}" width="${iw}" height="${ih}" preserveAspectRatio="xMidYMid meet"/>
+        <text x="${ix}" y="${iy + ih + 6.5}" font-size="6" font-weight="700" fill="#1C1B19">IMAGEM ${String(i + 1).padStart(2, '0')}  ·  ${esc(String(r.titulo || '').toUpperCase())}</text>
+        <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="${rod}" fill="#FAF9F6" stroke="#1C1B19" stroke-width="0.5"/>
+        <rect x="${m}" y="${fh - m - rod}" width="${fw - 2 * m}" height="1.4" fill="#92623A"/>
+        <text x="${m + 4}" y="${fh - m - rod + 9.5}" font-size="6.2" font-weight="700" fill="#754E2E">MAVIC</text>
+        <rect x="${fw - m - 32}" y="${fh - m - rod}" width="32" height="${rod}" fill="#92623A"/>
+        <text x="${fw - m - 16}" y="${fh - m - rod + 12.5}" font-size="6.8" font-weight="700" text-anchor="middle" fill="#fff">${String(num).padStart(2, '0')}/${String(p.total || 1).padStart(2, '0')}</text>
+      </svg></div>
+    </div>`;
+}
+
 function telaCaderno(){
   if (S.layout === false) return `<div class="vazio">${ico('folhas', 28, 1.4)}<b>LayOut indisponível</b>O caderno precisa do SketchUp Pro 2018+.</div>`;
   const c = S.prancha || {};
   const op = (lista, sel) => lista.map(([v,t]) => `<option value="${v}" ${String(v) === String(sel) ? 'selected' : ''}>${t}</option>`).join('');
   const disc = (id, v, t, d, icone, subId) => `
     <label class="disc-tile ${v ? 'on' : ''}">
-      <input type="checkbox" id="${id}" ${v ? 'checked' : ''} onchange="toggleDisc('${id}', this.parentElement)">
+      <input type="checkbox" id="${id}" ${v ? 'checked' : ''} onchange="toggleDisc('${id}', this.parentElement);S.previa=null;salvarCaderno()">
       <span class="disc-ico">${ico(icone, 15, 1.9)}</span>
       <span class="disc-txt"><b>${t}</b><small ${subId ? `id="${subId}"` : ''}>${d}</small></span>
       <span class="disc-chk">${ico('check', 10, 3)}</span>
     </label>`;
+
+  // ---- capa ----
+  const capaOn = c.capa !== false;
+  const renders = c.renders || [];
+  const ci = c.capa_imagem || 'auto';
+  const optsImg = [['auto', 'Automática'], ...renders.map((r, i) => [`render:${i + 1}`, `Imagem ${String(i + 1).padStart(2, '0')}`]), ['nenhuma', 'Sem imagem']];
+  const cardCapa = `
+    <div class="card ${capaOn ? '' : 'desligado'}">
+      <div class="card-head">
+        <span class="passo">${ico('capa', 13, 1.9)}</span>
+        <h4>Capa<small>Primeira folha: título, cliente, data, sumário e imagem</small></h4>
+        <label class="chave"><input type="checkbox" ${capaOn ? 'checked' : ''} onchange="alternarCapa(this.checked)"><span class="trilho2"></span></label>
+      </div>
+      <div class="corpo-opc">
+        <div class="grade2">
+          <div class="campo inteira"><span class="sub">Título do projeto</span><input id="prCapaTit" value="${esc(c.capa_titulo || '')}" placeholder="Vazio: usa o nome do ambiente" oninput="salvarCaderno()"></div>
+          <div class="campo"><span class="sub">Data</span><input id="prCapaData" value="${esc(c.capa_data || '')}" placeholder="Vazio: mês/ano atual" oninput="salvarCaderno()"></div>
+          <div class="campo"><span class="sub">Local / endereço</span><input id="prCapaLocal" value="${esc(c.capa_local || '')}" placeholder="Ex.: Ed. Jardins, apto 1202" oninput="salvarCaderno()"></div>
+        </div>
+        <div class="campo" style="margin-top:10px"><span class="sub">Imagem da capa</span>
+          <div class="capa-sel">${optsImg.map(([v, t]) => `<button type="button" class="${ci === v ? 'on' : ''}" onclick="escolherImagemCapa('${v}')">${t}</button>`).join('')}</div>
+          <span class="sub" style="margin-top:3px">${ci === 'auto' ? 'Automática: o 1º render; sem render, a perspectiva do 1º móvel.' : ci === 'nenhuma' ? 'Capa só com texto e a marca MAVIC.' : 'Usa o render escolhido, preenchendo o lado direito.'}</span>
+        </div>
+      </div>
+    </div>`;
+
+  // ---- renders ----
+  const faltam = S.rendFalta || {};
+  const listaRend = renders.length ? `<div class="rend-lista">${renders.map((r, i) => `
+      <div class="rend ${r.existe === false || faltam[i] ? 'falta' : ''}">
+        <div class="rend-img"><span class="rend-num">${String(i + 1).padStart(2, '0')}</span>${ico('imagem', 18, 1.6)}<img src="${urlArquivo(r.arquivo)}" alt="" onerror="imgFalhou(this, ${i})"></div>
+        <div class="rend-corpo">
+          <input value="${esc(r.titulo || '')}" placeholder="Título da imagem" oninput="tituloRender(${i}, this.value)">
+          <small title="${esc(r.arquivo)}">${r.existe === false || faltam[i] ? 'Arquivo não encontrado · ' : ''}${esc(String(r.arquivo).split(/[\\/]/).pop())}</small>
+        </div>
+        <div class="rend-acoes">
+          <button class="marc-btn" ${i ? '' : 'disabled'} onclick="moverRender(${i}, -1)" title="Subir">${ico('cima', 11)}</button>
+          <button class="marc-btn" ${i < renders.length - 1 ? '' : 'disabled'} onclick="moverRender(${i}, 1)" title="Descer">${ico('baixo', 11)}</button>
+        </div>
+        <button class="marc-btn del" onclick="removerRender(${i})" title="Tirar do caderno">${ico('x', 11)}</button>
+      </div>`).join('')}</div>`
+    : `<div class="rend-vazio">${ico('imagem', 22, 1.6)}<b>Nenhum render ainda</b>Adicione 1, 2, 3 ou quantas imagens quiser. Cada uma vira uma folha, logo depois da capa.</div>`;
+  const cardRenders = `
+    <div class="card">
+      <div class="card-head">
+        <span class="passo">${ico('imagem', 13, 1.9)}</span>
+        <h4>Renders<small>Uma folha por imagem (.jpg ou .png)</small></h4>
+        ${renders.length ? `<span class="folha-tag">${renders.length} folha${renders.length > 1 ? 's' : ''}</span>` : ''}
+      </div>
+      ${listaRend}
+      <div class="rend-add">
+        <button class="btn sm" onclick="adicionarRenders('arquivo')">${ico('plus', 12)}Adicionar imagem</button>
+        <button class="btn sm" onclick="adicionarRenders('pasta')">${ico('pasta', 12)}Pasta inteira</button>
+      </div>
+    </div>`;
+
+  // ---- prévia ----
   const p = S.previa;
-  let previa = `<div class="vazio">${ico('folhas', 26, 1.4)}<b>Veja e organize antes de gerar</b>Clique em "Prévia" para visualizar e arrastar as vistas na prancha.</div>`;
+  let previa = `<div class="vazio">${ico('folhas', 26, 1.4)}<b>Veja e organize antes de gerar</b>Clique em "Prévia" na barra de baixo para ver a capa, os renders e arrastar as vistas nas pranchas.</div>`;
   if (p && p.erro) previa = `<div class="card sub">Erro na prévia: ${esc(p.erro)}</div>`;
-  else if (p) previa = p.folhas.length
-    ? `<div class="sub" style="margin:0 2px 7px">${p.folhas.length} folha(s) · <b>arraste</b> para mover · <b>clique</b> para escala/ocultar · <b>2x clique</b> abre no SketchUp</div>` + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
-    : '<div class="card sub">Defina móveis ou insira pontos antes de gerar o caderno.</div>';
+  else if (p){
+    const rendsOk = (p.renders || []).filter(r => r.existe);
+    const total = p.total || p.folhas.length;
+    previa = total
+      ? `<div class="sub" style="margin:0 2px 8px">${total} folha(s) · nas pranchas: <b>arraste</b> para mover · <b>clique</b> para escala/ocultar · <b>2x clique</b> abre no SketchUp</div>`
+        + (p.capa ? miniaturaCapa(p) : '')
+        + rendsOk.map((r, i) => miniaturaRender(p, r, i)).join('')
+        + p.folhas.map((f,i) => miniatura(f,i,p)).join('')
+      : '<div class="card sub">Defina móveis, insira pontos ou adicione renders antes de gerar o caderno.</div>';
+  }
+
   return `
     <div class="card">
-      <div class="card-head"><h4>O que entra no caderno</h4></div>
+      <div class="card-head"><span class="passo">${ico('camadas', 13, 1.9)}</span><h4>O que entra no caderno<small>Disciplinas e móveis</small></h4></div>
       <div class="disc-grid">
         ${disc('prMarc', c.marcenaria !== false, 'Marcenaria', textoAlvo(), 'armario', 'cadernoAlvo')}
         ${disc('prElet', c.eletrica !== false, 'Elétrica', 'Planta NBR 5444 + legenda', 'raio')}
@@ -1998,30 +2388,24 @@ function telaCaderno(){
       <div id="cadernoAlvoSeg">${alvoCadHtml()}</div>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h4>Folha e carimbo MAVIC</h4></div>
-      <div class="linha" style="margin-top:0">
-        <div class="campo" style="flex:1.4"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Vazio: usa o nome do móvel"></div>
-        <div class="campo"><span class="sub">Folha</span><select id="prFolha" onchange="limparCustomAoMudar()">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
-        <div class="campo"><span class="sub">Escala</span><select id="prEscala" onchange="limparCustomAoMudar()">${op([['auto','Automática'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
-      </div>
-      <div class="linha">
-        <div class="campo"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}" placeholder="Nome do cliente"></div>
+    ${cardCapa}
+    ${cardRenders}
 
+    <div class="card">
+      <div class="card-head"><span class="passo">${ico('folhas', 13, 1.9)}</span><h4>Folha e carimbo<small>Tamanho, escala e nome no carimbo</small></h4></div>
+      <div class="linha" style="margin-top:0">
+        <div class="campo" style="flex:1.4"><span class="sub">Ambiente</span><input id="prAmb" value="${esc(c.ambiente || '')}" placeholder="Vazio: usa o nome do móvel" oninput="salvarCaderno()"></div>
+        <div class="campo"><span class="sub">Folha</span><select id="prFolha" onchange="limparCustomAoMudar();salvarCaderno(true)">${op([['A3','A3 paisagem'],['A2','A2 paisagem']], c.folha || 'A3')}</select></div>
+        <div class="campo"><span class="sub">Escala</span><select id="prEscala" onchange="limparCustomAoMudar();salvarCaderno(true)">${op([['auto','Automática'],['10','1:10'],['15','1:15'],['20','1:20'],['25','1:25'],['30','1:30'],['50','1:50']], c.escala || 'auto')}</select></div>
       </div>
-      <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <label class="chave"><input type="checkbox" id="prInv" ${c.inverter_cortes ? 'checked' : ''}><span class="trilho2"></span><span class="sub" style="color:var(--txt);font-weight:600">Inverter cortes de pontos</span></label>
-        <div style="display:flex;gap:7px;flex:1;justify-content:flex-end;min-width:220px">
-          <button class="btn" onclick="sketchup.previa(lerCaderno())">${ico('search', 13)}Prévia</button>
-          <button class="btn prim" style="flex:1;max-width:210px" onclick="sketchup.gerarPrancha(lerCaderno())">${ico('download', 13)}Gerar no LayOut</button>
-        </div>
-      </div>
+      <div class="campo" style="margin-top:9px"><span class="sub">Cliente</span><input id="prCliente" value="${esc(c.cliente || '')}" placeholder="Nome do cliente (carimbo e capa)" oninput="salvarCaderno()"></div>
+      <label class="chave" style="margin-top:11px"><input type="checkbox" id="prInv" ${c.inverter_cortes ? 'checked' : ''} onchange="salvarCaderno(true)"><span class="trilho2"></span><span class="sub" style="color:var(--txt);font-weight:600">Inverter cortes de pontos</span></label>
     </div>
 
-    <div class="sec">Prévia interativa das folhas</div>
+    <div class="sec">Prévia das folhas</div>
     ${S.previa && S.previaVelha ? `<div class="aviso-velha">
-      <span>${ico('refresh', 13)}<b>Prévia desatualizada</b> · o modelo mudou depois da última prévia. Ao gerar no LayOut, os móveis alterados são refeitos sozinhos.</span>
-      <button class="btn xs prim" onclick="sketchup.previa(lerCaderno())">Atualizar</button>
+      <span>${ico('refresh', 13)}<b>Prévia desatualizada</b> · algo mudou depois da última prévia. Ao gerar no LayOut, os móveis alterados são refeitos sozinhos.</span>
+      <button class="btn xs prim" onclick="pedirPrevia()">Atualizar</button>
     </div>` : ''}
     ${previa}`;
 }

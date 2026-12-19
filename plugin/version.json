@@ -1,8 +1,8 @@
 {
-    "version": "0.27.3",
+    "version": "0.28.0",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "6f6b892ee1b35b1883737c2172586d45b551419a5d88fecf65ec995db9cd3a72",
-    "changelog": "Caderno refaz sozinho as cenas dos móveis que mudaram; aviso de prévia desatualizada",
+    "sha256": "fe00de974bd0d8995bcf352fd1323bc887c0781ab4e981d8e6d710a23f08a276",
+    "changelog": "Painel repaginado; cenas e cortes atualizam sozinhos ao mexer no móvel; botão Gerar tudo; capa e folhas de render no caderno; sem campo de responsável",
     "mandatory": false,
-    "published_at": "2026-12-18"
+    "published_at": "2026-12-19"
 }

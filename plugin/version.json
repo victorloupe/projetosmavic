@@ -1,8 +1,8 @@
 {
-    "version": "0.28.4",
+    "version": "0.28.5",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "8d2821541550a38f8bf666cee6df0b2bdc498266db2604c0593bf14d0ef6f7c6",
-    "changelog": "Cenas sempre mostram o móvel, de qualquer cena: liga a tag do móvel, das pastas e dos grupos onde ele está e tira o oculto; confere e corrige cenas antigas; Gerar no LayOut volta para a sua cena",
+    "sha256": "3e44afafdf8882a07c0acad79d7a93013761f0f970ef5d8d0a65accfda2eb881",
+    "changelog": "Cortes AA/BB voltam a cortar (liga Mostrar cortes de seção nas cenas e tira o plano de corte de tags); cotas: trechos pequenos demais para a escala são somados ao vizinho e os números ficam junto da linha",
     "mandatory": false,
     "published_at": "2026-12-20"
 }

@@ -1508,7 +1508,10 @@ module MAVIC
         nomes = []
 
         revelados = nil
+        cortes_alheios = nil
         begin
+          # um corte do projeto (fora do móvel) ativo agora entraria em todas as cenas e poderia sumir com o móvel
+          cortes_alheios = desligar_cortes(contextos_acima([caminho]))
           ocultos = ocultar_exceto([caminho])
           # o móvel aparece na cena mesmo que a cena atual esconda a tag dele ou o grupo onde ele está
           revelados = revelar([caminho])
@@ -1600,6 +1603,7 @@ module MAVIC
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
           restaurar_revelados(revelados)
+          religar_cortes(cortes_alheios)
           ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)
           ro_set(ro, 'SectionCutFilled', fill_orig) unless fill_orig.nil?
           ro_set(ro, 'SectionCutFillColor', fill_cor_orig) unless fill_cor_orig.nil?
@@ -1613,6 +1617,79 @@ module MAVIC
       end
 
       # Oculta tudo, menos os móveis indicados (e os grupos que os contêm)
+      # Botão "Início": volta ao modelo inteiro. Sai da edição e da ferramenta, mostra de novo o que as cenas
+      # do plugin esconderam (nos níveis acima dos móveis e do ambiente), desliga os cortes dos móveis,
+      # esconde as cotas 3D e enquadra tudo. Os cortes e tags do próprio projeto ficam como estão.
+      def self.ir_inicio
+        m = model
+        return unless m
+        m.select_tool(nil)
+        20.times { break unless m.active_path; m.close_active }
+        moveis = buscar_moveis(m.entities)
+        cams = moveis.map { |mv| encontrar_caminho(m.entities, mv) }.compact
+        cams += Pontos.caminhos_imovel if defined?(Pontos) && Pontos.respond_to?(:caminhos_imovel)
+        m.start_operation('MAVIC - Início (mostrar tudo)', true)
+        contextos_acima(cams).each do |ents|
+          ents.each { |e| e.hidden = false if e.valid? && e.is_a?(Sketchup::Drawingelement) && e.hidden? }
+        end
+        cams.each { |cam| cam.each { |e| e.hidden = false if e.valid? && e.hidden? } }
+        moveis.each do |mv|
+          ents = defn(mv).entities
+          ents.active_section_plane = nil if ents.respond_to?(:active_section_plane=) && ents.active_section_plane
+        end
+        m.commit_operation
+        TAGS_GERADAS.each { |n| (l = m.layers[n]) && l.visible = false }
+        [TAG_FRENTES, TAG_IGNORAR, TAG_ELETRO, TAG_ELETRO_OCULTO].each { |n| (l = m.layers[n]) && l.visible = true }
+        if defined?(Pontos::TAG_ELET)
+          [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ].each { |n| (l = m.layers[n]) && l.visible = true }
+        end
+        view = m.active_view
+        c0 = view.camera
+        unless c0.perspective?
+          # vinha de uma vista/planta: troca por uma perspectiva de frente-direita, de cima
+          bb = m.bounds
+          alvo = bb.empty? ? ORIGIN : bb.center
+          dir = Geom::Vector3d.new(1, -1.2, 0.9)
+          dir.normalize!
+          d = [bb.diagonal.to_f, 1.m.to_f].max * 2
+          nova = Sketchup::Camera.new(alvo.offset(dir, d), alvo, Z_AXIS, true)
+          nova.fov = 35
+          view.camera = nova
+        end
+        view.zoom_extents
+        view.invalidate
+      rescue StandardError => e
+        m.abort_operation rescue nil
+        puts "[MAVIC Executivo] Início: #{e.message}"
+      end
+
+      # Contextos acima dos móveis (o modelo e cada grupo do caminho, sem o próprio móvel): é onde ficam
+      # os cortes do projeto do usuário, que não podem entrar nas cenas do caderno
+      def self.contextos_acima(caminhos)
+        out = [model.entities]
+        caminhos.each { |cam| cam[0..-2].each { |e| out << defn(e).entities if e.valid? } }
+        out.uniq
+      end
+
+      # Desliga os cortes ativos nesses contextos; devolve o que estava ativo para restaurar depois
+      def self.desligar_cortes(contextos)
+        contextos.map do |c|
+          next nil unless c.respond_to?(:active_section_plane) && c.active_section_plane
+          antes = c.active_section_plane
+          c.active_section_plane = nil
+          [c, antes]
+        end.compact
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Desligar cortes: #{e.message}"
+        []
+      end
+
+      def self.religar_cortes(lista)
+        (lista || []).each { |c, sp| c.active_section_plane = sp if sp && sp.valid? }
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Religar cortes: #{e.message}"
+      end
+
       # Tags que o próprio plugin liga/desliga em cada cena (as demais seguem o modelo)
       def self.tags_proprias
         nomes = TAGS_GERADAS + [TAG_FRENTES, TAG_IGNORAR, TAG_ELETRO, TAG_ELETRO_OCULTO]

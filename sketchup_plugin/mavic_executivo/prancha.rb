@@ -1896,6 +1896,7 @@ module MAVIC
         tags = Marcenaria::TAGS_GERADAS + [Marcenaria::TAG_FRENTES]
         vis = tags.map { |n| [n, Marcenaria.tag(n).visible?] }.to_h
 
+        cortes_alheios = Marcenaria.desligar_cortes(Marcenaria.contextos_acima(caminhos))
         ocultos = Marcenaria.ocultar_exceto(caminhos)
         revelados = Marcenaria.revelar(caminhos)
         ocultos.concat(ocultar_anotacoes(moveis))
@@ -1920,6 +1921,7 @@ module MAVIC
 
         ocultos.each { |e| e.hidden = false if e.valid? }
         Marcenaria.restaurar_revelados(revelados)
+        Marcenaria.religar_cortes(cortes_alheios)
         vis.each { |n, v| Marcenaria.tag(n).visible = v }
         view.camera = cam_orig
 
@@ -2395,6 +2397,8 @@ module MAVIC
         salvar_config(opts)
         plano = planejar(config)
         if com_imgs != false
+          moveis_pv = config['marcenaria'] ? moveis_alvo(config['alvo']) : []
+          AutoCenas.pausar { limpar_cortes_alheios(moveis_pv) } unless moveis_pv.empty?
           ajustar_perspectivas(plano)
           plano['thumbs'] = capturar_miniaturas(plano)
         end
@@ -2510,6 +2514,65 @@ module MAVIC
         []
       end
 
+      # Cenas já existentes do caderno que guardaram um corte do projeto (fora dos móveis) ativo:
+      # abre cada uma, desliga esse corte e regrava só os cortes da cena. Devolve os nomes corrigidos.
+      def self.limpar_cortes_alheios(moveis)
+        m = model
+        alvos = []
+        todos = []
+        moveis.each do |mv|
+          next unless mv.valid?
+          cam = Marcenaria.encontrar_caminho(m.entities, mv)
+          next unless cam
+          todos << cam
+          nome_mv = Marcenaria.dados_movel(mv)['nome']
+          pgs = (Marcenaria::CENAS + ['Corte BB']).map { |c| m.pages["#{nome_mv} - #{c}"] }.compact.select(&:valid?)
+          ctx = Marcenaria.contextos_acima([cam])
+          pgs.each { |pg| alvos << [pg, ctx] }
+        end
+        unless todos.empty?
+          ctx_g = Marcenaria.contextos_acima(todos)
+          m.pages.each { |pg| alvos << [pg, ctx_g] if pg.valid? && pg.name.end_with?(' - Planta geral') }
+        end
+        return [] if alvos.empty?
+
+        po = m.options['PageOptions']
+        trans = po ? po['ShowTransition'] : nil
+        pg_orig = m.pages.selected_page
+        view = m.active_view
+        c0 = view.camera
+        cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
+        c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
+        vivos = alvos.flat_map { |_, c| c }.uniq.map { |c| [c, c.active_section_plane] }
+        flag = defined?(PAGE_USE_SECTION_PLANES) ? PAGE_USE_SECTION_PLANES : 64
+        corrigidas = []
+        m.start_operation('MAVIC - Tirar cortes do projeto das cenas', true)
+        begin
+          po['ShowTransition'] = false if po
+          alvos.each do |pg, ctx|
+            m.pages.selected_page = pg
+            next if Marcenaria.desligar_cortes(ctx).empty?
+            pg.update(flag)
+            corrigidas << pg.name
+          end
+        ensure
+          if pg_orig && pg_orig.valid?
+            m.pages.selected_page = pg_orig
+          else
+            vivos.each { |c, sp| c.active_section_plane = sp }
+            view.camera = cam_orig
+          end
+          po['ShowTransition'] = trans if po && !trans.nil?
+        end
+        m.commit_operation
+        corrigidas.each { |n| puts "[MAVIC Executivo] Corte do projeto tirado da cena: #{n}" }
+        corrigidas
+      rescue StandardError => e
+        m.abort_operation rescue nil
+        puts "[MAVIC Executivo] Limpar cortes das cenas: #{e.message}"
+        []
+      end
+
       # Sai de qualquer grupo em edição e lembra a cena atual, para devolver o usuário a ela no fim
       def self.lembrar_cena
         m = model
@@ -2587,7 +2650,7 @@ module MAVIC
         end
 
         # cenas antigas que escondem o móvel (criadas numa cena com a tag dele desligada) são corrigidas
-        @cenas_corrigidas = cfg['marcenaria'] ? garantir_moveis_nas_cenas(moveis) : []
+        @cenas_corrigidas = cfg['marcenaria'] ? (garantir_moveis_nas_cenas(moveis) | limpar_cortes_alheios(moveis)) : []
 
         # Prepara as cenas para exportação limpa no LayOut:
         # 1) Oculta linhas guias (ConstructionGeometry) no estilo e em todas as cenas do caderno
@@ -2795,7 +2858,7 @@ module MAVIC
         unless (@cenas_corrigidas || []).empty?
           lista = @cenas_corrigidas.first(8).map { |n| "• #{n}" }.join("\n")
           lista += "\n• e mais #{@cenas_corrigidas.size - 8}" if @cenas_corrigidas.size > 8
-          UI.messagebox("Corrigi #{@cenas_corrigidas.size} cena(s) que escondiam o móvel (tag desligada ou grupo oculto):\n#{lista}")
+          UI.messagebox("Corrigi #{@cenas_corrigidas.size} cena(s) que escondiam o móvel (tag desligada, grupo oculto ou corte do projeto ativo):\n#{lista}")
         end
         if Sketchup.platform == :platform_win
           UI.openURL(destino)

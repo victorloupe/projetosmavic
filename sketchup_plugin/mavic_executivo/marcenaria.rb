@@ -113,8 +113,21 @@ module MAVIC
         [[f, 0.08].max, 0.92].min.round(3)
       end
 
+      # Onde o corte passa de verdade: no meio do módulo (entre divisórias) que contém a posição escolhida,
+      # para não cair em cima de uma lateral. Módulo estreito demais: fica onde o usuário pôs.
+      def self.coord_corte(pontos, a, b, pos, padrao)
+        a = a.to_f
+        b = b.to_f
+        alvo = a + (b - a) * clamp_corte(pos, padrao)
+        pts = (pontos.map(&:to_f) + [a, b]).sort.uniq
+        ini = pts.select { |x| x <= alvo + 1.0e-6 }.max || a
+        fim = pts.select { |x| x > alvo + 1.0e-6 }.min || b
+        return alvo if (fim - ini) < 120.mm.to_f
+        (ini + fim) / 2.0
+      end
+
       def self.assinatura_cortes(cfg)
-        "#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}|#{cfg['corte_b_dir']}"
+        "v2|#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}|#{cfg['corte_b_dir']}"
       end
 
       # "Impressão digital" das peças do móvel: tipo, tamanho e posição de cada peça marcada,
@@ -1079,16 +1092,20 @@ module MAVIC
         gerar_simbologia(ents, tf, lista_todas) if opts['simbologia']
         sp = nil
         sp_b = nil
+        # onde e para que lado os cortes olham (mesma conta das cotas e da prancha)
+        dc_corte = calcular_cadeias_cotas(movel, tf, lista_todas, geral) || {}
+        inv_aa = dc_corte.key?('inverter') ? dc_corte['inverter'] : cfg['inverter']
+        inv_bb = dc_corte.key?('corte_b_inv') ? dc_corte['corte_b_inv'] : cfg['corte_b_inv']
         if opts['cotas']
-          gerar_cotas(ents, tf, lista_todas, geral, cfg['inverter'], movel)
+          gerar_cotas(ents, tf, lista_todas, geral, inv_aa, movel)
         end
         if opts['cenas']
-          sp = criar_corte(ents, tf, geral, cfg['inverter'], cfg['corte_pos'], 'Corte lateral')
-          sp_b = criar_corte(ents, tf, geral, cfg['corte_b_inv'], cfg['corte_b_pos'], 'Corte BB', cfg['corte_b_dir']) if cfg['corte_b']
+          sp = criar_corte(ents, tf, geral, inv_aa, cfg['corte_pos'], 'Corte lateral', 'trans', dc_corte['corte_u'])
+          sp_b = criar_corte(ents, tf, geral, inv_bb, cfg['corte_b_pos'], 'Corte BB', cfg['corte_b_dir'], dc_corte['corte_b_c']) if cfg['corte_b']
         end
         gerar_legendas(ents, tf, lista_leg, geral) if opts['legendas']
 
-        nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, cfg['inverter'], sp_b, cfg['corte_b_inv'], cfg['corte_b_dir']) : []
+        nomes = opts['cenas'] ? gerar_cenas(movel, caminho, tf, geral, sp, nome, inv_aa, sp_b, inv_bb, cfg['corte_b_dir']) : []
         movel.set_attribute(DICT_MOVEL, 'cenas', JSON.generate(nomes))
         movel.set_attribute(DICT_MOVEL, 'corte_sig', assinatura_cortes(cfg)) if opts['cenas']
         movel.set_attribute(DICT_MOVEL, 'pecas_sig', assinatura_pecas(movel)) if opts['cenas']
@@ -1234,9 +1251,16 @@ module MAVIC
             f.empty? ? lista.select { |x| x['bb'].diagonal.to_f > 250.mm.to_f } : f
           end
 
+        # frentes de baixo (centro abaixo da metade da altura) e de cima: cada cadeia mede só os seus módulos,
+        # senão bordas de cima e de baixo que não se alinham viram trechos minúsculos e sem sentido
+        w_meio = (w0 + w1) / 2.0
+        centro_z = ->(x) { (x['bb'].min.z + x['bb'].max.z) / 2.0 }
+        frentes_baixo = marcadas_frente.select { |x| centro_z.call(x) < w_meio }
+        frentes_cima = marcadas_frente.select { |x| centro_z.call(x) >= w_meio }
+        frentes_baixo = marcadas_frente if frentes_baixo.empty?
         us_frente =
           if !marcadas_frente.empty?
-            pts_f = unicos(marcadas_frente.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 15.mm)
+            pts_f = unicos(frentes_baixo.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 15.mm)
             pts_f.unshift(u0) if !pts_f.empty? && (pts_f.first - u0) >= 120.mm.to_f
             pts_f << u1 if !pts_f.empty? && (u1 - pts_f.last) >= 120.mm.to_f
             pts_f
@@ -1244,10 +1268,15 @@ module MAVIC
             cadeia_limpa(base_front.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, u0, u1, 130.mm)
           end
 
-        us_topo = cadeia_limpa(
-          paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x,
-          u0, u1, 180.mm
-        )
+        us_topo =
+          if frentes_cima.size >= 1 && frentes_cima.size < marcadas_frente.size
+            pts_c = unicos(frentes_cima.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 15.mm)
+            pts_c.unshift(u0) if !pts_c.empty? && (pts_c.first - u0) >= 120.mm.to_f
+            pts_c << u1 if !pts_c.empty? && (u1 - pts_c.last) >= 120.mm.to_f
+            pts_c
+          else
+            cadeia_limpa(paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 180.mm)
+          end
         # Evita repetir no topo a mesma divisão já cotada embaixo
         if us_topo.size > 2 && us_frente.size > 2
           inter_t = us_topo[1...-1]
@@ -1273,7 +1302,23 @@ module MAVIC
         ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 150.mm)
         wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 130.mm)
 
+        # posição real dos cortes (meio do módulo) e lado: por padrão o corte olha para o lado com mais móvel;
+        # "inverter" troca esse lado
+        pts_u = ui.size > 2 ? ui : us_frente
+        corte_u = coord_corte(pts_u, u0, u1, cfg['corte_pos'], 0.5)
+        mais_a_direita = (corte_u - u0) < (u1 - corte_u) - 1.0e-6
+        inv_aa = mais_a_direita ^ (cfg['inverter'] ? true : false)
+        dir_b = cfg['corte_b_dir'] == 'trans' ? 'trans' : 'long'
+        if dir_b == 'long'
+          corte_b_c = coord_corte(vs, v0, v1, cfg['corte_b_pos'], 0.75)
+          inv_bb = cfg['corte_b_inv'] ? true : false
+        else
+          corte_b_c = coord_corte(pts_u, u0, u1, cfg['corte_b_pos'], 0.75)
+          inv_bb = ((corte_b_c - u0) < (u1 - corte_b_c) - 1.0e-6) ^ (cfg['corte_b_inv'] ? true : false)
+        end
         {
+          'corte_u'     => corte_u,
+          'corte_b_c'   => corte_b_c,
           'geral'       => geral,
           'u0' => u0, 'u1' => u1, 'v0' => v0, 'v1' => v1, 'w0' => w0, 'w1' => w1,
           'us_frente'   => us_frente,
@@ -1282,11 +1327,11 @@ module MAVIC
           'vs'          => vs,
           'ui'          => ui,
           'wi'          => wi,
-          'inverter'    => cfg['inverter'] ? true : false,
+          'inverter'    => inv_aa,
           'corte_pos'   => cfg['corte_pos'],
           'corte_b'     => cfg['corte_b'] ? true : false,
           'corte_b_pos' => cfg['corte_b_pos'],
-          'corte_b_inv' => cfg['corte_b_inv'] ? true : false,
+          'corte_b_inv' => inv_bb,
           'corte_b_dir' => cfg['corte_b_dir'] == 'trans' ? 'trans' : 'long'
         }
       end
@@ -1364,7 +1409,7 @@ module MAVIC
         e = g.entities
         if dir == 'long'
           # plano paralelo à frente: larguras internas embaixo e alturas internas à esquerda
-          vc = v0 + (v1 - v0) * clamp_corte(pos, 0.5) + (inv ? -5.mm : 5.mm)
+          vc = (dc['corte_b_c'] || (v0 + (v1 - v0) * clamp_corte(pos, 0.5))) + (inv ? -5.mm : 5.mm)
           ui = dc['ui']
           wi = dc['wi']
           if ui.size > 2
@@ -1378,7 +1423,8 @@ module MAVIC
         else
           vs = dc['vs']
           ws = dc['ws']
-          uc = u0 + (u1 - u0) * clamp_corte(pos, 0.5) + (inv ? 5.mm : -5.mm)
+          base_u = nome_tag == TAG_COT_CORTE ? dc['corte_u'] : dc['corte_b_c']
+          uc = (base_u || (u0 + (u1 - u0) * clamp_corte(pos, 0.5))) + (inv ? 5.mm : -5.mm)
           if vs.size > 2
             vs.each_cons(2) { |a, b| dim(e, p(uc, a, w0), p(uc, b, w0), vt(0, 0, -off1)) }
           end
@@ -1393,14 +1439,14 @@ module MAVIC
 
       # dir 'trans': plano cruzando o comprimento (olha para o lado, como o Corte AA)
       # dir 'long': plano paralelo à frente, na profundidade pos (olha para o fundo; invertido olha para a frente)
-      def self.criar_corte(ents, tf, geral, inverter, pos = 0.5, nome_tipo = 'Corte lateral', dir = 'trans')
+      def self.criar_corte(ents, tf, geral, inverter, pos = 0.5, nome_tipo = 'Corte lateral', dir = 'trans', coord = nil)
         c = geral.center
         if dir == 'long'
-          v_corte = geral.min.y.to_f + (geral.max.y.to_f - geral.min.y.to_f) * clamp_corte(pos, 0.5)
+          v_corte = coord || (geral.min.y.to_f + (geral.max.y.to_f - geral.min.y.to_f) * clamp_corte(pos, 0.5))
           pt_corte = p(c.x, v_corte, c.z)
           normal = inverter ? vt(0, -1, 0) : vt(0, 1, 0)
         else
-          u_corte = geral.min.x.to_f + (geral.max.x.to_f - geral.min.x.to_f) * clamp_corte(pos, 0.5)
+          u_corte = coord || (geral.min.x.to_f + (geral.max.x.to_f - geral.min.x.to_f) * clamp_corte(pos, 0.5))
           pt_corte = p(u_corte, c.y, c.z)
           normal = inverter ? vt(1, 0, 0) : vt(-1, 0, 0)
         end

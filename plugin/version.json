@@ -1,8 +1,8 @@
 {
-    "version": "0.28.7",
+    "version": "0.28.9",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "bc804828963b39ed69da2999bf4482b7bf8f8592c9ab2ceee37e2c21bc6305b1",
-    "changelog": "Cortes do projeto não entram mais nas cenas do caderno (o móvel não some); botão Início no topo do painel: volta ao modelo inteiro, mostra tudo e enquadra",
+    "sha256": "b3569a4b02774d6c2040f387959300a3f1eeb0ff92225ef19c04647b293ca9cc",
+    "changelog": "Cortes passam no meio do módulo e olham para o lado com mais móvel (Inverter troca); vista frontal mede os módulos de baixo e de cima separados, com as medidas reais; vista superior só com as medidas gerais; móveis já gerados são refeitos uma vez",
     "mandatory": false,
     "published_at": "2026-12-20"
 }

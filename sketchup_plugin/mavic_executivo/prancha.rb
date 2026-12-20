@@ -1859,6 +1859,7 @@ module MAVIC
         vis = tags.map { |n| [n, Marcenaria.tag(n).visible?] }.to_h
 
         ocultos = Marcenaria.ocultar_exceto(caminhos)
+        revelados = Marcenaria.revelar(caminhos)
         ocultos.concat(ocultar_anotacoes(moveis))
         Marcenaria::TAGS_GERADAS.each { |n| Marcenaria.tag(n).visible = false }
         Marcenaria.tag(Marcenaria::TAG_FRENTES).visible = true
@@ -1880,6 +1881,7 @@ module MAVIC
         m.pages.add(nome_cena)
 
         ocultos.each { |e| e.hidden = false if e.valid? }
+        Marcenaria.restaurar_revelados(revelados)
         vis.each { |n, v| Marcenaria.tag(n).visible = v }
         view.camera = cam_orig
 
@@ -2381,6 +2383,122 @@ module MAVIC
         false
       end
 
+      # Confere as cenas já existentes de cada móvel: se alguma esconde o móvel (tag, pasta de tags ou
+      # grupo oculto), corrige a própria cena. Devolve os nomes das cenas corrigidas.
+      def self.garantir_moveis_nas_cenas(moveis)
+        m = model
+        alvos = []
+        moveis.each do |mv|
+          next unless mv.valid?
+          cam = Marcenaria.encontrar_caminho(m.entities, mv)
+          next unless cam
+          nome_mv = Marcenaria.dados_movel(mv)['nome']
+          pgs = (Marcenaria::CENAS + ['Corte BB']).map { |c| m.pages["#{nome_mv} - #{c}"] }.compact.select(&:valid?)
+          alvos << [cam, pgs] unless pgs.empty?
+        end
+        return [] if alvos.empty?
+
+        corrigidas = []
+        consertar = []
+        m.start_operation('MAVIC - Conferir cenas', true)
+        alvos.each do |cam, pgs|
+          tags = Marcenaria.tags_necessarias([cam])
+          pastas = tags.flat_map { |l| Marcenaria.pastas_da_tag(l) }.uniq
+          pgs.each do |pg|
+            mudou = false
+            usa_tags = !pg.respond_to?(:use_hidden_layers?) || pg.use_hidden_layers?
+            if usa_tags && pg.respond_to?(:set_visibility) && pg.respond_to?(:layers)
+              (tags & pg.layers.to_a).each do |l|
+                pg.set_visibility(l, true)
+                mudou = true
+              end
+              if pg.respond_to?(:layer_folders)
+                (pastas & pg.layer_folders.to_a).each do |f|
+                  begin
+                    pg.set_visibility(f, true)
+                    mudou = true
+                  rescue StandardError
+                    nil
+                  end
+                end
+              end
+            end
+            if pg.respond_to?(:hidden_entities)
+              esc = pg.hidden_entities.to_a & cam
+              unless esc.empty?
+                consertar << [pg, esc]
+                mudou = true
+              end
+            end
+            corrigidas << pg.name if mudou
+          end
+        end
+
+        # grupos ocultos guardados na cena: abre a cena, mostra o caminho e regrava só os ocultos dela
+        unless consertar.empty?
+          po = m.options['PageOptions']
+          trans = po ? po['ShowTransition'] : nil
+          po['ShowTransition'] = false if po
+          pg_orig = m.pages.selected_page
+          view = m.active_view
+          c0 = view.camera
+          cam_orig = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
+          c0.perspective? ? (cam_orig.fov = c0.fov) : (cam_orig.height = c0.height)
+          estado = consertar.flat_map { |_, es| es }.uniq.map { |e| [e, e.hidden?] }
+          flag = defined?(PAGE_USE_HIDDEN_OBJECTS) ? PAGE_USE_HIDDEN_OBJECTS : 16
+          begin
+            consertar.each do |pg, esc|
+              m.pages.selected_page = pg
+              esc.each { |e| e.hidden = false if e.valid? }
+              pg.update(flag)
+            end
+          ensure
+            if pg_orig && pg_orig.valid?
+              m.pages.selected_page = pg_orig
+            else
+              estado.each { |e, h| e.hidden = h if e.valid? }
+              view.camera = cam_orig
+            end
+            po['ShowTransition'] = trans if po && !trans.nil?
+          end
+        end
+        m.commit_operation
+        corrigidas.each { |n| puts "[MAVIC Executivo] Cena corrigida (escondia o móvel): #{n}" }
+        corrigidas
+      rescue StandardError => e
+        m.abort_operation rescue nil
+        puts "[MAVIC Executivo] Conferir cenas: #{e.message}"
+        []
+      end
+
+      # Sai de qualquer grupo em edição e lembra a cena atual, para devolver o usuário a ela no fim
+      def self.lembrar_cena
+        m = model
+        20.times { break unless m.active_path; m.close_active }
+        pg = m.pages.selected_page
+        c0 = m.active_view.camera
+        cam = Sketchup::Camera.new(c0.eye, c0.target, c0.up, c0.perspective?)
+        c0.perspective? ? (cam.fov = c0.fov) : (cam.height = c0.height)
+        [pg, cam]
+      end
+
+      def self.voltar_cena(lembrada)
+        return unless lembrada
+        pg, cam = lembrada
+        m = model
+        po = m.options['PageOptions']
+        trans = po ? po['ShowTransition'] : nil
+        po['ShowTransition'] = false if po
+        if pg && pg.valid?
+          m.pages.selected_page = pg
+        elsif cam
+          m.active_view.camera = cam
+        end
+        po['ShowTransition'] = trans if po && !trans.nil?
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Voltar cena: #{e.message}"
+      end
+
       # Cria/atualiza todas as cenas do caderno: executivo de cada móvel (cenas, cotas e cortes AA/BB),
       # planta geral, plantas de pontos e acabamento das cenas para o LayOut.
       # forcar = true refaz todos os móveis; senão só os que faltam ou mudaram. Devolve os nomes refeitos.
@@ -2428,6 +2546,9 @@ module MAVIC
           m.commit_operation
           op_ativa = false
         end
+
+        # cenas antigas que escondem o móvel (criadas numa cena com a tag dele desligada) são corrigidas
+        @cenas_corrigidas = cfg['marcenaria'] ? garantir_moveis_nas_cenas(moveis) : []
 
         # Prepara as cenas para exportação limpa no LayOut:
         # 1) Oculta linhas guias (ConstructionGeometry) no estilo e em todas as cenas do caderno
@@ -2484,10 +2605,15 @@ module MAVIC
         antes = m.pages.size
         refeitos = []
         t0 = Time.now
-        AutoCenas.pausar { refeitos = preparar_cenas(cfg, moveis, forcar: true) }
+        lembrada = lembrar_cena
+        begin
+          AutoCenas.pausar { refeitos = preparar_cenas(cfg, moveis, forcar: true) }
+        ensure
+          voltar_cena(lembrada)
+        end
         mavic = defined?(Limpeza) ? (Limpeza.resumo['cenas'] rescue nil) : nil
         { 'ok' => true, 'moveis' => refeitos, 'cenas' => mavic || m.pages.size, 'novas' => [m.pages.size - antes, 0].max,
-          'segundos' => (Time.now - t0).round(1) }
+          'segundos' => (Time.now - t0).round(1), 'corrigidas' => @cenas_corrigidas || [] }
       rescue StandardError => e
         UI.messagebox("Erro ao gerar as cenas:\n#{e.message}")
         puts e.backtrace.first(6).join("\n")
@@ -2509,10 +2635,18 @@ module MAVIC
 
         moveis = cfg['marcenaria'] ? moveis_alvo(cfg['alvo']) : []
         return unless nomes_unicos?(moveis)
-        AutoCenas.pausar { preparar_cenas(cfg, moveis) }
-        plano = planejar(cfg, moveis)
-        # a câmera da perspectiva se ajusta à caixa da prancha antes de salvar (o LayOut lê o .skp salvo)
-        AutoCenas.pausar { ajustar_perspectivas(plano) }
+        # funciona de qualquer cena: cada cena do caderno mostra o móvel por conta própria,
+        # e no fim você volta para a cena em que estava
+        lembrada = lembrar_cena
+        @cenas_corrigidas = []
+        begin
+          AutoCenas.pausar { preparar_cenas(cfg, moveis) }
+          plano = planejar(cfg, moveis)
+          # a câmera da perspectiva se ajusta à caixa da prancha antes de salvar (o LayOut lê o .skp salvo)
+          AutoCenas.pausar { ajustar_perspectivas(plano) }
+        ensure
+          voltar_cena(lembrada)
+        end
         m.save
 
         folhas = plano['folhas']
@@ -2613,6 +2747,11 @@ module MAVIC
         arq_seguro = 'Ambiente' if arq_seguro.empty?
         destino = File.join(File.dirname(path), "#{arq_seguro} - Executivo.layout")
         @doc.save(destino)
+        unless (@cenas_corrigidas || []).empty?
+          lista = @cenas_corrigidas.first(8).map { |n| "• #{n}" }.join("\n")
+          lista += "\n• e mais #{@cenas_corrigidas.size - 8}" if @cenas_corrigidas.size > 8
+          UI.messagebox("Corrigi #{@cenas_corrigidas.size} cena(s) que escondiam o móvel (tag desligada ou grupo oculto):\n#{lista}")
+        end
         if Sketchup.platform == :platform_win
           UI.openURL(destino)
         else

@@ -1504,8 +1504,11 @@ module MAVIC
         ents = defn(movel).entities
         nomes = []
 
+        revelados = nil
         begin
           ocultos = ocultar_exceto([caminho])
+          # o móvel aparece na cena mesmo que a cena atual esconda a tag dele ou o grupo onde ele está
+          revelados = revelar([caminho])
           w_tr = caminho.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
           tw = w_tr * tf
           cw = geral.center.transform(tw)
@@ -1589,6 +1592,7 @@ module MAVIC
           cena.call('Perspectiva caderno', cw + escalar(dir, dist_cad), up, 0, 0, [], nil, 0.88)
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
+          restaurar_revelados(revelados)
           ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)
           ro_set(ro, 'SectionCutFilled', fill_orig) unless fill_orig.nil?
           ro_set(ro, 'SectionCutFillColor', fill_cor_orig) unless fill_cor_orig.nil?
@@ -1601,6 +1605,86 @@ module MAVIC
       end
 
       # Oculta tudo, menos os móveis indicados (e os grupos que os contêm)
+      # Tags que o próprio plugin liga/desliga em cada cena (as demais seguem o modelo)
+      def self.tags_proprias
+        nomes = TAGS_GERADAS + [TAG_FRENTES, TAG_IGNORAR, TAG_ELETRO, TAG_ELETRO_OCULTO]
+        nomes += [Pontos::TAG_ELET, Pontos::TAG_HID, Pontos::TAG_ETQ] if defined?(Pontos::TAG_ELET)
+        nomes.map { |n| model.layers[n] }.compact
+      end
+
+      # Tags necessárias para ver os caminhos: a de cada grupo do caminho e as usadas dentro do último
+      def self.tags_necessarias(caminhos)
+        achadas = {}
+        vistos = {}
+        coletar = lambda do |ents, nivel|
+          next if nivel > 12
+          ents.each do |e|
+            next unless e.valid? && e.respond_to?(:layer)
+            achadas[e.layer] = true if e.layer
+            next unless inst?(e)
+            d = defn(e)
+            next if vistos[d]
+            vistos[d] = true
+            coletar.call(d.entities, nivel + 1)
+          end
+        end
+        caminhos.each do |cam|
+          cam.each { |e| achadas[e.layer] = true if e.valid? && e.layer }
+          ult = cam.last
+          coletar.call(defn(ult).entities, 0) if ult && ult.valid? && inst?(ult)
+        end
+        proprias = tags_proprias
+        sem_tag = model.layers[0]
+        achadas.keys.reject { |l| !l.valid? || l == sem_tag || proprias.include?(l) }
+      end
+
+      # Pastas de tags (SketchUp 2021+) que contêm a tag, da mais interna para fora
+      def self.pastas_da_tag(l)
+        out = []
+        f = l.respond_to?(:folder) ? l.folder : nil
+        while f
+          out << f
+          f = f.respond_to?(:folder) ? f.folder : nil
+        end
+        out
+      end
+
+      # Deixa os caminhos visíveis agora, venha de que cena vier: liga tags e pastas e tira o "oculto"
+      # dos grupos do caminho. Devolve o que mudou para restaurar depois.
+      def self.revelar(caminhos)
+        mud = { 'tags' => [], 'pastas' => [], 'ents' => [] }
+        tags_necessarias(caminhos).each do |l|
+          pastas_da_tag(l).each do |f|
+            next if f.visible? || mud['pastas'].include?(f)
+            f.visible = true
+            mud['pastas'] << f
+          end
+          next if l.visible?
+          l.visible = true
+          mud['tags'] << l
+        end
+        caminhos.each do |cam|
+          cam.each do |e|
+            next unless e.valid? && e.respond_to?(:hidden?) && e.hidden?
+            e.hidden = false
+            mud['ents'] << e
+          end
+        end
+        mud
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Revelar: #{e.message}"
+        mud || { 'tags' => [], 'pastas' => [], 'ents' => [] }
+      end
+
+      def self.restaurar_revelados(mud)
+        return unless mud
+        mud['ents'].each { |e| e.hidden = true if e.valid? }
+        mud['tags'].each { |l| l.visible = false if l.valid? }
+        mud['pastas'].each { |f| f.visible = false if f.valid? }
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Restaurar visibilidade: #{e.message}"
+      end
+
       def self.ocultar_exceto(caminhos)
         manter = caminhos.flatten
         moveis = caminhos.map(&:last)

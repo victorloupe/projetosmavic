@@ -1,8 +1,8 @@
 {
-    "version": "0.28.3",
+    "version": "0.28.4",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "0a4d461b367016ff2e7de5b3d11d8862216741c005a8bb3a5124aba7c2387dbd",
-    "changelog": "Cotas do LayOut sem sobreposição: cada número procura uma faixa livre, a cota total e o símbolo do corte se afastam dos números; rótulos das frentes (porta, basculante, gaveta) cabem na peça ou são abreviados",
+    "sha256": "8d2821541550a38f8bf666cee6df0b2bdc498266db2604c0593bf14d0ef6f7c6",
+    "changelog": "Cenas sempre mostram o móvel, de qualquer cena: liga a tag do móvel, das pastas e dos grupos onde ele está e tira o oculto; confere e corrige cenas antigas; Gerar no LayOut volta para a sua cena",
     "mandatory": false,
-    "published_at": "2026-12-19"
+    "published_at": "2026-12-20"
 }

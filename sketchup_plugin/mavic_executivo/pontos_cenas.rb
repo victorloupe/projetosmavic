@@ -154,6 +154,7 @@ module MAVIC
         fill_cor_orig = Marcenaria.ro_tem?(ro, 'SectionCutFillColor') ? ro['SectionCutFillColor'] : nil
         ocultos_imovel = []
         ocultos = []
+        revelados = nil
         nomes = []
 
         begin
@@ -162,6 +163,7 @@ module MAVIC
           if !cams_im.empty?
             cams_pts = pontos(cat).map { |p| Marcenaria.encontrar_caminho(m.entities, p['g']) }.compact
             ocultos_imovel = Marcenaria.ocultar_exceto(cams_im + cams_pts)
+            revelados = Marcenaria.revelar(cams_im + cams_pts)
           end
 
           # Na planta baixa, oculta caixas 3D e textos 3D dos pontos pois o LayOut desenha os símbolos vetoriais limpos
@@ -219,6 +221,7 @@ module MAVIC
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
           ocultos_imovel.each { |e| e.hidden = false if e.valid? }
+          Marcenaria.restaurar_revelados(revelados)
           m.entities.active_section_plane = nil
           ro['DisplaySectionPlanes'] = mostra_cortes
           ro['SectionCutFilled'] = fill_orig unless fill_orig.nil?

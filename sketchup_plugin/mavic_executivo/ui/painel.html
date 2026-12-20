@@ -100,6 +100,7 @@
   .nova-versao:hover{border-color:var(--line2);color:var(--accent-2);background:var(--accent-soft)}
   .nova-versao.on{border-color:transparent;background:var(--accent-grad);color:#fff;box-shadow:0 4px 14px rgba(146,98,58,.35)}
   .nova-versao.girando svg{animation:girar 1s linear infinite}
+  @media (max-width:520px){ #btnInicio .txt-inicio{display:none} #btnInicio{padding:5px 8px} }
   @keyframes girar{to{transform:rotate(360deg)}}
 
   /* ===== ABAS SUBLINHADAS ===== */
@@ -743,6 +744,7 @@
       </div>
     </div>
     <div class="brand-acoes">
+      <button type="button" id="btnInicio" class="nova-versao" onclick="irInicio()" title="Volta ao modelo inteiro: sai da edição, mostra tudo o que as cenas esconderam e enquadra na tela"></button>
       <button type="button" id="novaVersao" class="nova-versao" onclick="verificarAtualizacao()" title="Procurar versão nova do plugin"></button>
       <button type="button" id="btnLimparTopo" class="ico-btn" onclick="abrirLimpeza()" title="Limpeza do arquivo"></button>
       <button type="button" id="btnTema" class="ico-btn" onclick="alternarTema()" title="Alternar modo claro / escuro"></button>
@@ -769,6 +771,7 @@
 // ================= ícones =================
 const I = {
   plus:'<path d="M12 5v14M5 12h14"/>',
+  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   save:'<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
   target:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   trash:'<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>',
@@ -934,7 +937,13 @@ function elevacao(itens){
 }
 
 // ================= mensagens do SketchUp =================
+function irInicio(){
+  sketchup.irInicio();
+  toast('Modelo inteiro na tela');
+}
 function atualizarTopo(){
+  const bi = document.getElementById('btnInicio');
+  if (bi && !bi.innerHTML) bi.innerHTML = ico('home', 11) + '<span class="txt-inicio">Início</span>';
   const l = S.limpeza || {};
   const sujeira = (l.gerados || 0) + (l.cenas || 0);
   const btn = document.getElementById('btnLimparTopo');

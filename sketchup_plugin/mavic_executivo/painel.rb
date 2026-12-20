@@ -221,6 +221,7 @@ module MAVIC
         end
 
         dlg.add_action_callback('sairFerramenta') { |_c| Sketchup.active_model.select_tool(nil) }
+        dlg.add_action_callback('irInicio') { |_c| AutoCenas.pausar { Marcenaria.ir_inicio } }
 
         dlg.add_action_callback('salvarBiblioteca') do |_c, txt|
           Biblioteca.salvar(json(txt))

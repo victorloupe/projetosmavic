@@ -1072,6 +1072,42 @@ module MAVIC
         end
       end
 
+      # Junta trechos menores que `minimo` mm no papel (não cabe número): tira o ponto do meio e soma ao vizinho
+      # menor. As pontas ficam; a cadeia continua somando o total.
+      def self.enxugar_cadeia(pts, eixo, minimo = 1.9)
+        pts = pts.dup
+        while pts.size > 2
+          segs = (0...(pts.size - 1)).map { |i| (pts[i + 1][eixo] - pts[i][eixo]).abs }
+          i = (0...segs.size).min_by { |k| segs[k] }
+          break if segs[i] >= minimo
+          rm = if i.zero?
+                 1
+               elsif i == segs.size - 1
+                 i
+               else
+                 segs[i - 1] <= segs[i + 1] ? i : i + 1
+               end
+          pts.delete_at(rm)
+        end
+        pts
+      end
+
+      # Posições para o número de um trecho, da melhor para a pior: na linha (dentro/fora), deslizando um pouco
+      # ao longo da linha, pela ponta da cadeia e, por último, uma faixa a mais por fora. Nunca mais longe que isso.
+      def self.candidatos_numero(c, dentro, fora, passo, desliza, ponta_ini, ponta_fim)
+        out = [[c, dentro], [c, fora]]
+        [1, -1, 2, -2].each do |k|
+          out << [c + k * desliza, dentro]
+          out << [c + k * desliza, fora]
+        end
+        out << [ponta_ini, dentro] if ponta_ini
+        out << [ponta_fim, dentro] if ponta_fim
+        fora2 = fora + passo
+        out << [c, fora2]
+        [1, -1].each { |k| out << [c + k * desliza, fora2] }
+        out
+      end
+
       def self.desenhar_cadeia_cota(vp, pts3_vals, dir_fora3, lim_papel, nivel, total: false)
         return if pts3_vals.size < 2
         # Projeta pontos e direção para fora no papel
@@ -1111,8 +1147,9 @@ module MAVIC
           if nivel > 1 && ocupado_cota[chave]
             line_y = sinal > 0 ? [line_y, ocupado_cota[chave] + 3.0].max : [line_y, ocupado_cota[chave] - 3.0].min
           end
-          pts = proj.sort_by { |p| p[0] }
+          pts = enxugar_cadeia(proj.sort_by { |p| p[0] }, 0)
           return if (pts.last[0] - pts.first[0]).abs < 1.5
+          return if !total && pts.size <= 2 && proj.size > 2 # sobrou só o total: a cota total já mostra
 
           # Linha principal da cota
           linha_cor(pts.first[0], line_y, pts.last[0], line_y, COR_COTA_LIN, total ? 0.30 : 0.24)
@@ -1143,12 +1180,11 @@ module MAVIC
             cx = (ax + bx) / 2.0
             dentro = line_y - sinal * (mh + 0.35)
             fora = line_y + sinal * (mh + 0.45)
-            cands = [[cx, dentro], [cx, fora]]
-            # trechos das pontas: o número pode sair pela ponta da cadeia, na mesma linha
-            cands << [pts.first[0] - mw - 1.4, dentro] if i.zero? && seg_mm < 2 * mw
-            cands << [pts.last[0] + mw + 1.4, dentro] if i == nseg - 1 && seg_mm < 2 * mw
-            (1..6).each { |k| cands << [cx, fora + sinal * k * (2 * mh + 0.4)] }
-            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || cands.last
+            cands = candidatos_numero(cx, dentro, fora, sinal * (2 * mh + 0.4), mw * 0.7,
+                                      i.zero? && seg_mm < 2 * mw ? pts.first[0] - mw - 1.4 : nil,
+                                      i == nseg - 1 && seg_mm < 2 * mw ? pts.last[0] + mw + 1.4 : nil)
+              .map { |x, y| [x, y] }
+            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || [cx, fora]
             caixas_cota << [tx - mw, ty - mh, tx + mw, ty + mh]
             marcar_ocupado(chave, ty + sinal * mh)
             ft = texto_cor(txt, tx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
@@ -1168,7 +1204,8 @@ module MAVIC
           if nivel > 1 && ocupado_cota[chave]
             line_x = sinal > 0 ? [line_x, ocupado_cota[chave] + 3.0].max : [line_x, ocupado_cota[chave] - 3.0].min
           end
-          pts = proj.sort_by { |p| p[1] }
+          pts = enxugar_cadeia(proj.sort_by { |p| p[1] }, 1)
+          return if !total && pts.size <= 2 && proj.size > 2
           return if (pts.last[1] - pts.first[1]).abs < 1.5
 
           # Linha principal da cota
@@ -1198,11 +1235,12 @@ module MAVIC
             cy = (ay + by) / 2.0
             dentro = line_x - sinal * (mw + 0.35)
             fora = line_x + sinal * (mw + 0.45)
-            cands = [[dentro, cy], [fora, cy]]
-            cands << [dentro, pts.first[1] - mh - 1.4] if i.zero? && seg_mm < 2 * mh
-            cands << [dentro, pts.last[1] + mh + 1.4] if i == nseg - 1 && seg_mm < 2 * mh
-            (1..6).each { |k| cands << [fora + sinal * k * (2 * mw + 0.4), cy] }
-            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || cands.last
+            # mesma lógica da horizontal, com os eixos trocados
+            cands = candidatos_numero(cy, dentro, fora, sinal * (2 * mw + 0.4), mh * 0.7,
+                                      i.zero? && seg_mm < 2 * mh ? pts.first[1] - mh - 1.4 : nil,
+                                      i == nseg - 1 && seg_mm < 2 * mh ? pts.last[1] + mh + 1.4 : nil)
+              .map { |y, x| [x, y] }
+            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || [fora, cy]
             caixas_cota << [tx - mw, ty - mh, tx + mw, ty + mh]
             marcar_ocupado(chave, tx + sinal * mw)
             ft = texto_cor(txt, tx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
@@ -2235,7 +2273,7 @@ module MAVIC
         bol_ant = defined?(Bolinhas) ? Bolinhas.temporario(m, false) : nil
 
         ro = m.rendering_options
-        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry DisplaySectionPlanes SectionCutFilled SectionCutFillColor]
+        chaves_ro = %w[BackgroundColor SkyColor GroundColor DrawGround DrawHorizon DisplaySky DisplayFog DisplaySketchAxes HideConstructionGeometry DisplaySectionPlanes DisplaySectionCuts SectionCutFilled SectionCutFillColor]
         ro_orig = {}
         chaves_ro.each { |k| ro_orig[k] = ro[k] if Marcenaria.ro_tem?(ro, k) }
         branco = Sketchup::Color.new(255, 255, 255)
@@ -2275,6 +2313,7 @@ module MAVIC
             Marcenaria.ro_set(ro, 'HideConstructionGeometry', true)
             Marcenaria.ro_set(ro, 'DisplaySectionPlanes', false)
             eh_corte = nome.end_with?(' - Corte lateral') || nome.end_with?(' - Corte BB')
+            Marcenaria.ro_set(ro, 'DisplaySectionCuts', true)
             Marcenaria.ro_set(ro, 'SectionCutFilled', eh_corte)
             Marcenaria.ro_set(ro, 'SectionCutFillColor', cor_corte) if eh_corte
 
@@ -2559,8 +2598,13 @@ module MAVIC
         tags_cot = [Marcenaria::TAG_COT_PLANTA, Marcenaria::TAG_COT_FRONTAL, Marcenaria::TAG_COT_CORTE, Marcenaria::TAG_COT_CORTE_B, Marcenaria::TAG_COT_INTERNA]
                      .map { |tn| m.layers[tn] }.compact
         cor_corte = Sketchup::Color.new(58, 55, 52)
+        sem_tag = m.layers[0]
         moveis.each do |mv|
           next unless mv.valid?
+          # planos de corte antigos que ficaram numa tag: passam para "sem tag" (tag desligada = corte não aparece)
+          mv.definition.entities.grep(Sketchup::SectionPlane).each do |sp|
+            sp.layer = sem_tag if sem_tag && sp.layer != sem_tag && sp.get_attribute(Marcenaria::DICT_GER, 'tipo')
+          end
           nome_mv = Marcenaria.dados_movel(mv)['nome']
           (Marcenaria::CENAS + ['Corte BB']).each do |c|
             pg = m.pages["#{nome_mv} - #{c}"]
@@ -2569,6 +2613,7 @@ module MAVIC
             if pg.respond_to?(:rendering_options)
               Marcenaria.ro_set(pg.rendering_options, 'HideConstructionGeometry', true)
               Marcenaria.ro_set(pg.rendering_options, 'DisplaySectionPlanes', false)
+              Marcenaria.ro_set(pg.rendering_options, 'DisplaySectionCuts', true)
               if c == 'Corte lateral' || c == 'Corte BB'
                 Marcenaria.ro_set(pg.rendering_options, 'SectionCutFilled', true)
                 Marcenaria.ro_set(pg.rendering_options, 'SectionCutFillColor', cor_corte)

@@ -1405,6 +1405,8 @@ module MAVIC
           normal = inverter ? vt(1, 0, 0) : vt(-1, 0, 0)
         end
         sp = ents.add_section_plane([pt_corte.transform(tf), normal.transform(tf)])
+        # sem tag: um plano numa tag desligada não corta nada
+        sp.layer = model.layers[0] if sp.respond_to?(:layer=) && model.layers[0]
         sp.set_attribute(DICT_GER, 'tipo', nome_tipo)
         sp.name = "MAVIC #{nome_tipo}" if sp.respond_to?(:name=)
         sp
@@ -1499,6 +1501,7 @@ module MAVIC
         ro = m.rendering_options
         fill_orig = ro_tem?(ro, 'SectionCutFilled') ? ro['SectionCutFilled'] : nil
         fill_cor_orig = ro_tem?(ro, 'SectionCutFillColor') ? ro['SectionCutFillColor'] : nil
+        cortes_orig = ro_tem?(ro, 'DisplaySectionCuts') ? ro['DisplaySectionCuts'] : nil
         cor_corte = Sketchup::Color.new(58, 55, 52)
         ocultos = []
         ents = defn(movel).entities
@@ -1528,7 +1531,10 @@ module MAVIC
             tag(TAG_IGNORAR).visible = persp ? true : false
             (le = m.layers[TAG_ELETRO]) && le.visible = true
             (lo = m.layers[TAG_ELETRO_OCULTO]) && lo.visible = false
+            # mostrar cortes de seção sempre ligado: se estiver desligado na hora, a cena nasce sem corte
+            ro_set(ro, 'DisplaySectionCuts', true)
             if sp_ativo
+              sp_ativo.layer = m.layers[0] if sp_ativo.respond_to?(:layer=) && m.layers[0]
               sp_ativo.activate
               ro_set(ro, 'SectionCutFilled', true)
               ro_set(ro, 'SectionCutFillColor', cor_corte)
@@ -1558,6 +1564,7 @@ module MAVIC
             if pg_nova && pg_nova.respond_to?(:rendering_options)
               ro_set(pg_nova.rendering_options, 'HideConstructionGeometry', true)
               ro_set(pg_nova.rendering_options, 'DisplaySectionPlanes', false)
+              ro_set(pg_nova.rendering_options, 'DisplaySectionCuts', true)
               if sp_ativo
                 ro_set(pg_nova.rendering_options, 'SectionCutFilled', true)
                 ro_set(pg_nova.rendering_options, 'SectionCutFillColor', cor_corte)
@@ -1596,6 +1603,7 @@ module MAVIC
           ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)
           ro_set(ro, 'SectionCutFilled', fill_orig) unless fill_orig.nil?
           ro_set(ro, 'SectionCutFillColor', fill_cor_orig) unless fill_cor_orig.nil?
+          ro_set(ro, 'DisplaySectionCuts', cortes_orig) unless cortes_orig.nil?
           vis_orig.each { |n, v| tag(n).visible = v }
           # Deixa a vista de trabalho limpa (cada cena já tem suas próprias tags ligadas)
           TAGS_GERADAS.each { |n| tag(n).visible = false }

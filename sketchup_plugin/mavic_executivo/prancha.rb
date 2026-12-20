@@ -1074,7 +1074,7 @@ module MAVIC
 
       # Junta trechos menores que `minimo` mm no papel (não cabe número): tira o ponto do meio e soma ao vizinho
       # menor. As pontas ficam; a cadeia continua somando o total.
-      def self.enxugar_cadeia(pts, eixo, minimo = 1.9)
+      def self.enxugar_cadeia(pts, eixo, minimo = 0.7)
         pts = pts.dup
         while pts.size > 2
           segs = (0...(pts.size - 1)).map { |i| (pts[i + 1][eixo] - pts[i][eixo]).abs }
@@ -1300,20 +1300,15 @@ module MAVIC
           desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w0), w0], [pt.call(u0, v0, w1), w1]], vt.call(-10.0, 0, 0), lim, wi.size > 2 ? 2 : 1, total: true)
 
         when 'planta'
-          us_pl = us_topo.size > 2 ? us_topo : us_frente
-          if us_pl.size > 2
-            desenhar_cadeia_cota(vp, us_pl.map { |u| [pt.call(u, v0, w1), u] }, vt.call(0, -10.0, 0), lim, 1)
-          end
-          desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w1), u0], [pt.call(u1, v0, w1), u1]], vt.call(0, -10.0, 0), lim, us_pl.size > 2 ? 2 : 1, total: true)
-          if vs.size > 2
-            desenhar_cadeia_cota(vp, vs.map { |v| [pt.call(u1, v, w1), v] }, vt.call(10.0, 0, 0), lim, 1)
-          end
-          desenhar_cadeia_cota(vp, [[pt.call(u1, v0, w1), v0], [pt.call(u1, v1, w1), v1]], vt.call(10.0, 0, 0), lim, vs.size > 2 ? 2 : 1, total: true)
+          # vista superior: só as medidas gerais do móvel (largura e profundidade totais);
+          # o detalhe dos módulos fica na vista frontal
+          desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w1), u0], [pt.call(u1, v0, w1), u1]], vt.call(0, -10.0, 0), lim, 1, total: true)
+          desenhar_cadeia_cota(vp, [[pt.call(u1, v0, w1), v0], [pt.call(u1, v1, w1), v1]], vt.call(10.0, 0, 0), lim, 1, total: true)
 
         when 'corte_b'
           if dc['corte_b_dir'] == 'long'
             # corte longitudinal: vista de frente no plano do corte (larguras internas embaixo, alturas à esquerda)
-            vc = v0 + (v1 - v0) * Marcenaria.clamp_corte(dc['corte_b_pos'], 0.5)
+            vc = dc['corte_b_c'] || (v0 + (v1 - v0) * Marcenaria.clamp_corte(dc['corte_b_pos'], 0.5))
             if ui.size > 2
               desenhar_cadeia_cota(vp, ui.map { |u| [pt.call(u, vc, w0), u] }, vt.call(0, 0, -10.0), lim, 1)
             end
@@ -1323,20 +1318,20 @@ module MAVIC
             end
             desenhar_cadeia_cota(vp, [[pt.call(u0, vc, w0), w0], [pt.call(u0, vc, w1), w1]], vt.call(-10.0, 0, 0), lim, wi.size > 2 ? 2 : 1, total: true)
           else
-            desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, dc['corte_b_pos'])
+            desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, dc['corte_b_pos'], dc['corte_b_c'])
           end
         when 'corte'
-          desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, dc['corte_pos'])
+          desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, dc['corte_pos'], dc['corte_u'])
         end
       rescue StandardError => e
         puts "[MAVIC Executivo] Cotas vista #{k}: #{e.message}"
       end
 
-      def self.desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, pos_c)
+      def self.desenhar_cotas_corte_trans(vp, pt, vt, lim, dc, pos_c, coord = nil)
         u0, u1, v0, v1, w0, w1 = dc['u0'], dc['u1'], dc['v0'], dc['v1'], dc['w0'], dc['w1']
         vs = dc['vs']
         ws = dc['ws']
-        uc = u0 + (u1 - u0) * Marcenaria.clamp_corte(pos_c, 0.5)
+        uc = coord || (u0 + (u1 - u0) * Marcenaria.clamp_corte(pos_c, 0.5))
         if vs.size > 2
           desenhar_cadeia_cota(vp, vs.map { |v| [pt.call(uc, v, w0), v] }, vt.call(0, 0, -10.0), lim, 1)
         end
@@ -1389,8 +1384,7 @@ module MAVIC
         tem_cota_topo = (k == 'frontal' && dc['us_topo'] && dc['us_topo'].size > 2)
         tem_2_baixo =
           if k == 'planta'
-            us_pl = (dc['us_topo'] && dc['us_topo'].size > 2) ? dc['us_topo'] : dc['us_frente']
-            us_pl && us_pl.size > 2
+            false
           else
             dc['us_frente'] && dc['us_frente'].size > 2
           end
@@ -1403,21 +1397,21 @@ module MAVIC
         y_top_base = [y_top_base, oc_cima - r * 1.6 - 1.2].min if oc_cima
         y_bot_base = [y_bot_base, oc_baixo + r * 1.6 + 1.2].max if oc_baixo
 
-        cortes = [['A', dc['corte_pos'], dc['inverter'] ? true : false]]
+        cortes = [['A', dc['corte_pos'], dc['inverter'] ? true : false, dc['corte_u']]]
         if dc['corte_b']
           if dc['corte_b_dir'] == 'long'
             # corte longitudinal: só aparece na planta, como linha atravessando o móvel de um lado ao outro
             desenhar_corte_longitudinal(vp, pt, vt, lim, dc, folha_num, r) if k == 'planta'
           else
-            cortes << ['B', dc['corte_b_pos'], dc['corte_b_inv'] ? true : false]
+            cortes << ['B', dc['corte_b_pos'], dc['corte_b_inv'] ? true : false, dc['corte_b_c']]
           end
         end
 
         cxs_anteriores = []
         max_y_bot = nil
 
-        cortes.each do |letra, pos, inv|
-          uc = u0 + (u1 - u0) * Marcenaria.clamp_corte(pos, 0.5)
+        cortes.each do |letra, pos, inv, coord|
+          uc = coord || (u0 + (u1 - u0) * Marcenaria.clamp_corte(pos, 0.5))
           p_ref = pt.call(uc, vm, wm)
           q_ref = vp.model_to_paper_point(p_ref) rescue nil
           next unless q_ref
@@ -1460,7 +1454,7 @@ module MAVIC
       def self.desenhar_corte_longitudinal(vp, pt, vt, lim, dc, folha_num, r)
         u0, u1, v0, v1 = dc['u0'], dc['u1'], dc['v0'], dc['v1']
         wm = (dc['w0'] + dc['w1']) / 2.0
-        vc = v0 + (v1 - v0) * Marcenaria.clamp_corte(dc['corte_b_pos'], 0.5)
+        vc = dc['corte_b_c'] || (v0 + (v1 - v0) * Marcenaria.clamp_corte(dc['corte_b_pos'], 0.5))
         pa = vp.model_to_paper_point(pt.call(u0, vc, wm)) rescue nil
         pb = vp.model_to_paper_point(pt.call(u1, vc, wm)) rescue nil
         return unless pa && pb
@@ -1483,7 +1477,7 @@ module MAVIC
         oy /= ol
         # a linha atravessa o móvel; a cabeça do lado das cotas laterais fica depois delas
         ext_a = 8.0
-        ext_b = dc['vs'] && dc['vs'].size > 2 ? 20.5 : 14.5
+        ext_b = 14.5 # vista superior só tem a cota total de profundidade
         x1, y1 = ax - ex * ext_a, ay - ey * ext_a
         x2, y2 = bx + ex * ext_b, by + ey * ext_b
         linha_com_vaos(x1 + ex * r, y1 + ey * r, x2 - ex * r, y2 - ey * r, PRETO, 0.30)

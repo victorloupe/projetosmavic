@@ -1,8 +1,8 @@
 {
-    "version": "0.28.5",
+    "version": "0.28.6",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "3e44afafdf8882a07c0acad79d7a93013761f0f970ef5d8d0a65accfda2eb881",
-    "changelog": "Cortes AA/BB voltam a cortar (liga Mostrar cortes de seção nas cenas e tira o plano de corte de tags); cotas: trechos pequenos demais para a escala são somados ao vizinho e os números ficam junto da linha",
+    "sha256": "ab109863785f3f9e934cce19d3b8d9e5c1565b26b75789a5dfff2051b8875403",
+    "changelog": "Cortes do projeto (planos de corte fora dos móveis) não entram mais nas cenas do caderno: o móvel não some; cenas antigas são consertadas na prévia e ao gerar",
     "mandatory": false,
     "published_at": "2026-12-20"
 }

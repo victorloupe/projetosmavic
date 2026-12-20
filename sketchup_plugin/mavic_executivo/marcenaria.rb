@@ -1508,7 +1508,10 @@ module MAVIC
         nomes = []
 
         revelados = nil
+        cortes_alheios = nil
         begin
+          # um corte do projeto (fora do móvel) ativo agora entraria em todas as cenas e poderia sumir com o móvel
+          cortes_alheios = desligar_cortes(contextos_acima([caminho]))
           ocultos = ocultar_exceto([caminho])
           # o móvel aparece na cena mesmo que a cena atual esconda a tag dele ou o grupo onde ele está
           revelados = revelar([caminho])
@@ -1600,6 +1603,7 @@ module MAVIC
         ensure
           ocultos.each { |e| e.hidden = false if e.valid? }
           restaurar_revelados(revelados)
+          religar_cortes(cortes_alheios)
           ents.active_section_plane = nil if ents && ents.respond_to?(:active_section_plane=)
           ro_set(ro, 'SectionCutFilled', fill_orig) unless fill_orig.nil?
           ro_set(ro, 'SectionCutFillColor', fill_cor_orig) unless fill_cor_orig.nil?
@@ -1613,6 +1617,33 @@ module MAVIC
       end
 
       # Oculta tudo, menos os móveis indicados (e os grupos que os contêm)
+      # Contextos acima dos móveis (o modelo e cada grupo do caminho, sem o próprio móvel): é onde ficam
+      # os cortes do projeto do usuário, que não podem entrar nas cenas do caderno
+      def self.contextos_acima(caminhos)
+        out = [model.entities]
+        caminhos.each { |cam| cam[0..-2].each { |e| out << defn(e).entities if e.valid? } }
+        out.uniq
+      end
+
+      # Desliga os cortes ativos nesses contextos; devolve o que estava ativo para restaurar depois
+      def self.desligar_cortes(contextos)
+        contextos.map do |c|
+          next nil unless c.respond_to?(:active_section_plane) && c.active_section_plane
+          antes = c.active_section_plane
+          c.active_section_plane = nil
+          [c, antes]
+        end.compact
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Desligar cortes: #{e.message}"
+        []
+      end
+
+      def self.religar_cortes(lista)
+        (lista || []).each { |c, sp| c.active_section_plane = sp if sp && sp.valid? }
+      rescue StandardError => e
+        puts "[MAVIC Executivo] Religar cortes: #{e.message}"
+      end
+
       # Tags que o próprio plugin liga/desliga em cada cena (as demais seguem o modelo)
       def self.tags_proprias
         nomes = TAGS_GERADAS + [TAG_FRENTES, TAG_IGNORAR, TAG_ELETRO, TAG_ELETRO_OCULTO]

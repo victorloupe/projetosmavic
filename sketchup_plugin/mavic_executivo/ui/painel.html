@@ -1150,7 +1150,9 @@ function receberGerarTudo(r){
   S.gerando = null;
   if (r && r.ok){
     const n = (r.moveis || []).length;
-    toast(`Pronto: ${n} móve${n === 1 ? 'l' : 'is'} · ${r.cenas} cenas (${r.segundos}s)`);
+    const c = (r.corrigidas || []).length;
+    toast(`Pronto: ${n} móve${n === 1 ? 'l' : 'is'} · ${r.cenas} cenas (${r.segundos}s)` +
+      (c ? ` · ${c} cena${c === 1 ? '' : 's'} corrigida${c === 1 ? '' : 's'} (escondia${c === 1 ? '' : 'm'} o móvel)` : ''));
     if (S.previa) S.previaVelha = true;
   }
   render();

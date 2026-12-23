@@ -1041,10 +1041,6 @@ module MAVIC
         tam * 0.3528 * 0.5 + 0.25
       end
 
-      def self.caixa_livre?(cx0, cy0, cx1, cy1, folga = 0.5)
-        caixas_cota.none? { |c| cx0 < c[2] + folga && cx1 > c[0] - folga && cy0 < c[3] + folga && cy1 > c[1] - folga }
-      end
-
       # Linha que abre um vãozinho onde cruza um número de cota (só linhas verticais ou horizontais no papel)
       def self.linha_com_vaos(x1, y1, x2, y2, rgb, esp)
         vert = (x2 - x1).abs < 0.05
@@ -1092,20 +1088,40 @@ module MAVIC
         pts
       end
 
-      # Posições para o número de um trecho, da melhor para a pior: na linha (dentro/fora), deslizando um pouco
-      # ao longo da linha, pela ponta da cadeia e, por último, uma faixa a mais por fora. Nunca mais longe que isso.
-      def self.candidatos_numero(c, dentro, fora, passo, desliza, ponta_ini, ponta_fim)
-        out = [[c, dentro], [c, fora]]
-        [1, -1, 2, -2].each do |k|
-          out << [c + k * desliza, dentro]
-          out << [c + k * desliza, fora]
+      # Centros dos números ao longo da linha: cada um no meio do seu trecho e, se encostar no vizinho, os dois
+      # se afastam o mínimo possível. `meias` = metade do espaço que cada número ocupa ao longo da linha.
+      def self.espalhar_numeros(centros, meias, folga = 0.3)
+        acum = [0.0]
+        (1...centros.size).each { |i| acum << acum[i - 1] + meias[i - 1] + meias[i] + folga }
+        blocos = []
+        centros.each_with_index do |c, i|
+          blocos << [c - acum[i], 1]
+          while blocos.size > 1 && blocos[-2][0] > blocos[-1][0]
+            v2, n2 = blocos.pop
+            v1, n1 = blocos.pop
+            blocos << [(v1 * n1 + v2 * n2) / (n1 + n2), n1 + n2]
+          end
         end
-        out << [ponta_ini, dentro] if ponta_ini
-        out << [ponta_fim, dentro] if ponta_fim
-        fora2 = fora + passo
-        out << [c, fora2]
-        [1, -1].each { |k| out << [c + k * desliza, fora2] }
-        out
+        blocos.flat_map { |v, n| [v] * n }.each_with_index.map { |v, i| v + acum[i] }
+      end
+
+      # Decide como escrever os números da cadeia inteira (todos iguais, em uma fileira só):
+      # ao longo da linha quando cada um cabe junto do seu trecho; senão, atravessados à linha, que ocupam
+      # só a altura da letra e por isso cabem empilhados. Retorna [atravessado?, tamanho da fonte, centros].
+      def self.arranjar_numeros(segs, txts, total)
+        centros = segs.map { |a, b| (a + b) / 2.0 }
+        dentro = lambda do |pos|
+          pos.each_with_index.all? { |q, i| (q - centros[i]).abs <= [(segs[i][1] - segs[i][0]) * 0.3, 0.35].max }
+        end
+        return [false, 6.0, centros] if total
+        [5.6, 5.0].each do |tam|
+          pos = espalhar_numeros(centros, txts.map { |t| meia_largura_cota(t, tam) })
+          return [false, tam, pos] if dentro.call(pos)
+        end
+        [5.0, 4.4].each do |tam|
+          pos = espalhar_numeros(centros, txts.map { tam * 0.3528 * 0.5 }, 0.2)
+          return [true, tam, pos] if dentro.call(pos) || tam < 5.0
+        end
       end
 
       def self.desenhar_cadeia_cota(vp, pts3_vals, dir_fora3, lim_papel, nivel, total: false)
@@ -1123,132 +1139,70 @@ module MAVIC
 
         vnx = (q_dir.x - q_base.x) / MM
         vny = (q_dir.y - q_base.y) / MM
-        nlen = Math.hypot(vnx, vny)
-        return if nlen < 1e-4
-        nx = vnx / nlen
-        ny = vny / nlen
+        return if Math.hypot(vnx, vny) < 1e-4
 
-        off_mm = nivel == 1 ? 6.0 : 11.8
-        gap_mm = 1.6
-        pass_mm = 1.3
-        eh_horiz = ny.abs >= nx.abs
+        # eixo ao longo da linha (al) e eixo para fora (fo): 0 = x, 1 = y
+        eh_horiz = vny.abs >= vnx.abs
+        al, fo = eh_horiz ? [0, 1] : [1, 0]
+        sinal = (eh_horiz ? vny : vnx) >= 0 ? 1.0 : -1.0
+        chave = [eh_horiz, sinal]
+        xy = ->(a, f) { eh_horiz ? [a, f] : [f, a] }
+        mais_fora = ->(vals) { sinal > 0 ? vals.max : vals.min }
 
-        if eh_horiz
-          # Cadeia horizontal (embaixo: ny > 0; em cima: ny < 0)
-          sinal = ny >= 0 ? 1.0 : -1.0
-          base_y =
-            if lim_papel
-              sinal > 0 ? [lim_papel[3], proj.map { |p| p[1] }.max].max : [lim_papel[2], proj.map { |p| p[1] }.min].min
-            else
-              sinal > 0 ? proj.map { |p| p[1] }.max : proj.map { |p| p[1] }.min
-            end
-          line_y = base_y + sinal * off_mm
-          chave = [true, sinal]
-          if nivel > 1 && ocupado_cota[chave]
-            line_y = sinal > 0 ? [line_y, ocupado_cota[chave] + 3.0].max : [line_y, ocupado_cota[chave] - 3.0].min
+        pts = enxugar_cadeia(proj.sort_by { |q| q[al] }, al)
+        return if (pts.last[al] - pts.first[al]).abs < 1.5
+        return if !total && pts.size <= 2 && proj.size > 2 # sobrou só o total: a cota total já mostra
+
+        borda = proj.map { |q| q[fo] }
+        borda << lim_papel[eh_horiz ? (sinal > 0 ? 3 : 2) : (sinal > 0 ? 1 : 0)] if lim_papel
+        base = mais_fora.call(borda)
+        ocupado = ocupado_cota[chave]
+        afasta = total ? 6.0 : 4.6
+        linha_f = base + sinal * afasta
+        # a linha de fora abre espaço para o próprio número, que fica do lado de dentro dela
+        linha_f = mais_fora.call([linha_f, ocupado + sinal * 3.3]) if nivel > 1 && ocupado
+
+        x1, y1 = xy.call(pts.first[al], linha_f)
+        x2, y2 = xy.call(pts.last[al], linha_f)
+        linha_cor(x1, y1, x2, y2, COR_COTA_LIN, total ? 0.30 : 0.24)
+
+        # a cadeia parcial de fora não atravessa a de dentro: chamada curta
+        ini = nivel > 1 && !total && ocupado ? mais_fora.call([base + sinal * 1.6, ocupado + sinal * 0.4]) : base + sinal * 1.6
+        pass = 1.3
+        sl = 1.05
+        marcar_ocupado(chave, linha_f + sinal * pass)
+
+        trechos = pts.each_cons(2).select { |a, b| (b[2] - a[2]).abs >= 10.mm.to_f }
+        return if trechos.empty?
+        txts = trechos.map { |a, b| fmt_metro_cota((b[2] - a[2]).abs) }
+        atravessado, tam, centros = arranjar_numeros(trechos.map { |a, b| [a[al], b[al]] }, txts, total)
+        # ao longo da linha: do lado de dentro; atravessado: do lado de fora, depois da ponta das chamadas
+        girado = eh_horiz ? atravessado : !atravessado
+        txts.each_with_index do |txt, i|
+          ml = meia_largura_cota(txt, tam)
+          ma = meia_altura_cota(tam)
+          m_fo = atravessado ? ml : ma
+          m_al = atravessado ? ma : ml
+          f = atravessado ? linha_f + sinal * (pass + 0.2 + m_fo) : linha_f - sinal * (m_fo + 0.35)
+          tx, ty = xy.call(centros[i], f)
+          mx, my = xy.call(m_al, m_fo)
+          caixas_cota << [tx - mx, ty - my, tx + mx, ty + my]
+          marcar_ocupado(chave, f + sinal * m_fo)
+          ft = texto_cor(txt, tx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
+          estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
+          # girado -90°: leitura de baixo para cima (NBR 10126)
+          if girado && defined?(Geom::Transformation2d)
+            ft.transform!(Geom::Transformation2d.rotation(Geom::Point2d.new(tx * MM, ty * MM), -Math::PI / 2.0)) rescue nil
           end
-          pts = enxugar_cadeia(proj.sort_by { |p| p[0] }, 0)
-          return if (pts.last[0] - pts.first[0]).abs < 1.5
-          return if !total && pts.size <= 2 && proj.size > 2 # sobrou só o total: a cota total já mostra
+        end
 
-          # Linha principal da cota
-          linha_cor(pts.first[0], line_y, pts.last[0], line_y, COR_COTA_LIN, total ? 0.30 : 0.24)
-
-          # Linhas de chamada + tiques 45°
-          pts.each do |px, py, _|
-            y_ini = (sinal > 0 ? [py, base_y].min : [py, base_y].max) + sinal * gap_mm
-            y_ini = base_y + sinal * gap_mm if (sinal > 0 && y_ini > base_y + gap_mm) || (sinal < 0 && y_ini < base_y - gap_mm)
-            linha_cor(px, y_ini, px, line_y + sinal * pass_mm, COR_COTA_LIN, 0.20)
-            sl = 1.05
-            linha_cor(px - sl, line_y + sl, px + sl, line_y - sl, COR_COTA_TIQ, 0.42)
-          end
-
-          # Números: cada um vai para a primeira faixa livre (dentro da linha, logo fora, e mais para fora),
-          # nunca em cima de outro número, da cota total ou de outra cadeia
-          marcar_ocupado(chave, line_y + sinal * pass_mm)
-          nseg = pts.size - 1
-          (0...nseg).each do |i|
-            ax, _, va = pts[i]
-            bx, _, vb = pts[i + 1]
-            dist_pol = (vb - va).abs
-            seg_mm = (bx - ax).abs
-            next if dist_pol < 10.mm.to_f || seg_mm < 1.0
-            txt = fmt_metro_cota(dist_pol)
-            tam = total ? 6.0 : (seg_mm < 7.0 ? 5.0 : 5.6)
-            mw = meia_largura_cota(txt, tam)
-            mh = meia_altura_cota(tam)
-            cx = (ax + bx) / 2.0
-            dentro = line_y - sinal * (mh + 0.35)
-            fora = line_y + sinal * (mh + 0.45)
-            cands = candidatos_numero(cx, dentro, fora, sinal * (2 * mh + 0.4), mw * 0.7,
-                                      i.zero? && seg_mm < 2 * mw ? pts.first[0] - mw - 1.4 : nil,
-                                      i == nseg - 1 && seg_mm < 2 * mw ? pts.last[0] + mw + 1.4 : nil)
-              .map { |x, y| [x, y] }
-            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || [cx, fora]
-            caixas_cota << [tx - mw, ty - mh, tx + mw, ty + mh]
-            marcar_ocupado(chave, ty + sinal * mh)
-            ft = texto_cor(txt, tx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
-            estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
-          end
-        else
-          # Cadeia vertical (direita: nx > 0; esquerda: nx < 0)
-          sinal = nx >= 0 ? 1.0 : -1.0
-          base_x =
-            if lim_papel
-              sinal > 0 ? [lim_papel[1], proj.map { |p| p[0] }.max].max : [lim_papel[0], proj.map { |p| p[0] }.min].min
-            else
-              sinal > 0 ? proj.map { |p| p[0] }.max : proj.map { |p| p[0] }.min
-            end
-          line_x = base_x + sinal * off_mm
-          chave = [false, sinal]
-          if nivel > 1 && ocupado_cota[chave]
-            line_x = sinal > 0 ? [line_x, ocupado_cota[chave] + 3.0].max : [line_x, ocupado_cota[chave] - 3.0].min
-          end
-          pts = enxugar_cadeia(proj.sort_by { |p| p[1] }, 1)
-          return if !total && pts.size <= 2 && proj.size > 2
-          return if (pts.last[1] - pts.first[1]).abs < 1.5
-
-          # Linha principal da cota
-          linha_cor(line_x, pts.first[1], line_x, pts.last[1], COR_COTA_LIN, total ? 0.30 : 0.24)
-
-          # Linhas de chamada + tiques 45°
-          pts.each do |px, py, _|
-            x_ini = base_x + sinal * gap_mm
-            linha_cor(x_ini, py, line_x + sinal * pass_mm, py, COR_COTA_LIN, 0.20)
-            sl = 1.05
-            linha_cor(line_x - sl, py + sl, line_x + sl, py - sl, COR_COTA_TIQ, 0.42)
-          end
-
-          # Textos girados -90° (leitura de baixo para cima, NBR 10126), na primeira faixa livre
-          marcar_ocupado(chave, line_x + sinal * pass_mm)
-          nseg = pts.size - 1
-          (0...nseg).each do |i|
-            _, ay, va = pts[i]
-            _, by, vb = pts[i + 1]
-            dist_pol = (vb - va).abs
-            seg_mm = (by - ay).abs
-            next if dist_pol < 10.mm.to_f || seg_mm < 1.0
-            txt = fmt_metro_cota(dist_pol)
-            tam = total ? 6.0 : (seg_mm < 7.0 ? 5.0 : 5.6)
-            mh = meia_largura_cota(txt, tam) # girado: a largura do texto vira altura
-            mw = meia_altura_cota(tam)
-            cy = (ay + by) / 2.0
-            dentro = line_x - sinal * (mw + 0.35)
-            fora = line_x + sinal * (mw + 0.45)
-            # mesma lógica da horizontal, com os eixos trocados
-            cands = candidatos_numero(cy, dentro, fora, sinal * (2 * mw + 0.4), mh * 0.7,
-                                      i.zero? && seg_mm < 2 * mh ? pts.first[1] - mh - 1.4 : nil,
-                                      i == nseg - 1 && seg_mm < 2 * mh ? pts.last[1] + mh + 1.4 : nil)
-              .map { |y, x| [x, y] }
-            tx, ty = cands.find { |x, y| caixa_livre?(x - mw, y - mh, x + mw, y + mh) } || [fora, cy]
-            caixas_cota << [tx - mw, ty - mh, tx + mw, ty + mh]
-            marcar_ocupado(chave, tx + sinal * mw)
-            ft = texto_cor(txt, tx, ty, tam, total, COR_COTA_TXT, Layout::FormattedText::ANCHOR_TYPE_CENTER_CENTER)
-            estilo(ft) { |st| st.text_alignment = Layout::Style::TEXT_ALIGN_CENTER if defined?(Layout::Style::TEXT_ALIGN_CENTER) && st.respond_to?(:text_alignment=) }
-            if defined?(Geom::Transformation2d)
-              ft.transform!(Geom::Transformation2d.rotation(Geom::Point2d.new(tx * MM, ty * MM), -Math::PI / 2.0)) rescue nil
-            end
-          end
+        # Linhas de chamada + tiques 45° (por último: a chamada abre um vão onde encostaria num número)
+        pts.each do |q|
+          ax, ay = xy.call(q[al], ini)
+          bx, by = xy.call(q[al], linha_f + sinal * pass)
+          linha_com_vaos(ax, ay, bx, by, COR_COTA_LIN, 0.20)
+          cx, cy = xy.call(q[al], linha_f)
+          linha_cor(cx - sl, cy + sl, cx + sl, cy - sl, COR_COTA_TIQ, 0.42)
         end
       rescue StandardError => e
         puts "[MAVIC Executivo] Cadeia cota: #{e.message}"
@@ -1271,7 +1225,9 @@ module MAVIC
         us_topo   = dc['us_topo']
         ws        = dc['ws']
         vs        = dc['vs']
-        ui        = dc['ui']
+        ui        = dc['ui_cima']
+        ui_b      = dc['ui_baixo']
+        us_meio   = dc['us_meio']
         wi        = dc['wi']
         uc        = (u0 + u1) / 2.0
 
@@ -1284,6 +1240,9 @@ module MAVIC
           if us_topo.size > 2
             desenhar_cadeia_cota(vp, us_topo.map { |u| [pt.call(u, v0, w1), u] }, vt.call(0, 0, 10.0), lim, 1)
           end
+          if us_meio.size > 2
+            desenhar_cadeia_cota(vp, us_meio.map { |u| [pt.call(u, v0, w1), u] }, vt.call(0, 0, 10.0), lim, 2)
+          end
           if ws.size > 2
             desenhar_cadeia_cota(vp, ws.map { |z| [pt.call(u1, v0, z), z] }, vt.call(10.0, 0, 0), lim, 1)
           end
@@ -1294,6 +1253,9 @@ module MAVIC
             desenhar_cadeia_cota(vp, ui.map { |u| [pt.call(u, v0, w1), u] }, vt.call(0, 0, 10.0), lim, 1)
           end
           desenhar_cadeia_cota(vp, [[pt.call(u0, v0, w1), u0], [pt.call(u1, v0, w1), u1]], vt.call(0, 0, 10.0), lim, ui.size > 2 ? 2 : 1, total: true)
+          if ui_b.size > 2
+            desenhar_cadeia_cota(vp, ui_b.map { |u| [pt.call(u, v0, w0), u] }, vt.call(0, 0, -10.0), lim, 1)
+          end
           if wi.size > 2
             desenhar_cadeia_cota(vp, wi.map { |z| [pt.call(u0, v0, z), z] }, vt.call(-10.0, 0, 0), lim, 1)
           end
@@ -1310,9 +1272,12 @@ module MAVIC
             # corte longitudinal: vista de frente no plano do corte (larguras internas embaixo, alturas à esquerda)
             vc = dc['corte_b_c'] || (v0 + (v1 - v0) * Marcenaria.clamp_corte(dc['corte_b_pos'], 0.5))
             if ui.size > 2
-              desenhar_cadeia_cota(vp, ui.map { |u| [pt.call(u, vc, w0), u] }, vt.call(0, 0, -10.0), lim, 1)
+              desenhar_cadeia_cota(vp, ui.map { |u| [pt.call(u, vc, w1), u] }, vt.call(0, 0, 10.0), lim, 1)
             end
-            desenhar_cadeia_cota(vp, [[pt.call(u0, vc, w0), u0], [pt.call(u1, vc, w0), u1]], vt.call(0, 0, -10.0), lim, ui.size > 2 ? 2 : 1, total: true)
+            if ui_b.size > 2
+              desenhar_cadeia_cota(vp, ui_b.map { |u| [pt.call(u, vc, w0), u] }, vt.call(0, 0, -10.0), lim, 1)
+            end
+            desenhar_cadeia_cota(vp, [[pt.call(u0, vc, w0), u0], [pt.call(u1, vc, w0), u1]], vt.call(0, 0, -10.0), lim, ui_b.size > 2 ? 2 : 1, total: true)
             if wi.size > 2
               desenhar_cadeia_cota(vp, wi.map { |z| [pt.call(u0, vc, z), z] }, vt.call(-10.0, 0, 0), lim, 1)
             end
@@ -1494,14 +1459,18 @@ module MAVIC
         w = cam.inject(Geom::Transformation.new) { |acc, e| acc * e.transformation }
         tw = w * Marcenaria.quadro(Marcenaria.dados_movel(mv)['frente'])
         out = []
-        (so_eletros ? [] : Marcenaria.ler_pecas(mv, so_marcadas: false)).each do |x|
+        lista = so_eletros ? [] : Marcenaria.ler_pecas(mv, so_marcadas: false)
+        lista.each do |x|
           f = x['f']
           next unless f && Marcenaria::FUNCOES[f] && Marcenaria::FUNCOES[f]['frente']
           txt = Marcenaria::FUNCOES[f]['texto']
           next unless txt
           bb = x['bb']
-          pt = Geom::Point3d.new((bb.min.x + bb.max.x) / 2.0, bb.min.y, (bb.min.z + bb.max.z) / 2.0).transform(tw)
-          larg_mm = bb.width.to_f * 25.4
+          # centraliza no pedaço que aparece (a frente pode entrar atrás de um painel)
+          xa, xb = Marcenaria.trecho_visivel(x, lista)
+          next unless xa
+          pt = Geom::Point3d.new((xa + xb) / 2.0, bb.min.y, (bb.min.z + bb.max.z) / 2.0).transform(tw)
+          larg_mm = (xb - xa) * 25.4
           alt_mm = bb.depth.to_f * 25.4
           out << [txt, pt, larg_mm, alt_mm]
         end

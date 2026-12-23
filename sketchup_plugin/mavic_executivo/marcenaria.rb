@@ -127,7 +127,7 @@ module MAVIC
       end
 
       def self.assinatura_cortes(cfg)
-        "v2|#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}|#{cfg['corte_b_dir']}"
+        "v3|#{cfg['corte_pos']}|#{cfg['inverter'] ? 1 : 0}|#{cfg['corte_b'] ? 1 : 0}|#{cfg['corte_b_pos']}|#{cfg['corte_b_inv'] ? 1 : 0}|#{cfg['corte_b_dir']}"
       end
 
       # "Impressão digital" das peças do móvel: tipo, tamanho e posição de cada peça marcada,
@@ -732,6 +732,7 @@ module MAVIC
       end
 
       # Coleta planos horizontais (Z) e verticais (X) apenas de faces soltas estruturais
+      # (cada plano vertical leva junto a faixa de altura: [x, z de baixo, z de cima])
       # (pula blocos decorativos e malhas high-poly com centenas de faces curvas)
       def self.planos_soltos(ents, tr, xs, zs, nivel = 0)
         return if nivel > 2
@@ -755,7 +756,7 @@ module MAVIC
             if eh_horiz && fbb.depth.to_f < 2.mm.to_f && fbb.width.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
               zs << fbb.min.z.to_f
             elsif eh_vert_x && fbb.width.to_f < 2.mm.to_f && fbb.depth.to_f > min_vao && fbb.height.to_f > 180.mm.to_f
-              xs << fbb.min.x.to_f
+              xs << [fbb.min.x.to_f, fbb.min.z.to_f, fbb.max.z.to_f]
             end
           elsif inst?(e) && nivel < 2
             next if gerado?(e)
@@ -1216,6 +1217,56 @@ module MAVIC
         out
       end
 
+      # Trecho [x0, x1] da peça que se enxerga de frente: o que passa por trás de outra peça mais à frente
+      # (painel, tamponamento) não conta, senão a cota marca uma borda que ninguém vê. nil = toda coberta.
+      def self.trecho_visivel(x, lista)
+        bb = x['bb']
+        a = bb.min.x.to_f
+        b = bb.max.x.to_f
+        folga = 5.mm.to_f
+        alt = (bb.max.z - bb.min.z).to_f
+        lista.each do |o|
+          next if o.equal?(x)
+          ob = o['bb']
+          next unless ob.min.y.to_f < bb.min.y.to_f - folga
+          next if [ob.max.z, bb.max.z].min.to_f - [ob.min.z, bb.min.z].max.to_f < alt * 0.9
+          oa = ob.min.x.to_f
+          obx = ob.max.x.to_f
+          return nil if oa <= a + folga && obx >= b - folga
+          if oa <= a + folga && obx > a
+            a = obx
+          elsif obx >= b - folga && oa < b
+            b = oa
+          end
+          return nil if b - a < folga
+        end
+        [a, b]
+      end
+
+      # Agrupa as frentes em fileiras (de baixo para cima). Porta que toma quase a altura toda entra em todas.
+      def self.fileiras_frentes(frentes, w0, w1)
+        altas, normais = frentes.partition { |x| (x['bb'].max.z - x['bb'].min.z).to_f > (w1 - w0) * 0.6 }
+        return (altas.empty? ? [] : [altas]) if normais.empty?
+        fil = []
+        normais.sort_by { |x| x['bb'].min.z.to_f }.each do |x|
+          a = x['bb'].min.z.to_f
+          b = x['bb'].max.z.to_f
+          ult = fil.last
+          if ult && a < ult['fim'] - 30.mm.to_f
+            ult['itens'] << x
+            ult['fim'] = [ult['fim'], b].max
+          else
+            fil << { 'fim' => b, 'itens' => [x] }
+          end
+        end
+        fil.map { |f| f['itens'] + altas }
+      end
+
+      # Todas as divisões de `a` já aparecem em `b`?
+      def self.cadeia_repetida?(a, b, tol = 20.mm)
+        a[1...-1].to_a.all? { |x| b.any? { |y| (x - y).abs < tol.to_f } }
+      end
+
       # Calcula todas as cadeias de cotas limpas de um móvel (usado tanto no SketchUp quanto nas cotas vetoriais do LayOut)
       def self.calcular_cadeias_cotas(movel, tf = nil, lista = nil, geral = nil)
         cfg = dados_movel(movel)
@@ -1251,45 +1302,61 @@ module MAVIC
             f.empty? ? lista.select { |x| x['bb'].diagonal.to_f > 250.mm.to_f } : f
           end
 
-        # frentes de baixo (centro abaixo da metade da altura) e de cima: cada cadeia mede só os seus módulos,
-        # senão bordas de cima e de baixo que não se alinham viram trechos minúsculos e sem sentido
-        w_meio = (w0 + w1) / 2.0
-        centro_z = ->(x) { (x['bb'].min.z + x['bb'].max.z) / 2.0 }
-        frentes_baixo = marcadas_frente.select { |x| centro_z.call(x) < w_meio }
-        frentes_cima = marcadas_frente.select { |x| centro_z.call(x) >= w_meio }
-        frentes_baixo = marcadas_frente if frentes_baixo.empty?
+        # cada cadeia horizontal mede uma fileira só (balcão, basculantes, aéreos...): juntar bordas de fileiras
+        # diferentes cria trechos minúsculos que não são medida de nada
+        visiveis = {}.compare_by_identity
+        marcadas_frente.each { |x| visiveis[x] = trecho_visivel(x, lista) }
+        na_vista = marcadas_frente.select { |x| visiveis[x] }
+        if na_vista.empty?
+          na_vista = marcadas_frente
+          marcadas_frente.each { |x| visiveis[x] = [x['bb'].min.x.to_f, x['bb'].max.x.to_f] }
+        end
+        cadeia_fileira = lambda do |itens|
+          pts = unicos(itens.flat_map { |x| visiveis[x] }, 25.mm)
+          pts.unshift(u0) if !pts.empty? && (pts.first - u0) >= 120.mm.to_f
+          pts << u1 if !pts.empty? && (u1 - pts.last) >= 120.mm.to_f
+          pts
+        end
+        fileiras = fileiras_frentes(na_vista, w0, w1).map { |f| cadeia_fileira.call(f) }
+        # móvel só com aéreo não tem fileira de baixo separada: a primeira fileira sempre vai embaixo
         us_frente =
-          if !marcadas_frente.empty?
-            pts_f = unicos(frentes_baixo.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 15.mm)
-            pts_f.unshift(u0) if !pts_f.empty? && (pts_f.first - u0) >= 120.mm.to_f
-            pts_f << u1 if !pts_f.empty? && (u1 - pts_f.last) >= 120.mm.to_f
-            pts_f
+          if fileiras.any?
+            fileiras.first
           else
             cadeia_limpa(base_front.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, u0, u1, 130.mm)
           end
-
-        us_topo =
-          if frentes_cima.size >= 1 && frentes_cima.size < marcadas_frente.size
-            pts_c = unicos(frentes_cima.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] }, 15.mm)
-            pts_c.unshift(u0) if !pts_c.empty? && (pts_c.first - u0) >= 120.mm.to_f
-            pts_c << u1 if !pts_c.empty? && (u1 - pts_c.last) >= 120.mm.to_f
-            pts_c
-          else
-            cadeia_limpa(paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 180.mm)
+        us_topo = [u0, u1]
+        us_meio = [u0, u1]
+        if fileiras.size > 1
+          # em cima: a fileira mais alta colada no móvel e, por fora, a do meio (a mais dividida, se houver várias);
+          # o que repete as divisões de outra cadeia não é cotado de novo
+          altas = fileiras[1..-1].reverse.reject { |c| c.size <= 2 || cadeia_repetida?(c, us_frente) }
+          if altas.any?
+            us_topo = altas.first
+            meio = altas[1..-1].reject { |c| cadeia_repetida?(c, us_topo) }.max_by(&:size)
+            us_meio = meio if meio
           end
-        # Evita repetir no topo a mesma divisão já cotada embaixo
-        if us_topo.size > 2 && us_frente.size > 2
-          inter_t = us_topo[1...-1]
-          inter_f = us_frente[1...-1]
-          if inter_t.all? { |vt_x| inter_f.any? { |vf_x| (vt_x - vf_x).abs < 40.mm.to_f } }
-            us_topo = [u0, u1]
-          end
+        else
+          topo = cadeia_limpa(paineis.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x.map(&:first), u0, u1, 180.mm)
+          us_topo = topo unless us_frente.size > 2 && cadeia_repetida?(topo, us_frente, 40.mm)
         end
 
-        ws = cadeia_limpa(
-          base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z,
-          w0, w1, 140.mm
-        )
+        # alturas da vista frontal: bordas das frentes; peças de estrutura só onde não há frente na mesma altura
+        ws =
+          if marcadas_frente.empty?
+            cadeia_limpa(base_front.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z, w0, w1, 140.mm)
+          else
+            faixas = na_vista.map { |x| [x['bb'].min.z.to_f, x['bb'].max.z.to_f] }
+            bordas = [w0, w1] + faixas.flatten.select { |z| z > w0 + 40.mm.to_f && z < w1 - 40.mm.to_f }
+            bordas = unicos(bordas, 30.mm)
+            bordas[-1] = w1
+            extras = estruturais.flat_map { |x| [x['bb'].min.z.to_f, x['bb'].max.z.to_f] } + soltas_z
+            extras.sort.each do |z|
+              next if z <= w0 || z >= w1 || faixas.any? { |a, b| z > a && z < b }
+              bordas << z if bordas.all? { |q| (q - z).abs >= 140.mm.to_f }
+            end
+            bordas.sort
+          end
         vs = cadeia_limpa(
           (marcadas_frente + estruturais).flat_map { |x| [x['bb'].min.y, x['bb'].max.y] },
           v0, v1, 220.mm
@@ -1299,7 +1366,27 @@ module MAVIC
         lim = 45.mm.to_f
         verticais = internas.select { |x| x['bb'].width.to_f < lim && x['bb'].depth.to_f > 100.mm.to_f }
         horizontais = internas.select { |x| x['bb'].depth.to_f < lim && x['bb'].width.to_f > 100.mm.to_f }
-        ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x, u0, u1, 150.mm)
+        ui = cadeia_limpa(verticais.flat_map { |x| [x['bb'].min.x, x['bb'].max.x] } + soltas_x.map(&:first), u0, u1, 150.mm)
+        # vista interna: divisões da metade de cima e da metade de baixo em cadeias separadas, sem as que ficam
+        # atrás de um painel que cobre a altura toda
+        tapumes = internas.select do |x|
+          x['bb'].width.to_f >= lim && x['bb'].width.to_f < (u1 - u0) * 0.6 &&
+            x['bb'].min.y.to_f <= v0 + 60.mm.to_f && x['bb'].depth.to_f >= (w1 - w0) * 0.85
+        end.map { |x| [x['bb'].min.x.to_f, x['bb'].max.x.to_f] }
+        divisoes = verticais.flat_map do |x|
+          [x['bb'].min.x, x['bb'].max.x].map { |q| [q.to_f, x['bb'].min.z.to_f, x['bb'].max.z.to_f] }
+        end + soltas_x
+        divisoes = divisoes.reject { |q, _, _| tapumes.any? { |a, b| q > a + 5.mm.to_f && q < b - 5.mm.to_f } }
+        w_meio = (w0 + w1) / 2.0
+        meia_cadeia = lambda do |cima|
+          sel = divisoes.select do |_, za, zb|
+            (zb - za) > (w1 - w0) * 0.6 || (cima ? (za + zb) / 2.0 >= w_meio : (za + zb) / 2.0 < w_meio)
+          end
+          cadeia_limpa(tapumes.flatten + sel.map(&:first), u0, u1, 100.mm)
+        end
+        ui_cima = meia_cadeia.call(true)
+        ui_baixo = meia_cadeia.call(false)
+        ui_baixo = [u0, u1] if ui_cima.size > 2 && cadeia_repetida?(ui_baixo, ui_cima)
         wi = cadeia_limpa(horizontais.flat_map { |x| [x['bb'].min.z, x['bb'].max.z] } + soltas_z + marcadas_frente.map { |x| x['bb'].max.z }, w0, w1, 130.mm)
 
         # posição real dos cortes (meio do módulo) e lado: por padrão o corte olha para o lado com mais móvel;
@@ -1323,6 +1410,9 @@ module MAVIC
           'u0' => u0, 'u1' => u1, 'v0' => v0, 'v1' => v1, 'w0' => w0, 'w1' => w1,
           'us_frente'   => us_frente,
           'us_topo'     => us_topo,
+          'us_meio'     => us_meio,
+          'ui_cima'     => ui_cima,
+          'ui_baixo'    => ui_baixo,
           'ws'          => ws,
           'vs'          => vs,
           'ui'          => ui,
@@ -1347,7 +1437,9 @@ module MAVIC
         us_topo   = dc['us_topo']
         ws        = dc['ws']
         vs        = dc['vs']
-        ui        = dc['ui']
+        ui        = dc['ui_cima']
+        ui_b      = dc['ui_baixo']
+        us_meio   = dc['us_meio']
         wi        = dc['wi']
 
         # Vista frontal
@@ -1360,6 +1452,9 @@ module MAVIC
         dim(e, p(u0, vf, w0), p(u1, vf, w0), vt(0, 0, us_frente.size > 2 ? -off2 : -off1))
         if us_topo.size > 2
           us_topo.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
+        end
+        if us_meio.size > 2
+          us_meio.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off2)) }
         end
         if ws.size > 2
           ws.each_cons(2) { |a, b| dim(e, p(u1, vf, a), p(u1, vf, b), vt(off1, 0, 0)) }
@@ -1389,6 +1484,9 @@ module MAVIC
           ui.each_cons(2) { |a, b| dim(e, p(a, vf, w1), p(b, vf, w1), vt(0, 0, off1)) }
         end
         dim(e, p(u0, vf, w1), p(u1, vf, w1), vt(0, 0, ui.size > 2 ? off2 : off1))
+        if ui_b.size > 2
+          ui_b.each_cons(2) { |a, b| dim(e, p(a, vf, w0), p(b, vf, w0), vt(0, 0, -off1)) }
+        end
         if wi.size > 2
           wi.each_cons(2) { |a, b| dim(e, p(u0, vf, a), p(u0, vf, b), vt(-off1, 0, 0)) }
         end
@@ -1410,10 +1508,14 @@ module MAVIC
         if dir == 'long'
           # plano paralelo à frente: larguras internas embaixo e alturas internas à esquerda
           vc = (dc['corte_b_c'] || (v0 + (v1 - v0) * clamp_corte(pos, 0.5))) + (inv ? -5.mm : 5.mm)
-          ui = dc['ui']
+          ui = dc['ui_baixo']
+          ui_c = dc['ui_cima']
           wi = dc['wi']
           if ui.size > 2
             ui.each_cons(2) { |a, b| dim(e, p(a, vc, w0), p(b, vc, w0), vt(0, 0, -off1)) }
+          end
+          if ui_c.size > 2
+            ui_c.each_cons(2) { |a, b| dim(e, p(a, vc, w1), p(b, vc, w1), vt(0, 0, off1)) }
           end
           dim(e, p(u0, vc, w0), p(u1, vc, w0), vt(0, 0, ui.size > 2 ? -off2 : -off1))
           if wi.size > 2

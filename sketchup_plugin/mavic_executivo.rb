@@ -8,7 +8,7 @@ require 'extensions.rb'
 module MAVIC
   module Executivo
     PLUGIN_ID = 'mavic_executivo'.freeze
-    VERSION   = '0.28.9'.freeze
+    VERSION   = '0.28.10'.freeze
 
     unless file_loaded?(__FILE__)
       ext = SketchupExtension.new('MAVIC Executivo', File.join(PLUGIN_ID, 'main'))

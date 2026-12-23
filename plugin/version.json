@@ -1,8 +1,8 @@
 {
-    "version": "0.28.9",
+    "version": "0.28.10",
     "download_url": "https://projetosmavic.vercel.app/api/plugin-download?plugin=executivo",
-    "sha256": "b3569a4b02774d6c2040f387959300a3f1eeb0ff92225ef19c04647b293ca9cc",
-    "changelog": "Cortes passam no meio do módulo e olham para o lado com mais móvel (Inverter troca); vista frontal mede os módulos de baixo e de cima separados, com as medidas reais; vista superior só com as medidas gerais; móveis já gerados são refeitos uma vez",
+    "sha256": "09bdfe140aeeaf83291af0cca1c8f6983af6f19547363e4808ebf9fdd81c75d2",
+    "changelog": "Cotas organizadas: cada fileira (balcão, basculantes, aéreos) tem a própria linha de medidas, bordas escondidas atrás de painel não são mais cotadas e os números ficam alinhados sem encavalar; móveis já gerados são refeitos uma vez",
     "mandatory": false,
-    "published_at": "2026-12-20"
+    "published_at": "2026-12-23"
 }
